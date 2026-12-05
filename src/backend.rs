@@ -4,7 +4,7 @@
 use crate::hotspot::Hotspot;
 use crate::state::{Ctx, Port, Verify};
 use crate::util::{combined, output, tail};
-use crate::{cfamily, csharp, golang, java, kotlin, node, php, powershell, python, r, ruby};
+use crate::{cfamily, csharp, golang, java, kotlin, node, php, powershell, python, r, ruby, swift};
 use anyhow::{Context, Result, bail, ensure};
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -23,6 +23,8 @@ pub enum Lang {
     Php,
     C,
     Cpp,
+    Cuda,
+    Swift,
     #[serde(rename = "csharp")]
     CSharp,
     R,
@@ -95,13 +97,15 @@ impl Lang {
             Ok(Lang::R)
         } else if powershell::is_powershell(program) {
             Ok(Lang::PowerShell)
+        } else if swift::is_swift(program) {
+            Ok(Lang::Swift)
         } else if let Some(lang) = cfamily::detect(program) {
             Ok(lang)
         } else if let Some(hint) = wrapper_hint(program) {
             bail!("{hint}")
         } else {
             bail!(
-                "fast-anything speaks Python, Node.js (JavaScript/TypeScript), Ruby, Java, Go, PHP, C, C++, C#, R and PowerShell (see  fast-anything languages). Start the command with one of them:\n    fast-anything scan -- python app.py\n    fast-anything scan -- node app.js  (or bun app.ts, deno run -A app.ts)\n    fast-anything scan -- ruby app.rb\n    fast-anything scan -- java App.java\n    fast-anything scan -- go run .\n    fast-anything scan -- php app.php\n    fast-anything scan -- clang -O2 main.c  (or gcc, g++, clang++, icpx)\n    fast-anything scan -- dotnet run -c Release\n    fast-anything scan -- Rscript app.R\n    fast-anything scan -- pwsh app.ps1"
+                "fast-anything speaks Python, Node.js (JavaScript/TypeScript), Ruby, Java, Go, PHP, C, C++, C#, R, PowerShell, Swift and CUDA host code (see  fast-anything languages). Start the command with one of them:\n    fast-anything scan -- python app.py\n    fast-anything scan -- node app.js  (or bun app.ts, deno run -A app.ts)\n    fast-anything scan -- ruby app.rb\n    fast-anything scan -- java App.java\n    fast-anything scan -- go run .\n    fast-anything scan -- php app.php\n    fast-anything scan -- clang -O2 main.c  (or gcc, g++, clang++, icpx)\n    fast-anything scan -- dotnet run -c Release\n    fast-anything scan -- Rscript app.R\n    fast-anything scan -- pwsh app.ps1\n    fast-anything scan -- swift run -c release PRODUCT\n    fast-anything scan -- nvcc -O2 -std=c++17 app.cu"
             )
         }
     }
@@ -116,6 +120,8 @@ impl Lang {
                 | Lang::Php
                 | Lang::C
                 | Lang::Cpp
+                | Lang::Cuda
+                | Lang::Swift
                 | Lang::CSharp
                 | Lang::Kotlin
                 | Lang::R
@@ -133,6 +139,8 @@ impl Lang {
             Lang::Php => "PHP",
             Lang::C => "C",
             Lang::Cpp => "C++",
+            Lang::Cuda => "CUDA",
+            Lang::Swift => "Swift",
             Lang::CSharp => "C#",
             Lang::R => "R",
             Lang::Kotlin => "Kotlin",
@@ -148,7 +156,8 @@ impl Lang {
             Lang::Java => java::resolve(program, root),
             Lang::Go => golang::resolve(program, root),
             Lang::Php => php::resolve(program, root),
-            Lang::C | Lang::Cpp => cfamily::resolve(program, root),
+            Lang::C | Lang::Cpp | Lang::Cuda => cfamily::resolve(program, root),
+            Lang::Swift => swift::resolve(program, args, root),
             Lang::CSharp => csharp::resolve(program, root),
             Lang::R => r::resolve(program, root),
             Lang::Kotlin => java::resolve(program, root),
@@ -172,6 +181,7 @@ impl Lang {
                 | Lang::Cpp
                 | Lang::CSharp
                 | Lang::PowerShell
+                | Lang::Swift
         ) || (self == Lang::R && cfg!(unix))
     }
 
@@ -184,7 +194,8 @@ impl Lang {
             Lang::Java => java::profile(ctx, exe, args, duration),
             Lang::Go => golang::profile(ctx, exe, args, duration),
             Lang::Php => php::profile(ctx, exe, args, duration),
-            Lang::C | Lang::Cpp => cfamily::profile(ctx, exe, args, self, duration),
+            Lang::C | Lang::Cpp | Lang::Cuda => cfamily::profile(ctx, exe, args, self, duration),
+            Lang::Swift => swift::profile(ctx, exe, args, duration),
             Lang::CSharp => csharp::profile(ctx, exe, args, duration),
             Lang::R => r::profile(ctx, exe, args, duration),
             Lang::Kotlin => kotlin::profile(ctx, exe, args, duration),
@@ -208,7 +219,8 @@ impl Lang {
             Lang::Java => java::record(ctx, exe, args, hs, out, limit),
             Lang::Go => golang::record(ctx, exe, args, hs, out, limit),
             Lang::Php => php::record(ctx, exe, args, hs, out, limit),
-            Lang::C | Lang::Cpp => cfamily::record(ctx, exe, args, hs, out, self),
+            Lang::C | Lang::Cpp | Lang::Cuda => cfamily::record(ctx, exe, args, hs, out, self),
+            Lang::Swift => swift::record(ctx, exe, args, hs, out, limit),
             Lang::CSharp => csharp::record(ctx, exe, args, hs, out, limit),
             Lang::R => r::record(ctx, exe, args, hs, out, limit),
             Lang::Kotlin => kotlin::record(ctx, exe, args, hs, out, limit),
@@ -224,7 +236,8 @@ impl Lang {
             Lang::Java => java::scaffold(ctx, hs, helpers, port),
             Lang::Go => golang::scaffold(ctx, hs, helpers, port),
             Lang::Php => php::scaffold(ctx, hs, helpers, port),
-            Lang::C | Lang::Cpp => cfamily::scaffold(ctx, hs, helpers, port),
+            Lang::C | Lang::Cpp | Lang::Cuda => cfamily::scaffold(ctx, hs, helpers, port),
+            Lang::Swift => swift::scaffold(ctx, hs, helpers, port),
             Lang::CSharp => csharp::scaffold(ctx, hs, helpers, port),
             Lang::R => r::scaffold(ctx, hs, helpers, port),
             Lang::Kotlin => kotlin::scaffold(ctx, hs, helpers, port),
@@ -240,7 +253,8 @@ impl Lang {
             Lang::Java => java::verify(ctx, port),
             Lang::Go => golang::verify(ctx, port),
             Lang::Php => php::verify(ctx, port),
-            Lang::C | Lang::Cpp => cfamily::verify(ctx, port),
+            Lang::C | Lang::Cpp | Lang::Cuda => cfamily::verify(ctx, port),
+            Lang::Swift => swift::verify(ctx, port),
             Lang::CSharp => csharp::verify(ctx, port),
             Lang::R => r::verify(ctx, port),
             Lang::Kotlin => kotlin::verify(ctx, port),
@@ -256,7 +270,8 @@ impl Lang {
             Lang::Java => java::enable(ctx, port),
             Lang::Go => golang::enable(ctx, port),
             Lang::Php => php::enable(ctx, port),
-            Lang::C | Lang::Cpp => cfamily::enable(ctx, port),
+            Lang::C | Lang::Cpp | Lang::Cuda => cfamily::enable(ctx, port),
+            Lang::Swift => swift::enable(ctx, port),
             Lang::CSharp => csharp::enable(ctx, port),
             Lang::R => r::enable(ctx, port),
             Lang::Kotlin => kotlin::enable(ctx, port),
@@ -272,7 +287,8 @@ impl Lang {
             Lang::Java => java::disable(ctx, port),
             Lang::Go => golang::disable(ctx, port),
             Lang::Php => php::disable(ctx, port),
-            Lang::C | Lang::Cpp => cfamily::disable(ctx, port),
+            Lang::C | Lang::Cpp | Lang::Cuda => cfamily::disable(ctx, port),
+            Lang::Swift => swift::disable(ctx, port),
             Lang::CSharp => csharp::disable(ctx, port),
             Lang::R => r::disable(ctx, port),
             Lang::Kotlin => kotlin::disable(ctx, port),
@@ -287,7 +303,8 @@ impl Lang {
             Lang::Python => python::bench_command(ctx, exe),
             Lang::Go => golang::bench_command(ctx, exe),
             Lang::Java | Lang::Kotlin => java::bench_command(ctx, exe),
-            Lang::C | Lang::Cpp => cfamily::bench_command(ctx, exe),
+            Lang::C | Lang::Cpp | Lang::Cuda => cfamily::bench_command(ctx, exe),
+            Lang::Swift => swift::bench_command(ctx, exe),
             Lang::CSharp => csharp::bench_command(ctx, exe),
             _ => Ok((exe.to_string(), ctx.state.command[1..].to_vec())),
         }
@@ -313,6 +330,8 @@ impl Lang {
             | Lang::Php
             | Lang::C
             | Lang::Cpp
+            | Lang::Cuda
+            | Lang::Swift
             | Lang::CSharp
             | Lang::Kotlin
             | Lang::R

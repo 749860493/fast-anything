@@ -7,6 +7,7 @@ mod bench;
 mod cfamily;
 mod check;
 mod csharp;
+mod cuda;
 mod device;
 mod doctor;
 mod golang;
@@ -27,6 +28,7 @@ mod ruby;
 mod sha256;
 mod show;
 mod state;
+mod swift;
 mod ui;
 mod util;
 
@@ -54,6 +56,24 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Cmd {
+    /// Build a CUDA GPU module from an explicit Rust device function and CUDA kernel wrapper
+    CudaDevice {
+        /// no_std Rust source exporting C ABI device functions
+        #[arg(long)]
+        rust: PathBuf,
+        /// CUDA source defining the kernel entry points and calling the Rust functions
+        #[arg(long)]
+        wrapper: PathBuf,
+        /// GPU architecture, for example sm_86 for an RTX 3050
+        #[arg(long)]
+        arch: String,
+    },
+    /// Capture GPU kernels, copies and CUDA API activity with Nsight Systems after an nvcc scan
+    CudaTrace {
+        /// Run the app with all Rust ports disabled
+        #[arg(long)]
+        original: bool,
+    },
     /// Everything in one go: scan, port the hottest functions with your agent, verify, switch on, benchmark
     Go {
         /// Coding agent that writes the Rust: claude, codex, or any command that reads a prompt on stdin
@@ -77,7 +97,7 @@ enum Cmd {
     },
     /// Run your app under a profiler and rank what's worth porting
     Scan {
-        /// Stop the app after this many seconds and rank what ran (Python, Node, Go, Java, Kotlin, Ruby, PHP, C, C++, R, C#, PowerShell: servers and GUIs that don't exit)
+        /// Stop a supported app after this many seconds and rank what ran (including Swift GUIs)
         #[arg(long, value_name = "SECS")]
         duration: Option<f64>,
         /// Also time the app 3 times without the profiler, to show how much profiling slowed it down
@@ -445,6 +465,25 @@ fn run(cmd: Cmd, root: &Path, json: bool) -> Result<()> {
             } else {
                 show::bench(&out);
                 show::next("fast-anything report");
+                Ok(())
+            }
+        }
+        Cmd::CudaDevice { rust, wrapper, arch } => {
+            let device = cuda::build_device(root, &rust, &wrapper, &arch)?;
+            if json {
+                show::json(&device)
+            } else {
+                ui::ok(format!("CUDA GPU module: {}", device.cubin.display()));
+                Ok(())
+            }
+        }
+        Cmd::CudaTrace { original } => {
+            let capture = cuda::capture(root, original)?;
+            if json {
+                show::json(&capture)
+            } else {
+                ui::ok(format!("CUDA capture: {}", capture.report.display()));
+                ui::line(format!("GPU kernels, transfers and CUDA API summary: {}", capture.summary.display()));
                 Ok(())
             }
         }

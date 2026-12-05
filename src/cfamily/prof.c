@@ -19,8 +19,13 @@
 #define FA_MAX 65536
 typedef struct { long long calls, own, cum; int active; } fa_stat;
 static fa_stat fa_stats[FA_MAX];
-static __thread long long fa_children[1024];
-static __thread int fa_depth;
+#ifdef _MSC_VER
+#define FA_THREAD_LOCAL __declspec(thread)
+#else
+#define FA_THREAD_LOCAL __thread
+#endif
+static FA_THREAD_LOCAL long long fa_children[1024];
+static FA_THREAD_LOCAL int fa_depth;
 static long long fa_started;
 
 #ifdef __cplusplus
@@ -81,7 +86,7 @@ static void fa_prof_stop(int sig) {
 }
 #endif
 
-__attribute__((constructor)) static void fa_prof_start(void) {
+static void fa_prof_start(void) {
     fa_started = fa_now();
     atexit(fa_prof_save);
     const char *stop = getenv("FAST_ANYTHING_STOP_AFTER_MS");
@@ -95,3 +100,9 @@ __attribute__((constructor)) static void fa_prof_start(void) {
 #endif
     }
 }
+#ifdef _MSC_VER
+struct FaProfStart { FaProfStart() { fa_prof_start(); } };
+static FaProfStart fa_prof_startup;
+#else
+__attribute__((constructor)) static void fa_prof_startup(void) { fa_prof_start(); }
+#endif

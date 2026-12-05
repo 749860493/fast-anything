@@ -2,7 +2,7 @@ name: ci
 
 on:
   push:
-    branches: [main]
+    branches: [main, "release/**"]
   pull_request:
 
 jobs:
@@ -56,6 +56,27 @@ jobs:
       - run: cargo test
       - run: node --test npm/fast-anything/bin/fast-anything.test.js
       - run: cargo build --release
+      - name: end to end, SwiftPM and Xcode
+        if: runner.os == 'macOS' && matrix.python == '3.15'
+        working-directory: examples/swift-host
+        run: |
+          fa=../../target/release/fast-anything
+          $fa scan -- swift run -c release SwiftHost
+          $fa port
+          cp reference/port.rs .fast/ports/*/src/port.rs
+          $fa verify
+          $fa enable
+          $fa bench --runs 3
+          $fa disable
+          git diff --exit-code Sources
+          $fa scan -- xcodebuild -project SwiftHost.xcodeproj -scheme SwiftHost -derivedDataPath .fast/xcode
+          $fa port
+          cp reference/port.rs .fast/ports/*/src/port.rs
+          $fa verify
+          $fa enable
+          $fa bench --runs 3
+          $fa disable
+          git diff --exit-code Sources
       - name: end to end on the demo (reference port instead of an agent)
         working-directory: examples/fuzzy-dedupe
         run: |

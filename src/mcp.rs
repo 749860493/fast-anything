@@ -8,7 +8,7 @@ use std::path::PathBuf;
 
 const PROTOCOL: &str = "2025-06-18";
 
-const INSTRUCTIONS: &str = "fast-anything speeds up Python, Node.js, Ruby, Java, Kotlin, Go, PHP, C, C++, C#, R and PowerShell apps by porting their hottest pure functions to Rust (PyO3 / napi-rs / a C ABI bridge) \
+const INSTRUCTIONS: &str = "fast-anything speeds up apps including Swift and CUDA host code by porting their hottest pure functions to Rust (PyO3 / napi-rs / a C ABI bridge) \
 and proving the port gives the same results on real recorded calls. fast_languages lists them. Loop: fast_scan -> fast_port -> write the editable file TASK.md names \
 following the returned task -> fast_verify (repeat until it passes) -> fast_enable -> fast_bench -> fast_report.";
 
@@ -57,6 +57,18 @@ fn tools() -> Value {
             json!([])
         ),
         tool(
+            "fast_cuda_device",
+            "Link a CUDA GPU module from a no_std Rust device source and an explicit CUDA kernel wrapper.",
+            json!({ "rust": { "type": "string" }, "wrapper": { "type": "string" }, "arch": { "type": "string" }, "path": path }),
+            json!(["rust", "wrapper", "arch"])
+        ),
+        tool(
+            "fast_cuda_trace",
+            "Capture CUDA kernels, copies, and CUDA API activity with Nsight Systems after scanning with nvcc.",
+            json!({ "original": { "type": "boolean", "description": "Run with Rust ports disabled" }, "path": path }),
+            json!([])
+        ),
+        tool(
             "fast_report",
             "Write .fast/report.md and, when a bench was saved, a shareable .fast/report.svg card.",
             json!({ "path": path }),
@@ -83,6 +95,15 @@ fn call(params: &Value) -> Result<Value> {
     let root = args["path"].as_str().map(PathBuf::from).unwrap_or_else(|| PathBuf::from("."));
     let id = args["id"].as_str();
     Ok(match params["name"].as_str().unwrap_or_default() {
+        "fast_cuda_device" => serde_json::to_value(crate::cuda::build_device(
+            &root,
+            std::path::Path::new(args["rust"].as_str().unwrap_or_default()),
+            std::path::Path::new(args["wrapper"].as_str().unwrap_or_default()),
+            args["arch"].as_str().unwrap_or_default(),
+        )?)?,
+        "fast_cuda_trace" => {
+            serde_json::to_value(crate::cuda::capture(&root, args["original"].as_bool().unwrap_or(false))?)?
+        }
         "fast_scan" if args["android"].is_string() => {
             let opts = crate::device::Options {
                 package: args["android"].as_str().unwrap_or_default().into(),
@@ -226,7 +247,7 @@ mod tests {
         let init = handle(&json!({ "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": { "protocolVersion": "2025-11-25" } })).unwrap();
         assert_eq!(init["result"]["protocolVersion"], "2025-11-25");
         let list = handle(&json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/list" })).unwrap();
-        assert_eq!(list["result"]["tools"].as_array().unwrap().len(), 10);
+        assert_eq!(list["result"]["tools"].as_array().unwrap().len(), 12);
         assert!(handle(&json!({ "jsonrpc": "2.0", "method": "notifications/initialized" })).is_none());
         let bad = handle(&json!({ "jsonrpc": "2.0", "id": 3, "method": "nope" })).unwrap();
         assert_eq!(bad["error"]["code"], -32601);

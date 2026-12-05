@@ -59,7 +59,7 @@ pub fn scan_with(root: &Path, command: Vec<String>, duration: Option<f64>, calib
     let lang = crate::cfamily::refine(Lang::detect(&command[0])?, &command[1..]);
     let lang = crate::kotlin::refine(lang, &command[0], &ctx.root);
     if let Some(d) = duration {
-        ensure!(lang.stops_after_duration(), "--duration stops R apps with SIGINT, which Windows doesn't have");
+        ensure!(lang.stops_after_duration(), "--duration is unavailable for {} on this platform", lang.label());
         ensure!(d.is_finite() && d > 0.0, "--duration takes a number of seconds, e.g. --duration 30");
     }
     // a failed scan of an Android project says why: its app runs on ART, not on a JVM (#136)
@@ -441,7 +441,8 @@ pub fn enable(root: &Path, id: Option<&str>, force: bool) -> Result<String> {
 fn markers_for_port(port: &Port) -> Vec<(String, String)> {
     let (comment, ids): (&str, Vec<String>) = match port.lang {
         Lang::Python | Lang::Ruby | Lang::R | Lang::PowerShell => ("#", vec![port.id.clone()]),
-        Lang::Php | Lang::C | Lang::Cpp => ("//", vec![port.id.clone(), format!("{} bridge", port.id)]),
+        Lang::Php | Lang::C | Lang::Cpp | Lang::Cuda => ("//", vec![port.id.clone(), format!("{} bridge", port.id)]),
+        Lang::Swift => ("//", vec![port.id.clone(), format!("{} end", port.id), format!("{} bridge", port.id)]),
         _ => ("//", vec![port.id.clone()]),
     };
     ids.iter().map(|id| backend::markers(comment, id)).collect()

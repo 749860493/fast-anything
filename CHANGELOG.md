@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.7.0
+
+- Swift 6+ support for SwiftPM executable products and macOS Xcode app schemes. Scan, record, verify and benchmark deterministic Swift functions, then restore the original sources with `disable`. (#198)
+- CUDA host profiling and verified Rust ports for deterministic host functions in nvcc builds. Use `cuda-trace` to capture kernel launches, transfers and CUDA API activity with Nsight Systems. (#197)
+- Experimental `cuda-device` builds a GPU module by linking explicit Rust device code into a CUDA kernel wrapper. The example compares the original and Rust implementations on the GPU.
+- The Codex agent preset now uses `--sandbox workspace-write`. (#206, #207)
+- Preserve C and C++ link argument order, restore source files byte for byte, and protect temporary source edits when multiple runs use the same project.
+
+Thanks @mohitkap12-a11y, @KiaroSama and @Phat0101.
+
 ## 1.6.0
 
 - New `check` command for CI: verify enabled ports, compare whole-app output and paired timings, and emit a Markdown or JSON verdict. Set `--max-slowdown` to a percentage budget. Bench results now retain the individual wall-time samples.

@@ -493,19 +493,33 @@ fn close(x: f64, y: f64, scale: f64) -> bool {
 /// sits in .fast/backup until then, so even a killed run is undone by the next one.
 pub struct Patches {
     dir: PathBuf,
-    files: Vec<(PathBuf, Option<Vec<u8>>)>,
+    files: Vec<(usize, PathBuf, Option<Vec<u8>>)>,
+    next: usize,
+    _lock: fs::File,
+}
+
+fn remove_if_present(path: &Path) -> std::io::Result<()> {
+    fs::remove_file(path).or_else(|e| if e.kind() == std::io::ErrorKind::NotFound { Ok(()) } else { Err(e) })
 }
 
 impl Patches {
     pub fn new(ctx: &Ctx) -> Result<Patches> {
+        let lock = fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(ctx.fast.join("backup.lock"))?;
+        fs2::FileExt::try_lock_exclusive(&lock)
+            .context("another Fast Anything run is temporarily editing this project")?;
         let dir = ctx.fast.join("backup");
         restore_leftovers(&dir)?;
         fs::create_dir_all(&dir)?;
-        Ok(Patches { dir, files: Vec::new() })
+        Ok(Patches { dir, files: Vec::new(), next: 0, _lock: lock })
     }
 
     fn track(&mut self, path: &Path) -> Result<()> {
-        if self.files.iter().any(|(p, _)| p == path) {
+        if self.files.iter().any(|(_, p, _)| p == path) {
             return Ok(());
         }
         // bytes: source may not be UTF-8 (PHP Latin-1 comments, etc.)
@@ -514,12 +528,15 @@ impl Patches {
         } else {
             None
         };
-        let n = self.files.len();
-        fs::write(self.dir.join(format!("{n}.path")), path.to_string_lossy().as_bytes())?;
+        let n = self.next;
         if let Some(bytes) = &original {
             fs::write(self.dir.join(format!("{n}.orig")), bytes)?;
         }
-        self.files.push((path.to_path_buf(), original));
+        let pending = self.dir.join(format!("{n}.pending"));
+        fs::write(&pending, path.to_string_lossy().as_bytes())?;
+        fs::rename(pending, self.dir.join(format!("{n}.path")))?;
+        self.files.push((n, path.to_path_buf(), original));
+        self.next += 1;
         Ok(())
     }
 
@@ -534,24 +551,31 @@ impl Patches {
 
     pub fn restore(&mut self) -> Result<()> {
         let mut first_err = None;
-        for (path, original) in self.files.drain(..).rev() {
-            let r = match original {
+        let mut retry = Vec::new();
+        for (n, path, original) in self.files.drain(..).rev() {
+            let r = match &original {
                 Some(bytes) => fs::write(&path, bytes),
-                None => fs::remove_file(&path)
-                    .or_else(|e| if e.kind() == std::io::ErrorKind::NotFound { Ok(()) } else { Err(e) }),
+                None => remove_if_present(&path),
             };
+            let r = r.and_then(|()| remove_if_present(&self.dir.join(format!("{n}.path"))));
             if let Err(e) = r {
                 first_err.get_or_insert(anyhow::anyhow!(
                     "restoring {}: {e} (a copy is in {})",
                     path.display(),
                     self.dir.display()
                 ));
+                retry.push((n, path, original));
+            } else {
+                let _ = fs::remove_file(self.dir.join(format!("{n}.orig")));
             }
         }
         if let Some(e) = first_err {
+            retry.reverse();
+            self.files = retry;
             return Err(e);
         }
         let _ = fs::remove_dir_all(&self.dir);
+        self.next = 0;
         Ok(())
     }
 }
@@ -572,8 +596,10 @@ fn restore_leftovers(dir: &Path) -> Result<()> {
             if orig.exists() {
                 fs::copy(&orig, &target).with_context(|| format!("restoring {}", target.display()))?;
             } else {
-                let _ = fs::remove_file(&target);
+                remove_if_present(&target).with_context(|| format!("removing {}", target.display()))?;
             }
+            remove_if_present(&p)?;
+            let _ = remove_if_present(&orig);
             crate::ui::warn(format!("restored {} from an interrupted run", target.display()));
         }
     }
@@ -656,6 +682,29 @@ pub fn sibling(file: &Path, name: &str) -> Result<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn another_editor_cannot_restore_an_active_patch() {
+        let root = std::env::temp_dir().join(format!("fa-patch-lock-{}", std::process::id()));
+        fs::create_dir_all(&root).unwrap();
+        let file = root.join("original.txt");
+        fs::write(&file, "original").unwrap();
+        let ctx = Ctx::open(&root).unwrap();
+        let mut patches = Patches::new(&ctx).unwrap();
+        patches.write(&file, "temporary").unwrap();
+        assert!(Patches::new(&ctx).is_err());
+        assert_eq!(fs::read_to_string(&file).unwrap(), "temporary");
+        fs::remove_file(&file).unwrap();
+        fs::create_dir(&file).unwrap();
+        assert!(patches.restore().is_err());
+        assert_eq!(fs::read(ctx.fast.join("backup/0.orig")).unwrap(), b"original");
+        fs::remove_dir(&file).unwrap();
+        patches.restore().unwrap();
+        drop(patches);
+        assert_eq!(fs::read_to_string(&file).unwrap(), "original");
+        assert!(Patches::new(&ctx).is_ok());
+        let _ = fs::remove_dir_all(&root);
+    }
 
     #[test]
     fn body_blocks_come_out_byte_for_byte() {

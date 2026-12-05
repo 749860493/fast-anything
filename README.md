@@ -106,11 +106,25 @@ It ports the outermost loop it can, so the app crosses into Rust once instead of
 | Go 1.22+ | `go run .` |
 | PHP 8.1+ | `php app.php` (FFI extension) |
 | C / C++ | gcc, clang, icx/icpx |
+| CUDA host code | `nvcc -O2 -std=c++17 app.cu` |
+| Swift 6+ | `swift run -c release PRODUCT`, or a macOS `xcodebuild` scheme |
 | C# / .NET 8+ | `dotnet run -c Release` |
 | R 4.0+ | `Rscript app.R` |
 | PowerShell 7+ / Windows PowerShell 5.1 | `pwsh app.ps1`, `powershell -File app.ps1` |
 
 Python and JS/TS use native bindings; the rest call the port through one C entry point, with no headers or extra tools. It ports top-level, deterministic functions that take plain data (numbers, strings, lists, maps, arrays). `scan` says why anything else can't move yet. What's next, and why some languages aren't coming: [docs/LANGUAGES.md](docs/LANGUAGES.md).
+
+### Swift and CUDA
+
+```sh
+fast-anything scan -- swift run -c release SwiftHost
+fast-anything scan -- xcodebuild -project SwiftHost.xcodeproj -scheme SwiftHost
+fast-anything scan -- nvcc -O2 -std=c++17 -arch=sm_86 app.cu
+```
+
+Run SwiftPM from the package root. Swift ports take plain values and target deterministic free functions and static methods. For macOS GUI benchmarks, use a repeatable workload that exits after exercising the target function.
+
+CUDA uses the original nvcc build and GPU kernels. Fast Anything profiles the host and ports deterministic host functions. The experimental `cuda-device` command links explicit Rust device code into a CUDA kernel wrapper, and `cuda-trace` records GPU activity with Nsight Systems. [Swift example](examples/swift-host) · [CUDA example](examples/cuda-host) · [Toolchain and profiling details](docs/LANGUAGES.md#swift-and-cuda)
 
 ## Android
 

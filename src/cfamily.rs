@@ -44,7 +44,9 @@ fn base_name(program: &str) -> String {
 
 pub fn detect(program: &str) -> Option<Lang> {
     let b = base_name(program);
-    if CPP_COMPILERS.contains(&b.as_str()) {
+    if b == "nvcc" {
+        Some(Lang::Cuda)
+    } else if CPP_COMPILERS.contains(&b.as_str()) {
         Some(Lang::Cpp)
     } else if C_COMPILERS.contains(&b.as_str()) {
         Some(Lang::C)
@@ -55,7 +57,7 @@ pub fn detect(program: &str) -> Option<Lang> {
 
 /// A C compiler given C++ sources still builds C++.
 pub fn refine(lang: Lang, args: &[String]) -> Lang {
-    if lang == Lang::C && Build::parse(args).is_ok_and(|b| b.sources.iter().any(|s| is_cpp_file(s))) {
+    if lang == Lang::C && Build::parse(args, lang).is_ok_and(|b| b.sources.iter().any(|s| is_cpp_file(s))) {
         Lang::Cpp
     } else {
         lang
@@ -64,6 +66,10 @@ pub fn refine(lang: Lang, args: &[String]) -> Lang {
 
 fn is_cpp_file(path: &str) -> bool {
     Path::new(path).extension().is_some_and(|e| CPP_EXT.contains(&e.to_string_lossy().as_ref()))
+}
+
+fn cpp_backend(lang: Lang) -> bool {
+    matches!(lang, Lang::Cpp | Lang::Cuda)
 }
 
 pub fn resolve(program: &str, root: &Path) -> Result<String> {
@@ -75,42 +81,100 @@ pub fn resolve(program: &str, root: &Path) -> Result<String> {
 
 /// compiler [flags] sources... [-o out] [-- app args]
 struct Build {
-    flags: Vec<String>,
+    compile: Vec<String>,
     sources: Vec<String>,
     args: Vec<String>,
 }
 
 impl Build {
-    fn parse(args: &[String]) -> Result<Build> {
+    fn parse(args: &[String], lang: Lang) -> Result<Build> {
         let (compile, app) = match args.iter().position(|a| a == "--") {
             Some(i) => (&args[..i], args[i + 1..].to_vec()),
             None => (args, Vec::new()),
         };
-        let (mut flags, mut sources) = (Vec::new(), Vec::new());
+        let (mut ordered, mut sources) = (Vec::new(), Vec::new());
+        const CUDA_VALUE_FLAGS: &[&str] = &[
+            "--arch",
+            "--compiler-bindir",
+            "--gpu-architecture",
+            "--gpu-code",
+            "--generate-code",
+            "--include-path",
+            "--library",
+            "--library-path",
+            "--linker-options",
+            "--options-file",
+            "--pre-include",
+            "--std",
+            "-arch",
+            "-ccbin",
+            "-code",
+            "-gencode",
+            "-optf",
+            "-Xcompiler",
+            "-Xlinker",
+            "-Xnvlink",
+            "-Xptxas",
+        ];
         let mut i = 0;
         while i < compile.len() {
             let a = &compile[i];
-            if a == "-o" {
+            if a == "-o" || (lang == Lang::Cuda && a == "--output-file") {
+                ensure!(i + 1 < compile.len(), "{a} needs a path");
                 i += 2;
                 continue;
             }
+            if lang == Lang::Cuda && (a.starts_with("--output-file=") || a.starts_with("-o=")) {
+                i += 1;
+                continue;
+            }
             let ext = Path::new(a).extension().map(|e| e.to_string_lossy().into_owned()).unwrap_or_default();
-            if !a.starts_with('-') && (C_EXT.contains(&ext.as_str()) || CPP_EXT.contains(&ext.as_str())) {
+            ordered.push(a.clone());
+            if !a.starts_with('-')
+                && (C_EXT.contains(&ext.as_str())
+                    || CPP_EXT.contains(&ext.as_str())
+                    || (lang == Lang::Cuda && ext == "cu"))
+            {
                 sources.push(a.clone());
-            } else {
-                flags.push(a.clone());
-                if VALUE_FLAGS.contains(&a.as_str()) && i + 1 < compile.len() {
-                    flags.push(compile[i + 1].clone());
-                    i += 1;
-                }
+            } else if VALUE_FLAGS.contains(&a.as_str())
+                || (lang == Lang::Cuda && CUDA_VALUE_FLAGS.contains(&a.as_str()))
+            {
+                ensure!(i + 1 < compile.len(), "{a} needs an argument");
+                ordered.push(compile[i + 1].clone());
+                i += 1;
             }
             i += 1;
         }
         ensure!(
             !sources.is_empty(),
-            "give the sources to compile:  fast-anything scan -- clang -O2 main.c fuzzy.c  (app arguments after a second --)"
+            "give the sources to compile:  fast-anything scan -- {}  (app arguments after a second --)",
+            if lang == Lang::Cuda { "nvcc -O2 main.cu" } else { "clang -O2 main.c fuzzy.c" }
         );
-        Ok(Build { flags, sources, args: app })
+        if lang == Lang::Cuda {
+            ensure!(
+                !ordered.iter().any(|a| matches!(
+                    a.as_str(),
+                    "-c" | "--compile"
+                        | "-dc"
+                        | "--device-c"
+                        | "-ptx"
+                        | "--ptx"
+                        | "-cubin"
+                        | "--cubin"
+                        | "--fatbin"
+                        | "-fatbin"
+                        | "-lib"
+                        | "--lib"
+                        | "--device-link"
+                        | "-dlink"
+                        | "--dryrun"
+                        | "-E"
+                        | "--preprocess"
+                )),
+                "give the nvcc command that links a runnable CUDA app"
+            );
+        }
+        Ok(Build { compile: ordered, sources, args: app })
     }
 }
 
@@ -137,9 +201,9 @@ fn compile(ctx: &Ctx, cc: &str, b: &Build, extra: &[PathBuf], include: Option<&P
     let bin = binary(ctx);
     fs::create_dir_all(bin.parent().context("bin")?)?;
     let mut cmd = Command::new(cc);
-    cmd.args(&b.flags).args(&b.sources).args(extra).current_dir(&ctx.root).arg("-o").arg(&bin);
+    cmd.args(&b.compile).args(extra).current_dir(&ctx.root).arg("-o").arg(&bin);
     if let Some(h) = include {
-        cmd.arg("-include").arg(h);
+        cmd.arg(if detect(cc) == Some(Lang::Cuda) { "--pre-include" } else { "-include" }).arg(h);
     }
     let out = output(&mut cmd, cc)?;
     ensure!(out.status.success(), "building the app failed:\n{}", errors_first(&combined(&out)));
@@ -191,7 +255,7 @@ fn run_for(
 }
 
 pub fn bench_command(ctx: &Ctx, cc: &str) -> Result<(String, Vec<String>)> {
-    let b = Build::parse(&ctx.state.command[1..])?;
+    let b = Build::parse(&ctx.state.command[1..], ctx.state.lang)?;
     let bin = compile(ctx, cc, &b, &[], None)?;
     Ok((bin.to_string_lossy().into_owned(), b.args))
 }
@@ -274,6 +338,9 @@ const SPECIFIERS: &[&str] = &[
     "friend",
     "__inline",
     "__forceinline",
+    "__host__",
+    "__device__",
+    "__global__",
     "register",
 ];
 const KEYWORDS: &[&str] = &[
@@ -322,6 +389,8 @@ struct CFunc {
     class: Option<String>,
     is_static: bool,
     template: bool,
+    device: bool,
+    constant: bool,
     body_open: usize,
     body_close: usize,
     params: Vec<Param>,
@@ -520,6 +589,8 @@ fn function_head(head: &str, brace: usize, stack: &[Scope]) -> Option<CFunc> {
         class,
         is_static,
         template,
+        device: words(prefix).any(|word| matches!(word, "__device__" | "__global__")),
+        constant: words(prefix).any(|word| matches!(word, "constexpr" | "consteval")),
         body_open: brace,
         body_close: 0,
         params: parse_params(&head[open + 1..close]),
@@ -816,19 +887,95 @@ fn line_of(src: &str, offset: usize) -> u32 {
     src[..offset.min(src.len())].bytes().filter(|&c| c == b'\n').count() as u32 + 1
 }
 
+/// Device functions and code that can reach the CUDA runtime stay in the original binary.
+fn cuda_unsafe_call(body: &str, funcs: &[CFunc]) -> bool {
+    if body.contains("<<<") {
+        return true;
+    }
+    let mut remaining = body;
+    while let Some(start) = remaining.find(|c: char| c.is_alphabetic() || c == '_') {
+        remaining = &remaining[start..];
+        let end = remaining.find(|c: char| !c.is_alphanumeric() && c != '_').unwrap_or(remaining.len());
+        let name = &remaining[..end];
+        remaining = &remaining[end..];
+        if remaining.trim_start().starts_with('(')
+            && !KEYWORDS.contains(&name)
+            && !matches!(name, "static_cast" | "int" | "long" | "float" | "double" | "bool")
+            && !funcs.iter().any(|f| f.name == name && !f.device)
+        {
+            return true;
+        }
+    }
+    false
+}
+
+fn cuda_external_state(function: &CFunc, body: &str, funcs: &[CFunc]) -> bool {
+    const TYPES: &[&str] = &[
+        "auto", "bool", "char", "double", "float", "int", "long", "short", "size_t", "int8_t", "int16_t", "int32_t",
+        "int64_t", "uint8_t", "uint16_t", "uint32_t", "uint64_t",
+    ];
+    const TOKENS: &[&str] = &[
+        "std",
+        "const",
+        "volatile",
+        "unsigned",
+        "signed",
+        "break",
+        "continue",
+        "case",
+        "default",
+        "true",
+        "false",
+        "nullptr",
+        "static_cast",
+        "const_cast",
+        "reinterpret_cast",
+        "nullptr_t",
+    ];
+    let tokens: Vec<_> = words(body).collect();
+    let mut locals: Vec<_> = function.params.iter().map(|p| p.name.as_str()).collect();
+    let start = body.as_ptr() as usize;
+    for pair in tokens.windows(2) {
+        let [kind, name] = pair else { continue };
+        let end = kind.as_ptr() as usize - start + kind.len();
+        let next = name.as_ptr() as usize - start;
+        if TYPES.contains(kind) && body[end..next].chars().all(char::is_whitespace) {
+            locals.push(name);
+        }
+    }
+    tokens.into_iter().any(|token| {
+        token.starts_with(|c: char| !c.is_ascii_digit())
+            && !TYPES.contains(&token)
+            && !TOKENS.contains(&token)
+            && !KEYWORDS.contains(&token)
+            && !locals.contains(&token)
+            && !funcs.iter().any(|f| f.name == token && !f.device)
+    })
+}
+
 fn describe(ctx: &Ctx, b: &Build, lang: Lang) -> Result<Vec<Described>> {
     let mut out = Vec::new();
     for s in &b.sources {
         let path = util::absolute(&ctx.root.join(s));
         let src = fs::read_to_string(&path).with_context(|| format!("reading {s}"))?;
-        let cpp = lang == Lang::Cpp || is_cpp_file(s);
+        let cpp = cpp_backend(lang) || is_cpp_file(s);
         let funcs = parse(&src);
         let text = blank(&src);
         let file = util::forward_slashes(path.strip_prefix(&ctx.root).unwrap_or(&path));
         let module = file.rsplit_once('.').map(|(m, _)| m).unwrap_or(&file).replace('/', ".");
         for f in &funcs {
             let body = &text[f.body_open + 1..f.body_close];
-            let (blockers, warnings, calls) = blockers(f, body, cpp, &funcs);
+            let (mut blockers, warnings, calls) = blockers(f, body, cpp, &funcs);
+            if f.constant {
+                blockers.push("requires compile-time evaluation".into());
+            }
+            if lang == Lang::Cuda {
+                if f.device || cuda_unsafe_call(body, &funcs) {
+                    blockers.push("CUDA execution or an unverified external call".into());
+                } else if cuda_external_state(f, body, &funcs) {
+                    blockers.push("uses state outside the CUDA host function's arguments and locals".into());
+                }
+            }
             // the declaration starts at the line of its return type
             let decl_start = src[..f.body_open]
                 .rfind(&f.ret.split_whitespace().next().unwrap_or(&f.name).to_string())
@@ -874,22 +1021,24 @@ fn insert_at(text: &str, mut at: Vec<(usize, String)>) -> String {
 
 /// The build with one runtime source added, written in the language the compiler builds.
 fn runtime_source(dir: &Path, name: &str, text: &str, lang: Lang) -> Result<PathBuf> {
-    let path = dir.join(format!("{name}.{}", if lang == Lang::Cpp { "cpp" } else { "c" }));
+    let path = dir.join(format!("{name}.{}", if cpp_backend(lang) { "cpp" } else { "c" }));
     fs::write(&path, text)?;
     Ok(path)
 }
 
 /// `duration`: end the app after that many seconds (servers that run until closed).
 pub fn profile(ctx: &Ctx, cc: &str, args: &[String], lang: Lang, duration: Option<f64>) -> Result<Profile> {
-    let b = Build::parse(args)?;
+    let b = Build::parse(args, lang)?;
+    let mut patches = Patches::new(ctx)?;
     let found = describe(ctx, &b, lang)?;
     let dir = runtime_dir(ctx)?;
     let prof_c = runtime_source(&dir, "fa_prof", PROF_C, lang)?;
     let mut by_file: BTreeMap<&Path, Vec<(usize, String)>> = BTreeMap::new();
     for (i, d) in found.iter().enumerate() {
-        by_file.entry(&d.path).or_default().push((d.f.body_open + 1, format!(" FA_PROF({i});")));
+        if !d.f.device && !d.f.constant {
+            by_file.entry(&d.path).or_default().push((d.f.body_open + 1, format!(" FA_PROF({i});")));
+        }
     }
-    let mut patches = Patches::new(ctx)?;
     for (path, at) in by_file {
         let text = fs::read_to_string(path)?;
         patches.write(path, &insert_at(&text, at))?;
@@ -926,7 +1075,12 @@ pub fn profile(ctx: &Ctx, cc: &str, args: &[String], lang: Lang, duration: Optio
             None => {}
         }
     }
-    Ok(Profile { wall, base: ".".into(), functions, notes: Vec::new(), output: combined(&ran) })
+    let notes = if lang == Lang::Cuda {
+        vec!["nvcc built the original GPU kernels. Function timings are host elapsed time. Use Nsight Systems to measure GPU kernels and transfers.".into()]
+    } else {
+        Vec::new()
+    };
+    Ok(Profile { wall, base: ".".into(), functions, notes, output: combined(&ran) })
 }
 
 // ------------------------------------------------------------------ recording
@@ -1195,14 +1349,16 @@ fn cpp_record_prologue(hs: &Hotspot) -> String {
 }
 
 pub fn record(ctx: &Ctx, cc: &str, args: &[String], hs: &Hotspot, out: &Path, lang: Lang) -> Result<Recording> {
-    let b = Build::parse(args)?;
+    let b = Build::parse(args, lang)?;
+    let mut patches = Patches::new(ctx)?;
     let found = describe(ctx, &b, lang)?;
     let d = found
         .iter()
         .filter(|d| d.hs.file == hs.file && d.hs.qualname == hs.qualname)
         .min_by_key(|d| (d.hs.line as i64 - hs.line as i64).abs())
         .with_context(|| format!("{} isn't in {} any more: scan again", hs.qualname, hs.file))?;
-    let cpp = lang == Lang::Cpp || is_cpp_file(&hs.file);
+    ensure!(lang != Lang::Cuda || d.hs.portable(), "this CUDA function no longer qualifies as a host-only port");
+    let cpp = cpp_backend(lang) || is_cpp_file(&hs.file);
     let dir = runtime_dir(ctx)?;
     let (prologue, header, extra) = if cpp {
         (cpp_record_prologue(hs), dir.join("fa_rec.hpp"), vec![])
@@ -1211,7 +1367,6 @@ pub fn record(ctx: &Ctx, cc: &str, args: &[String], hs: &Hotspot, out: &Path, la
     };
     let text = fs::read_to_string(&d.path)?;
     let meta = out.with_extension("meta.json");
-    let mut patches = Patches::new(ctx)?;
     patches
         .write(&d.path, &insert_at(&text, vec![(d.f.body_open + 1, format!(" {}", prologue.replace('\n', " ")))]))?;
     let bin = compile(ctx, cc, &b, &extra, Some(&header));
@@ -1263,8 +1418,22 @@ pub const FLAVOR_CPP: Flavor = Flavor {
 };
 
 fn flavor(port: &Port) -> &'static Flavor {
-    if port.lang == Lang::Cpp { &FLAVOR_CPP } else { &FLAVOR_C }
+    match port.lang {
+        Lang::Cuda => &FLAVOR_CUDA,
+        Lang::Cpp => &FLAVOR_CPP,
+        _ => &FLAVOR_C,
+    }
 }
+
+const FLAVOR_CUDA: Flavor = Flavor {
+    lang: Lang::Cuda,
+    rules: &[
+        "Port the deterministic host computation only. Preserve integer widths, signedness and rounding.",
+        "Leave all CUDA kernel launches, memory transfers, streams and synchronization in the original C++/CUDA application.",
+        "Return Err(message) if the original throws. The application must complete its GPU work before producing the output used for bench.",
+    ],
+    ..FLAVOR_CPP
+};
 
 pub fn scaffold(ctx: &Ctx, hs: &Hotspot, helpers: &[Hotspot], port: &Port) -> Result<String> {
     let task = native::scaffold(ctx, hs, helpers, port, flavor(port))?;
@@ -1581,7 +1750,7 @@ int fa_on_{s}(void) {{
     return state;
 }}
 /* Sets *fa_ok to 0 (and the C version runs) if the port can't answer. */
-{ret} fa_fast_{s}(int *fa_ok, {params}) {{
+{ret} fa_fast_{s}(int *fa_ok{params}) {{
     {wide} fa_r = 0;
     *fa_ok = 0;
 {checks}    *fa_ok = fa_typed_{s}(&fa_r{args});
@@ -1590,7 +1759,7 @@ int fa_on_{s}(void) {{
         id = hs.id,
         loader = LOADER,
         types = ps.iter().map(|p| format!(", {}", p.c)).collect::<String>(),
-        params = param_list(hs),
+        params = comma_suffix(&param_list(hs)),
         checks = ps.iter().map(|p| p.check.as_str()).collect::<String>(),
         args = ps.iter().map(|p| format!(", {}", p.arg)).collect::<String>(),
     )
@@ -1696,7 +1865,7 @@ static void fa_str_S(fa_buf_S *b, const char *s) {{
     fa_put_S(b, "\"");
 }}
 /* Sets *fa_ok to 0 (and the C version runs) if the port can't answer. */
-{ret} fa_fast_S(int *fa_ok, {params}) {{
+{ret} fa_fast_S(int *fa_ok{params}) {{
     fa_buf_S fa_b = {{0}};
     size_t fa_n = 0;
     unsigned char *fa_out;
@@ -1723,9 +1892,13 @@ static void fa_str_S(fa_buf_S *b, const char *s) {{
 }}"#,
         id = hs.id,
         loader = LOADER,
-        params = param_list(hs),
+        params = comma_suffix(&param_list(hs)),
     );
     Ok(body.replace("_S", &format!("_{s}")))
+}
+
+fn comma_suffix(s: &str) -> String {
+    if s.is_empty() { String::new() } else { format!(", {s}") }
 }
 
 fn cpp_bridge(hs: &Hotspot, s: &str, lib: &str, namespaces: &[String]) -> String {
@@ -1770,9 +1943,9 @@ struct Lib {{
 inline Lib &lib() {{ static Lib l; return l; }}
 }} // namespace fa_bridge_S
 {open}bool fa_on_S() {{ return fa_bridge_S::lib().on; }}
-bool fa_fast_S({ret} &fa_out, {params}) {{
+bool fa_fast_S({ret} &fa_out{params}) {{
     std::string fa_in = "[";
-    if (!fa_bridge_S::enc_all(fa_in, {args})) return false;
+    if (!fa_bridge_S::enc_all(fa_in{args})) return false;
     fa_in += "]";
     size_t fa_n = 0;
     unsigned char *fa_raw = fa_bridge_S::lib().call((const unsigned char *) fa_in.data(), fa_in.size(), &fa_n);
@@ -1790,18 +1963,46 @@ bool fa_fast_S({ret} &fa_out, {params}) {{
         id = hs.id,
         loader = LOADER,
         json = JSON_HPP,
-        params = param_list(hs),
-        args = arg_names(hs).join(", "),
+        params = comma_suffix(&param_list(hs)),
+        args = comma_suffix(&arg_names(hs).join(", ")),
     );
     body.replace("_S", &format!("_{s}"))
 }
 
-fn find_body(name: &str, hint: u32) -> impl Fn(&str) -> Option<usize> {
-    let call = format!("{name}(");
-    let spaced = format!("{name} (");
-    move |text: &str| {
-        native::body_line(text, hint, |l| (l.contains(&call) || l.contains(&spaced)) && !l.trim_end().ends_with(';'))
+const BRIDGE_SEPARATOR: &str = "// fast-anything owns the line break before this block";
+
+fn bridge_block(source: &str, id: &str, bridge: &str) -> String {
+    let nl = if source.contains("\r\n") { "\r\n" } else { "\n" };
+    let (begin, end) = backend::markers("//", id);
+    let bridge = bridge.lines().collect::<Vec<_>>().join(nl);
+    format!("{nl}{begin}{nl}{BRIDGE_SEPARATOR}{nl}{bridge}{nl}{end}{nl}")
+}
+
+fn append_bridge(source: &str, id: &str, bridge: &str) -> String {
+    restore_bridge(source, id) + &bridge_block(source, id, bridge)
+}
+
+fn strip_bridge(source: &str, id: &str) -> Option<String> {
+    let (begin, end) = backend::markers("//", id);
+    for nl in ["\r\n", "\n"] {
+        let start = format!("{nl}{begin}{nl}{BRIDGE_SEPARATOR}{nl}");
+        let end = format!("{nl}{end}{nl}");
+        if let Some(a) = source.find(&start)
+            && let Some(b) = source[a + start.len()..].find(&end)
+        {
+            let stop = a + start.len() + b + end.len();
+            return Some(source[..a].to_owned() + &source[stop..]);
+        }
     }
+    None
+}
+
+fn restore_bridge(source: &str, id: &str) -> String {
+    strip_bridge(source, id).unwrap_or_else(|| backend::strip_marked(source, "//", id))
+}
+
+fn restore_prologue(source: &str, id: &str) -> String {
+    strip_bridge(source, id).unwrap_or_else(|| native::strip_in_body(source, "//", id))
 }
 
 pub fn enable(ctx: &Ctx, port: &Port) -> Result<()> {
@@ -1813,44 +2014,56 @@ pub fn enable(ctx: &Ctx, port: &Port) -> Result<()> {
         .with_context(|| format!("{} isn't in the last scan", port.id))?;
     let file = ctx.root.join(&port.file);
     let text = fs::read_to_string(&file).with_context(|| format!("reading {}", port.file))?;
-    let cpp = port.lang == Lang::Cpp || is_cpp_file(&port.file);
+    let text = restore_prologue(&text, &port.id);
+    let function = parse(&text)
+        .into_iter()
+        .filter(|f| {
+            f.name == hs.name
+                && f.class == hs.owner
+                && f.params
+                    .iter()
+                    .map(|p| (&p.name, &p.annotation))
+                    .eq(hs.params.iter().map(|p| (&p.name, &p.annotation)))
+        })
+        .min_by_key(|f| line_of(&text, f.body_open).abs_diff(port.line))
+        .context("couldn't locate the function body; scan the app again")?;
+    let cpp = cpp_backend(port.lang) || is_cpp_file(&port.file);
     let s = suffix(port);
     let (_, lib) = port.lang.artifact(&port.ext);
     let lib = c_string_literal(&util::forward_slashes(&ctx.lib_dir().join(lib)));
     let ret = hs.returns.clone().unwrap_or_default();
     let args = arg_names(hs).join(", ");
     let (prologue, bridge) = if cpp {
-        let namespaces = parse(&text)
-            .into_iter()
-            .find(|f| f.name == hs.name && f.class == hs.owner)
-            .map(|f| f.namespaces)
-            .unwrap_or_default();
         (
             format!(
-                "bool fa_on_{s}();\nbool fa_fast_{s}({ret} &, {params});\nif (fa_on_{s}()) {{\n    {ret} fa_r{{}};\n    if (fa_fast_{s}(fa_r, {args})) return fa_r;\n}}",
-                params = param_list(hs)
+                "bool fa_on_{s}();\nbool fa_fast_{s}({ret} &{params});\nif (fa_on_{s}()) {{\n    {ret} fa_r{{}};\n    if (fa_fast_{s}(fa_r{args})) return fa_r;\n}}",
+                params = comma_suffix(&param_list(hs)),
+                args = comma_suffix(&args)
             ),
-            cpp_bridge(hs, &s, &lib, &namespaces),
+            cpp_bridge(hs, &s, &lib, &function.namespaces),
         )
     } else {
         (
             format!(
-                "int fa_on_{s}(void);\n{ret} fa_fast_{s}(int *, {params});\nif (fa_on_{s}()) {{\n    int fa_ok;\n    {ret} fa_r = fa_fast_{s}(&fa_ok, {args});\n    if (fa_ok) return fa_r;\n}}",
-                params = param_list(hs)
+                "int fa_on_{s}(void);\n{ret} fa_fast_{s}(int *{params});\nif (fa_on_{s}()) {{\n    int fa_ok;\n    {ret} fa_r = fa_fast_{s}(&fa_ok{args});\n    if (fa_ok) return fa_r;\n}}",
+                params = comma_suffix(&param_list(hs)),
+                args = comma_suffix(&args)
             ),
             c_bridge(hs, &s, &lib)?,
         )
     };
-    let patched = native::insert_in_body(&text, "//", &port.id, &prologue, find_body(&port.func, port.line.max(1)))?;
-    let patched = backend::append_marked(&patched, "//", &format!("{} bridge", port.id), &bridge);
+    let block = bridge_block(&text, &port.id, &prologue);
+    let mut patched = text;
+    patched.insert_str(function.body_open + 1, &block);
+    let patched = append_bridge(&patched, &format!("{} bridge", port.id), &bridge);
     fs::write(&file, patched).with_context(|| format!("writing {}", port.file))
 }
 
 pub fn disable(ctx: &Ctx, port: &Port) -> Result<()> {
     let file = ctx.root.join(&port.file);
     let text = fs::read_to_string(&file).with_context(|| format!("reading {}", port.file))?;
-    let text = native::strip_in_body(&text, "//", &port.id);
-    let text = backend::strip_marked(&text, "//", &format!("{} bridge", port.id));
+    let text = restore_prologue(&text, &port.id);
+    let text = restore_bridge(&text, &format!("{} bridge", port.id));
     fs::write(&file, text).with_context(|| format!("writing {}", port.file))
 }
 
@@ -2097,10 +2310,11 @@ mod tests {
         assert_eq!(detect("/usr/bin/gcc-14"), Some(Lang::C));
         assert_eq!(detect("clang-cl"), None.or(detect("clang-cl")));
         let b =
-            Build::parse(&["-O2".into(), "main.c".into(), "-o".into(), "app".into(), "--".into(), "x".into()]).unwrap();
+            Build::parse(&["-O2".into(), "main.c".into(), "-o".into(), "app".into(), "--".into(), "x".into()], Lang::C)
+                .unwrap();
         assert_eq!(
-            (b.flags, b.sources, b.args),
-            (vec!["-O2".to_string()], vec!["main.c".to_string()], vec!["x".to_string()])
+            (b.compile, b.sources, b.args),
+            (vec!["-O2".to_string(), "main.c".to_string()], vec!["main.c".to_string()], vec!["x".to_string()])
         );
     }
 
@@ -2108,6 +2322,44 @@ mod tests {
     /// by default on ARM (macOS) and which rounds differently from the ports written here.
     #[cfg(unix)]
     const C_FLAGS: [&str; 2] = ["-O2", "-ffp-contract=off"];
+
+    #[test]
+    fn nvcc_keeps_link_order_and_never_treats_device_code_as_host() {
+        let flags = ["-O2", "app.cu", "-lcublas", "-Xcompiler", "flags.cpp", "-o", "ignored.exe", "--", "7"];
+        let args: Vec<_> = flags.into_iter().map(str::to_string).collect();
+        let build = Build::parse(&args, Lang::Cuda).unwrap();
+        assert_eq!(build.sources, ["app.cu"]);
+        assert_eq!(build.compile, flags[..5]);
+        assert_eq!(build.args, ["7"]);
+        assert!(Build::parse(&["-ptx".into(), "app.cu".into()], Lang::Cuda).is_err());
+        assert_eq!(detect("C:\\CUDA\\bin\\nvcc.exe"), Some(Lang::Cuda));
+
+        let source = "__global__ void kernel(int *out) { *out = 5; }\n\
+            __host__ __device__ int shared(int x) { return x; }\n\
+            __host__ int launch(int x) { kernel<<<1, 1>>>(nullptr); return x; }\n\
+            int pure(int x) { if (x != 0) return x; return 5; }\n";
+        let funcs = parse(source);
+        assert_eq!(funcs.len(), 4);
+        assert!(funcs[0].device && funcs[1].device);
+        assert!(!funcs[2].device && !funcs[3].device);
+        let body = |i: usize| &source[funcs[i].body_open + 1..funcs[i].body_close];
+        assert!(cuda_unsafe_call(body(2), &funcs));
+        assert!(!cuda_unsafe_call(body(3), &funcs));
+        assert!(cuda_unsafe_call("return cudaMemcpy(dst, src, count, kind);", &funcs));
+        assert!(!cuda_external_state(&funcs[3], "int local = x; return local;", &funcs));
+        assert!(cuda_external_state(&funcs[3], "return static_cast<int>(device_count);", &funcs));
+    }
+
+    #[test]
+    fn removing_native_bridges_restores_exact_eof_and_other_ports() {
+        for original in ["int foo;", "int foo;\n", "int foo;\r\n\r\n", "int foo;\n\n\n"] {
+            let one = append_bridge(original, "one bridge", "a\nb");
+            let two = append_bridge(&one, "two bridge", "c");
+            let left = restore_bridge(&two, "one bridge");
+            assert_eq!(restore_bridge(&left, "two bridge"), original);
+            assert_eq!(restore_bridge(&one, "one bridge"), original);
+        }
+    }
 
     /// A C or C++ project in a temp folder: scanned, each (id, port.rs) ported and built, then all
     /// enabled. None without a compiler or cargo.
