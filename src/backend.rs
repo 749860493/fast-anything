@@ -548,6 +548,14 @@ pub fn markers(comment: &str, id: &str) -> (String, String) {
     (format!("{comment} >>> fast-anything: {id} >>>"), format!("{comment} <<< fast-anything: {id} <<<"))
 }
 
+pub const OWNED_LINE_BREAK: &str = "// fast-anything owns the line break before this block";
+
+pub fn splice_marked(id: &str, body: &str, nl: &str) -> String {
+    let (begin, end) = markers("//", id);
+    let body = body.lines().collect::<Vec<_>>().join(nl);
+    format!("{nl}{begin}{nl}{OWNED_LINE_BREAK}{nl}{body}{nl}{end}{nl}")
+}
+
 fn newline(text: &str) -> &'static str {
     if text.contains("\r\n") { "\r\n" } else { "\n" }
 }

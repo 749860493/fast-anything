@@ -679,8 +679,7 @@ pub fn verify(ctx: &Ctx, port: &Port) -> Result<Verify> {
 
 /// Markers include the two newlines we add, preserving even files without a final newline.
 fn marked(id: &str, text: &str) -> String {
-    let (begin, end) = backend::markers("//", id);
-    format!("\n{begin}\n{text}\n{end}\n")
+    backend::splice_marked(id, text, "\n")
 }
 
 fn unmark(text: &str, id: &str) -> Result<String> {

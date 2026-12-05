@@ -96,8 +96,16 @@ fn without_blocks(text: &str) -> String {
     let text = without_inline(text.strip_prefix('\u{feff}').unwrap_or(text));
     let mut out = String::with_capacity(text.len());
     let mut inside = false;
-    for line in text.split_inclusive('\n') {
+    let mut lines = text.split_inclusive('\n').peekable();
+    while let Some(line) = lines.next() {
         if !inside && line.contains(">>> fast-anything: ") {
+            if lines.peek().is_some_and(|next| next.trim_end_matches(['\r', '\n']) == crate::backend::OWNED_LINE_BREAK)
+            {
+                let nl = if line.ends_with("\r\n") { "\r\n" } else { "\n" };
+                if out.ends_with(nl) {
+                    out.truncate(out.len() - nl.len());
+                }
+            }
             inside = true;
         }
         if !inside {
@@ -322,6 +330,24 @@ mod tests {
         assert!(found(enabled, &kept[0]), "an enabled port isn't a change to the original");
         assert_eq!(verbatim(enabled, &["static int lev(String a) {\n    return a.length();\n}"]), kept);
         assert!(!found(&enabled.replace("a.length()", "a.length() + 1"), &kept[0]));
+    }
+
+    #[test]
+    fn bridge_splices_preserve_verbatim_source_checks() {
+        for nl in ["\n", "\r\n"] {
+            for original in
+                ["int f(int x) { return x; }".to_string(), format!("int f(int x) {{{nl}    return x;{nl}}}{nl}")]
+            {
+                let after_opening = original.find('{').unwrap() + 1;
+                let before_closing = original.rfind('}').unwrap();
+                let mut enabled = original.clone();
+                enabled.insert_str(before_closing, &crate::backend::splice_marked("f end", "}", nl));
+                enabled.insert_str(after_opening, &crate::backend::splice_marked("f", "if (on) return fast(x);", nl));
+                enabled.push_str(&crate::backend::splice_marked("f bridge", "static int on;", nl));
+                assert!(found(&enabled, &original), "{enabled:?}");
+                assert!(!found(&enabled.replace("return x;", "return 2 * x;"), &original));
+            }
+        }
     }
 
     #[test]

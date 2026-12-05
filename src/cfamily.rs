@@ -1969,13 +1969,9 @@ bool fa_fast_S({ret} &fa_out{params}) {{
     body.replace("_S", &format!("_{s}"))
 }
 
-const BRIDGE_SEPARATOR: &str = "// fast-anything owns the line break before this block";
-
 fn bridge_block(source: &str, id: &str, bridge: &str) -> String {
     let nl = if source.contains("\r\n") { "\r\n" } else { "\n" };
-    let (begin, end) = backend::markers("//", id);
-    let bridge = bridge.lines().collect::<Vec<_>>().join(nl);
-    format!("{nl}{begin}{nl}{BRIDGE_SEPARATOR}{nl}{bridge}{nl}{end}{nl}")
+    backend::splice_marked(id, bridge, nl)
 }
 
 fn append_bridge(source: &str, id: &str, bridge: &str) -> String {
@@ -1985,7 +1981,7 @@ fn append_bridge(source: &str, id: &str, bridge: &str) -> String {
 fn strip_bridge(source: &str, id: &str) -> Option<String> {
     let (begin, end) = backend::markers("//", id);
     for nl in ["\r\n", "\n"] {
-        let start = format!("{nl}{begin}{nl}{BRIDGE_SEPARATOR}{nl}");
+        let start = format!("{nl}{begin}{nl}{}{nl}", backend::OWNED_LINE_BREAK);
         let end = format!("{nl}{end}{nl}");
         if let Some(a) = source.find(&start)
             && let Some(b) = source[a + start.len()..].find(&end)
