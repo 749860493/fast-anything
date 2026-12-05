@@ -53,6 +53,15 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: cargo fmt --check
       - run: cargo clippy --all-targets -- -D warnings
+      - name: Compile the profiler runtime as C and C++ on Windows
+        if: runner.os == 'Windows'
+        run: |
+          runtime=$(mktemp -d)
+          cp src/cfamily/prof.c "$runtime/fa_prof.c"
+          cp src/cfamily/prof.h "$runtime/fa_prof.h"
+          cp src/cfamily/clock.h "$runtime/fa_clock.h"
+          clang -fsyntax-only "$runtime/fa_prof.c"
+          clang++ -fsyntax-only -x c++ "$runtime/fa_prof.c"
       - run: cargo test
       - run: node --test npm/fast-anything/bin/fast-anything.test.js
       - run: cargo build --release

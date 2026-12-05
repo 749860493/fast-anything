@@ -100,7 +100,7 @@ static void fa_prof_start(void) {
 #endif
     }
 }
-#ifdef _MSC_VER
+#if defined(_MSC_VER) && defined(__cplusplus)
 struct FaProfStart { FaProfStart() { fa_prof_start(); } };
 static FaProfStart fa_prof_startup;
 #else
