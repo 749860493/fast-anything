@@ -495,7 +495,7 @@ pub struct Patches {
     dir: PathBuf,
     files: Vec<(usize, PathBuf, Option<Vec<u8>>)>,
     next: usize,
-    _lock: fs::File,
+    lock: fs::File,
 }
 
 fn remove_if_present(path: &Path) -> std::io::Result<()> {
@@ -515,7 +515,7 @@ impl Patches {
         let dir = ctx.fast.join("backup");
         restore_leftovers(&dir)?;
         fs::create_dir_all(&dir)?;
-        Ok(Patches { dir, files: Vec::new(), next: 0, _lock: lock })
+        Ok(Patches { dir, files: Vec::new(), next: 0, lock })
     }
 
     fn track(&mut self, path: &Path) -> Result<()> {
@@ -583,6 +583,7 @@ impl Patches {
 impl Drop for Patches {
     fn drop(&mut self) {
         let _ = self.restore();
+        let _ = fs2::FileExt::unlock(&self.lock);
     }
 }
 
@@ -702,7 +703,7 @@ mod tests {
         patches.restore().unwrap();
         drop(patches);
         assert_eq!(fs::read_to_string(&file).unwrap(), "original");
-        assert!(Patches::new(&ctx).is_ok());
+        drop(Patches::new(&ctx).expect("reopen the project after the first editor releases its lock"));
         let _ = fs::remove_dir_all(&root);
     }
 
