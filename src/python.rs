@@ -919,6 +919,8 @@ fast-anything recorded {recorded} real calls (out of {seen} while the app ran). 
 - Python ints don't overflow. `i64` is fine unless the recorded values are bigger.\n\
 - Floats must match within 1e-9 of their size (or of the largest value in the same list), and zeros keep their sign: -0.0 is not 0.0. Keep the same order of float operations.\n\
 - `.sum()` of an empty float iterator is -0.0 in Rust: start float sums with `fold(0.0, |a, x| a + x)`.\n\
+- `str.split()` splits on everything `str.isspace()` accepts, which is four characters more than Rust's `split_whitespace`: `\\x1c`-`\\x1f` are whitespace in Python and not in Rust. Where the original splits, split on `c.is_whitespace() || ('\\x1c'..='\\x1f').contains(&c)`.\n\
+- `round(x, n)` rounds the exact binary value with ties to even (`0.3125` rounds to `0.312`, not `0.313`), while `(x * 1000.0).round()` breaks ties away from zero: use `round_ties_even()` on the scaled value, or format with `:.n` and parse it back.\n\
 - Where Python raises, raise too (`PyValueError::new_err(...)`, `PyKeyError`, ...).\n\
 - Make it fast: no needless allocation or cloning, borrow inputs, `with_capacity`, fast paths for common cases.\n\
 - std only, unless a crate clearly pays off. Keep the function and module names as they are.\n\
@@ -1754,6 +1756,23 @@ sys.exit(1 if fails else 0)
         let lib = lib_rs(&hs, &port());
         assert!(!lib.contains("pyo3::types") && !lib.contains("#[pyo3("), "{lib}");
         assert!(lib.contains("use pyo3::prelude::*;\n\n#[pyfunction]"), "{lib}");
+    }
+
+    #[test]
+    fn task_md_warns_about_python_whitespace_and_rounding() {
+        let dir = std::env::temp_dir().join(format!("fa-py-task-traps-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let hs =
+            Hotspot { name: "split_words".into(), file: "work.py".into(), line: 1, ..Hotspot::default() };
+        let md = task_md(&hs, &[], &port(), &dir, 0);
+        let _ = fs::remove_dir_all(&dir);
+        // 0.3125 * 1000.0 is exact, so a port that rounds the scaled value lands on 0.313: the
+        // brief has to name the trap, not only the 1e-9 tolerance above it.
+        assert!(md.contains("str.isspace()"), "{md}");
+        assert!(md.contains("\\x1c"), "the whitespace rule names the code points Python splits on: {md}");
+        assert!(md.contains("round_ties_even"), "the rounding rule must name what to use instead: {md}");
+        assert!(md.contains("0.312"), "{md}");
     }
 
     #[test]
