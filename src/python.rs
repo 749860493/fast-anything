@@ -1761,8 +1761,7 @@ sys.exit(1 if fails else 0)
         let dir = std::env::temp_dir().join(format!("fa-py-task-traps-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
-        let hs =
-            Hotspot { name: "split_words".into(), file: "work.py".into(), line: 1, ..Hotspot::default() };
+        let hs = Hotspot { name: "split_words".into(), file: "work.py".into(), line: 1, ..Hotspot::default() };
         let md = task_md(&hs, &[], &port(), &dir, 0);
         let _ = fs::remove_dir_all(&dir);
         // 0.3125 * 1000.0 is exact, so a port that rounds the scaled value lands on 0.313: the

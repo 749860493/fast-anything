@@ -2814,7 +2814,8 @@ mod tests {
         assert_eq!(inline_ok.line, 21);
         assert_eq!(inline_ok.source, "int inline_ok(int a) { return a + 1; }");
 
-        let cpp_desc = describe(&ctx, &Build::parse(&["c++".into(), "demo.cpp".into()], Lang::Cpp).unwrap(), Lang::Cpp).unwrap();
+        let cpp_desc =
+            describe(&ctx, &Build::parse(&["c++".into(), "demo.cpp".into()], Lang::Cpp).unwrap(), Lang::Cpp).unwrap();
         let mp = by(&cpp_desc, "make_pair_fn");
         assert_eq!(mp.line, 2);
         assert_eq!(mp.source, "std::pair<int, int> make_pair_fn(\n    int a,\n    int b\n)\n{\n    return {a, b};\n}");
