@@ -55,7 +55,8 @@ pub fn scan_with(
         !(calibrate && duration.is_some()),
         "--calibrate times the app until it exits, so it can't be used with --duration"
     );
-    let mut ctx = Ctx::open(root)?;
+    // a scan writes a new state anyway, so one that can't be read is no reason to stop it
+    let mut ctx = Ctx::open_or_reset(root)?;
     let command = match crate::python::unwrap_env_runner(&command, |argv| env_runner_output(&ctx.root, argv))? {
         Some(unwrapped) => {
             ui::step(format!("{} runs {}", ui::bold(command[..2].join(" ")), ui::bold(&unwrapped[0])));
@@ -203,15 +204,40 @@ fn pick<'a>(hotspots: &'a [Hotspot], id: Option<&str>) -> Result<&'a Hotspot> {
             .find(|h| h.worth_it())
             .context("no function worth porting in the last scan (see  fast-anything status  for why)");
     };
-    if let Some(h) = hotspots.iter().find(|h| h.id == id) {
+    // overloads share an id: the one worth porting, else one that can be ported, else the first listed
+    if let Some(h) = hotspots.iter().filter(|h| h.id == id).min_by_key(|h| h.pick_order()) {
         return Ok(h);
     }
     let hits: Vec<&Hotspot> = hotspots.iter().filter(|h| h.name == id || h.qualname == id).collect();
-    match hits.as_slice() {
-        [one] => Ok(one),
-        [] => bail!("{id} wasn't in the last scan; run  fast-anything scan -- ...  again, or check the name"),
-        many => bail!("{id} is ambiguous: {}", many.iter().map(|h| h.id.as_str()).collect::<Vec<_>>().join(", ")),
+    let mut ids: Vec<&str> = Vec::new();
+    for h in &hits {
+        if !ids.contains(&h.id.as_str()) {
+            ids.push(&h.id);
+        }
     }
+    match (hits.iter().copied().min_by_key(|h| h.pick_order()), ids.len()) {
+        (Some(h), 1) => Ok(h),
+        (None, _) => bail!("{id} wasn't in the last scan; run  fast-anything scan -- ...  again, or check the name"),
+        _ => bail!("{id} is ambiguous: {}", ids.join(", ")),
+    }
+}
+
+/// The folder (relative to the project) and the extension name of a port that doesn't exist yet. Both end in
+/// a tag of the exact id: a name made from the id alone can't tell `work` from `Work` (one folder on Windows
+/// and macOS) or `a_b.f` from `a.b_f`, and two ports would then overwrite each other.
+fn new_port_names(id: &str) -> (String, String) {
+    let tag = util::tag(id);
+    (format!(".fast/ports/{}-{tag}", id.replace([':', '/', '\\'], ".")), format!("fa_{}_{tag}", util::slug(id)))
+}
+
+/// The other port whose bridge files `id` would overwrite: some languages name them from the slug of the id,
+/// which folds case and punctuation together.
+fn bridge_clash<'a>(ctx: &'a Ctx, id: &str, lang: Lang) -> Option<&'a Port> {
+    if !lang.names_bridge_by_slug() {
+        return None;
+    }
+    let slug = util::slug(id);
+    ctx.state.ports.values().find(|p| p.id != id && p.lang == lang && util::slug(&p.id) == slug)
 }
 
 #[derive(Serialize)]
@@ -234,8 +260,20 @@ pub fn port(root: &Path, id: Option<&str>, samples: usize) -> Result<PortOut> {
     if !hs.portable() {
         bail!("{} can't be ported yet: {}", hs.id, hs.blockers.join("; "));
     }
+    if let Some(other) = bridge_clash(&ctx, &hs.id, lang) {
+        bail!(
+            "{} would overwrite the bridge files of {}: {} names them from the id with case and punctuation ignored. Port only one of the two",
+            hs.id,
+            other.id,
+            lang.label()
+        );
+    }
     let module = hs.module.clone().unwrap_or_default();
-    let crate_rel = format!(".fast/ports/{}", hs.id.replace([':', '/', '\\'], "."));
+    // a port that already exists keeps its names; a new one gets names no other id can share
+    let (crate_rel, ext) = match ctx.state.ports.get(&hs.id) {
+        Some(p) => (p.crate_dir.clone(), p.ext.clone()),
+        None => new_port_names(&hs.id),
+    };
     let dir = ctx.root.join(&crate_rel);
     fs::create_dir_all(&dir)?;
 
@@ -271,7 +309,7 @@ pub fn port(root: &Path, id: Option<&str>, samples: usize) -> Result<PortOut> {
         file: hs.file.clone(),
         module,
         func: hs.name.clone(),
-        ext: format!("fa_{}", util::slug(&hs.id)),
+        ext,
         crate_dir: crate_rel,
         recorded: rec.kept,
         calls_seen: rec.calls,
@@ -524,7 +562,15 @@ pub fn clean(root: &Path, all: bool) -> Result<()> {
     }
 
     if all {
-        let disabled = disable_all(root)?;
+        // without a readable state there's no telling which ports are switched on
+        let disabled = if crate::state::unreadable(root) {
+            ui::notice(
+                ".fast/state.json can't be read, so ports that are switched on can't be switched back: if one was, remove its  >>> fast-anything  block from your source file",
+            );
+            Vec::new()
+        } else {
+            disable_all(root)?
+        };
         for id in disabled {
             ui::ok(format!("{} is back to the original code", ui::bold(&id)));
         }
@@ -695,6 +741,18 @@ fn restore_snapshot(dir: &Path, files: &Snapshot) -> Result<()> {
     Ok(())
 }
 
+/// The ids  go  ports: the first `top` functions worth it, each id once (overloads share one, and a port is
+/// one function).
+fn top_picks(hotspots: &[Hotspot], top: usize) -> Vec<String> {
+    let mut picks: Vec<String> = Vec::new();
+    for h in hotspots.iter().filter(|h| h.worth_it()) {
+        if picks.len() < top.max(1) && !picks.contains(&h.id) {
+            picks.push(h.id.clone());
+        }
+    }
+    picks
+}
+
 pub fn go(
     root: &Path,
     command: Vec<String>,
@@ -706,8 +764,7 @@ pub fn go(
 ) -> Result<()> {
     let scanned = scan(root, command, None)?;
     show::scan(&scanned);
-    let picks: Vec<String> =
-        scanned.hotspots.iter().filter(|h| h.worth_it()).take(top.max(1)).map(|h| h.id.clone()).collect();
+    let picks = top_picks(&scanned.hotspots, top);
     ensure!(
         !picks.is_empty(),
         "nothing worth porting: no portable function takes {}% or more of the run",
@@ -758,6 +815,97 @@ pub fn go(
 mod tests {
     use super::*;
     use crate::state::Micro;
+
+    fn overload(line: u32, cumtime: f64, tottime: f64) -> Hotspot {
+        let ranked = hotspot::rank(
+            vec![Hotspot {
+                id: String::new(),
+                name: "work".into(),
+                qualname: "work".into(),
+                module: Some("App".into()),
+                file: "App.java".into(),
+                line,
+                cumtime,
+                tottime,
+                portability: 1.0,
+                ..Hotspot::default()
+            }],
+            10.0,
+        );
+        ranked.into_iter().next().unwrap()
+    }
+
+    #[test]
+    fn overloads_port_the_one_worth_porting_whatever_the_order() {
+        // work(int n) delegates to work(int n, int mod), which has the loop: same id, delegator listed first
+        let (delegator, hot) = (overload(2, 9.9, 0.0), overload(6, 9.5, 9.5));
+        assert_eq!(delegator.id, hot.id);
+        assert!(!delegator.worth_it() && hot.worth_it());
+        // state saved before overloads were put in order
+        let old = vec![delegator.clone(), hot.clone()];
+        assert_eq!(pick(&old, Some("App.work")).unwrap().line, 6);
+        assert_eq!(pick(&old, Some("work")).unwrap().line, 6, "the bare name too");
+        assert_eq!(pick(&old, None).unwrap().line, 6);
+        assert_eq!(pick(&[hot.clone(), delegator.clone()], Some("App.work")).unwrap().line, 6);
+        // none worth porting: the first one that can be ported
+        let (small, smaller) = (overload(2, 0.1, 0.1), overload(6, 0.05, 0.05));
+        assert_eq!(pick(&[small, smaller], Some("App.work")).unwrap().line, 2);
+        // a blocked one never wins over a portable one
+        let blocked = Hotspot { blockers: vec!["does I/O: print".into()], ..overload(2, 9.9, 9.9) };
+        assert_eq!(pick(&[blocked, hot], Some("App.work")).unwrap().line, 6);
+        // different ids are still ambiguous, and an unknown name still isn't there
+        let other = Hotspot { id: "App.other.work".into(), qualname: "other.work".into(), ..overload(9, 1.0, 1.0) };
+        let err = pick(&[delegator, other], Some("work")).unwrap_err().to_string();
+        assert!(err.contains("ambiguous") && err.contains("App.work") && err.contains("App.other.work"), "{err}");
+        assert!(pick(&[], Some("nope")).unwrap_err().to_string().contains("wasn't in the last scan"));
+    }
+
+    #[test]
+    fn go_ports_each_id_once_even_when_overloads_are_both_hot() {
+        let (a, b) = (overload(2, 9.5, 9.5), overload(6, 9.0, 9.0));
+        let other = Hotspot { id: "App.other".into(), ..overload(9, 8.0, 8.0) };
+        assert!(a.worth_it() && b.worth_it());
+        let ranked = [a, b, other];
+        assert_eq!(top_picks(&ranked, 2), ["App.work", "App.other"]);
+        assert_eq!(top_picks(&ranked, 1), ["App.work"]);
+        assert_eq!(top_picks(&ranked, 0), ["App.work"], "at least one");
+        assert!(top_picks(&[], 3).is_empty());
+    }
+
+    #[test]
+    fn ports_of_ids_that_slug_alike_get_their_own_folder_and_extension() {
+        let ids = ["app.py:work", "app.py:Work", "a_b.f", "a.b_f", "m.f-1", "m.f_1"];
+        let names: Vec<(String, String)> = ids.iter().map(|id| new_port_names(id)).collect();
+        for (i, (dir, ext)) in names.iter().enumerate() {
+            assert!(dir.starts_with(".fast/ports/") && !dir.contains(':'), "{dir}");
+            assert!(
+                ext.starts_with("fa_")
+                    && ext.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
+            );
+            for (other_dir, other_ext) in &names[i + 1..] {
+                // a case-insensitive file system sees lower case only
+                assert_ne!(dir.to_lowercase(), other_dir.to_lowercase());
+                assert_ne!(ext, other_ext);
+            }
+        }
+        assert_eq!(new_port_names("app.py:work"), new_port_names("app.py:work"), "the same id, the same names");
+    }
+
+    #[test]
+    fn bridge_files_named_from_the_slug_are_not_shared_between_ports() {
+        let (root, port) = project("clash");
+        let mut ctx = Ctx::open(&root).unwrap();
+        let java = |id: &str| Port { id: id.into(), lang: Lang::Java, ..port.clone() };
+        ctx.state.ports.insert("App.Sum".into(), java("App.Sum"));
+        assert_eq!(bridge_clash(&ctx, "App.sum", Lang::Java).map(|p| p.id.as_str()), Some("App.Sum"));
+        assert!(bridge_clash(&ctx, "App.Sum", Lang::Java).is_none(), "porting it again is fine");
+        assert!(bridge_clash(&ctx, "App.total", Lang::Java).is_none());
+        assert!(bridge_clash(&ctx, "App.sum", Lang::Kotlin).is_none(), "another language, another bridge");
+        // a language whose bridge is named after the (tagged) extension has no clash
+        ctx.state.ports.insert("app.py:work".into(), Port { lang: Lang::Python, ..port.clone() });
+        assert!(bridge_clash(&ctx, "app.py:Work", Lang::Python).is_none());
+        let _ = fs::remove_dir_all(root);
+    }
 
     #[test]
     fn scan_notes_say_what_the_ranking_cant() {
@@ -989,6 +1137,7 @@ mod tests {
         let mut ctx = Ctx::open(&root).unwrap();
         // any program will do: the build fails before the app's runtime is used
         ctx.state.runtime = Some("python".into());
+        ctx.state.command = vec!["python".into(), "app.py".into()];
         ctx.save().unwrap();
 
         let (_, v) = verify(&root, Some(&id)).unwrap();
@@ -1050,6 +1199,18 @@ mod tests {
         clean(&root, true).unwrap();
         assert!(!root.join(".fast").exists());
 
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn clean_all_resets_a_project_whose_state_cant_be_read() {
+        let root = std::env::temp_dir().join(format!("fa-pipeline-clean-bad-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(root.join(".fast/ports")).unwrap();
+        fs::write(root.join(".fast/state.json"), "{ \"version\": 1, ").unwrap();
+        assert!(Ctx::open(&root).is_err());
+        clean(&root, true).unwrap();
+        assert!(!root.join(".fast").exists(), "the documented reset works");
         let _ = fs::remove_dir_all(root);
     }
 

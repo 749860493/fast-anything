@@ -129,6 +129,15 @@ impl Lang {
         )
     }
 
+    /// Writes bridge files or classes next to the original source whose names come from `util::slug` of the
+    /// port's id, so ids that slug alike would overwrite each other's.
+    pub fn names_bridge_by_slug(self) -> bool {
+        matches!(
+            self,
+            Lang::Java | Lang::Kotlin | Lang::CSharp | Lang::Php | Lang::Go | Lang::C | Lang::Cpp | Lang::Cuda
+        )
+    }
+
     pub fn label(self) -> &'static str {
         match self {
             Lang::Python => "Python",
