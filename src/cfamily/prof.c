@@ -58,8 +58,7 @@ void fa_prof_exit(fa_prof_frame *f) {
 #endif
 
 static void fa_prof_save(void) {
-    const char *path = getenv("FAST_ANYTHING_PROF_OUT");
-    FILE *out = path ? fopen(path, "wb") : NULL;
+    FILE *out = fa_open_out("FAST_ANYTHING_PROF_OUT");
     if (!out) return;
     fprintf(out, "{\"wall\":%.9f,\"stats\":{", (double) (fa_now() - fa_started) / 1e9);
     int first = 1;
