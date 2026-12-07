@@ -8,6 +8,7 @@
 - Python: the port brief warns about `str.split()` splitting on the four extra whitespace characters U+001C to U+001F and `round()` rounding ties to even (#213).
 - C and C++: functions with the brace on its own line or a multi-line signature keep their full signature and line (#210).
 - Scaffolds escape `crate`, `self`, `super` and Rust 2024 keywords in generated identifiers (#211).
+- `scan`, `port` and `record` no longer abort when the project path holds the search-path separator (`:` on Unix, `;` on Windows): multiprocessing workers just aren't hooked, with a warning. `--keep-failed` no longer calls a clean `sys.exit(0)` a failure (#212).
 
 ## 1.7.0
 

@@ -854,9 +854,15 @@ def cmd_profile(job, argv):
         run_target(kind, target, rest)
     except (KeyboardInterrupt, SystemExit) as e:
         if not (stopped and stopped()):
-            if not keep_failed:
+            clean_exit = isinstance(e, SystemExit) and e.code in (None, 0)
+            if not keep_failed or clean_exit:
                 raise  # the app's own, not the one --duration sent
-            failure = "was interrupted" if isinstance(e, KeyboardInterrupt) else f"exited with status {e.code}"
+            if isinstance(e, KeyboardInterrupt):
+                failure = "was interrupted"
+            elif isinstance(e.code, int):
+                failure = f"exited with status {e.code}"
+            else:
+                failure = f"exited with {e.code!r}"
     except Exception as e:
         if not keep_failed:
             raise
