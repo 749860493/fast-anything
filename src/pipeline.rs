@@ -8,6 +8,7 @@ use crate::state::{Ctx, Port, Verify};
 use crate::{agent, show, ui, util};
 use anyhow::{Context, Result, bail, ensure};
 use serde::Serialize;
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -222,12 +223,22 @@ fn pick<'a>(hotspots: &'a [Hotspot], id: Option<&str>) -> Result<&'a Hotspot> {
     }
 }
 
-/// The folder (relative to the project) and the extension name of a port that doesn't exist yet. Both end in
-/// a tag of the exact id: a name made from the id alone can't tell `work` from `Work` (one folder on Windows
-/// and macOS) or `a_b.f` from `a.b_f`, and two ports would then overwrite each other.
-fn new_port_names(id: &str) -> (String, String) {
-    let tag = util::tag(id);
-    (format!(".fast/ports/{}-{tag}", id.replace([':', '/', '\\'], ".")), format!("fa_{}_{tag}", util::slug(id)))
+/// The folder (relative to the project) and the extension name of a port that doesn't exist yet. They are made
+/// from the id alone, as they always were, so a hand-written port that names its module `fa_<id>` keeps
+/// working. Only when another port already has that folder (compared without case: one folder on Windows and
+/// macOS) or that extension name, as `work` and `Work` or `a_b.f` and `a.b_f` do, both get a tag of the exact id
+/// so the two ports can't overwrite each other.
+fn new_port_names(id: &str, ports: &BTreeMap<String, Port>) -> (String, String) {
+    let dir = format!(".fast/ports/{}", id.replace([':', '/', '\\'], "."));
+    let ext = format!("fa_{}", util::slug(id));
+    let clash =
+        ports.values().any(|p| p.id != id && (p.ext == ext || p.crate_dir.to_lowercase() == dir.to_lowercase()));
+    if clash {
+        let tag = util::tag(id);
+        (format!("{dir}-{tag}"), format!("{ext}_{tag}"))
+    } else {
+        (dir, ext)
+    }
 }
 
 /// The other port whose bridge files `id` would overwrite: some languages name them from the slug of the id,
@@ -272,7 +283,7 @@ pub fn port(root: &Path, id: Option<&str>, samples: usize) -> Result<PortOut> {
     // a port that already exists keeps its names; a new one gets names no other id can share
     let (crate_rel, ext) = match ctx.state.ports.get(&hs.id) {
         Some(p) => (p.crate_dir.clone(), p.ext.clone()),
-        None => new_port_names(&hs.id),
+        None => new_port_names(&hs.id, &ctx.state.ports),
     };
     let dir = ctx.root.join(&crate_rel);
     fs::create_dir_all(&dir)?;
@@ -875,7 +886,19 @@ mod tests {
     #[test]
     fn ports_of_ids_that_slug_alike_get_their_own_folder_and_extension() {
         let ids = ["app.py:work", "app.py:Work", "a_b.f", "a.b_f", "m.f-1", "m.f_1"];
-        let names: Vec<(String, String)> = ids.iter().map(|id| new_port_names(id)).collect();
+        // each id is ported in turn, as `port` does, so every one sees the ports made before it
+        let (root, port) = project("names");
+        let mut ports = BTreeMap::new();
+        let mut names: Vec<(String, String)> = Vec::new();
+        for id in ids {
+            let (dir, ext) = new_port_names(id, &ports);
+            ports.insert(
+                id.to_string(),
+                Port { id: id.into(), crate_dir: dir.clone(), ext: ext.clone(), ..port.clone() },
+            );
+            names.push((dir, ext));
+        }
+        let _ = fs::remove_dir_all(root);
         for (i, (dir, ext)) in names.iter().enumerate() {
             assert!(dir.starts_with(".fast/ports/") && !dir.contains(':'), "{dir}");
             assert!(
@@ -888,7 +911,12 @@ mod tests {
                 assert_ne!(ext, other_ext);
             }
         }
-        assert_eq!(new_port_names("app.py:work"), new_port_names("app.py:work"), "the same id, the same names");
+        assert_eq!(new_port_names("app.py:work", &BTreeMap::new()), new_port_names("app.py:work", &ports));
+        // with nothing in the way a name is the plain one, so a hand-written port can still call its module that
+        assert_eq!(
+            new_port_names("fuzzy.find_duplicates", &BTreeMap::new()),
+            (".fast/ports/fuzzy.find_duplicates".to_string(), "fa_fuzzy_find_duplicates".to_string())
+        );
     }
 
     #[test]

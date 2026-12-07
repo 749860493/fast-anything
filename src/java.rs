@@ -919,8 +919,9 @@ mod tests {
         let ctx = Ctx::open(&dir).unwrap();
         let started = Instant::now();
         // the window starts with the JVM, and `java App.java` compiles the source inside it: that
-        // takes longer on Windows and on macOS runners
-        let window = if cfg!(target_os = "linux") { 3.0 } else { 8.0 };
+        // takes longer on Windows and on macOS runners, and on a busy Linux runner a 3 s window ended before
+        // the JVM had sampled anything
+        let window = if cfg!(target_os = "linux") { 6.0 } else { 8.0 };
         let p = profile(&ctx, "java", &["App.java".into()], Some(window));
         let took = started.elapsed().as_secs_f64();
         let _ = fs::remove_dir_all(&dir);

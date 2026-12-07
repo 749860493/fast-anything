@@ -2514,6 +2514,14 @@ mod tests {
         ["c++", "g++", "clang++"].into_iter().find(|c| Command::new(c).arg("--version").output().is_ok())
     }
 
+    /// Whether this compiler can write its output into `dir`. MinGW's ld is ANSI-only on Windows, so a folder
+    /// outside the ANSI code page is out of its reach: the bridge is for the toolchains that can.
+    fn toolchain_writes_to(cc: &str, dir: &Path) -> bool {
+        fs::write(dir.join("probe.c"), "int main(void) { return 0; }\n").unwrap();
+        let out = dir.join(if cfg!(windows) { "probe.exe" } else { "probe" });
+        Command::new(cc).arg("probe.c").arg("-o").arg(out).current_dir(dir).output().is_ok_and(|o| o.status.success())
+    }
+
     /// A port record for the bridge tests, of the function `name` in `src`.
     fn bridge_target(src: &str, name: &str, lang: Lang) -> (Hotspot, Port) {
         let f = parse(src).into_iter().find(|f| f.name == name).unwrap();
@@ -2588,6 +2596,11 @@ mod tests {
         let dir = tmp.join(format!("fa-loader-\u{e9}\u{65e5}\u{672c}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
+        if !toolchain_writes_to(cc, &dir) {
+            eprintln!("{cc} can't write to a folder outside the ANSI code page, skipping");
+            let _ = fs::remove_dir_all(&dir);
+            return;
+        }
         let lib = dir.join(if cfg!(windows) { "port.dll" } else { "port.so" });
         fs::write(
             dir.join("port.c"),
@@ -2637,6 +2650,11 @@ mod tests {
             let dir = tmp.join(format!("fa-{file}-\u{e9}\u{65e5}\u{672c}-{}", std::process::id()));
             let _ = fs::remove_dir_all(&dir);
             fs::create_dir_all(&dir).unwrap();
+            if !toolchain_writes_to(cc, &dir) {
+                eprintln!("{cc} can't write to a folder outside the ANSI code page, skipping {file}");
+                let _ = fs::remove_dir_all(&dir);
+                continue;
+            }
             let main = "int work(int n) {\n    int s = 0;\n    for (int i = 0; i < n; i++) s += i * i % 7;\n    return s;\n}\n\nint main() {\n    int t = 0;\n    for (int k = 1; k < 30; k++) t += work(k * 1000);\n    return t > 0 ? 0 : 1;\n}\n";
             fs::write(dir.join(file), main).unwrap();
             let args = [flag, "-D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH", file].map(String::from);
