@@ -10,14 +10,14 @@
 use crate::backend::{self, Lang};
 use crate::hotspot::Hotspot;
 use crate::state::{Ctx, Failure, Micro, Port, Verify};
-use crate::util::{self, combined, output, tail};
+use crate::util::{self, combined, tail};
 use anyhow::{Context, Result, bail};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
-use std::time::Instant;
+use std::process::{Command, Output};
+use std::time::{Duration, Instant};
 
 /// What changes from one C-bridge language to the next.
 pub struct Flavor {
@@ -265,6 +265,10 @@ fn half() -> f64 {
     0.5
 }
 
+/// How long the child may spend replaying the recorded calls before the port is taken for an endless loop.
+/// A port that is merely slow still has its results: they are written before the timing starts.
+const REPLAY_LIMIT: Duration = Duration::from_secs(120);
+
 /// Build-and-check for C-bridge ports: replays the recordings in a child process.
 pub fn verify(ctx: &Ctx, port: &Port, loose_empty: bool) -> Result<Verify> {
     let dir = ctx.crate_dir(port);
@@ -279,25 +283,43 @@ pub fn verify(ctx: &Ctx, port: &Port, loose_empty: bool) -> Result<Verify> {
     let job_path = dir.join("job-verify.json");
     fs::write(&job_path, serde_json::to_vec_pretty(&job)?)?;
     let me = std::env::current_exe().context("finding fast-anything itself")?;
-    let run = output(Command::new(me).arg("__replay").arg(&job_path), "fast-anything")?;
-    let mut v = if run.status.success() && out.exists() {
-        serde_json::from_str::<Verify>(&fs::read_to_string(&out)?).context("reading verify results")?
-    } else {
-        let total = util::count_lines(&replay.cases);
-        Verify {
-            total,
-            failed: total,
-            failures: vec![Failure {
-                case: 0,
-                call: format!("{}(...) (replaying the recorded calls)", port.func),
-                expected: "the same results".into(),
-                got: format!("the port crashed ({}): {}", run.status, tail(&combined(&run), 12)),
-            }],
-            ..Verify::default()
-        }
-    };
+    let (run, killed) = util::output_for(
+        Command::new(me).arg("__replay").arg(&job_path),
+        "fast-anything",
+        Some(REPLAY_LIMIT),
+        Duration::ZERO,
+    )?;
+    let mut v = replay_verdict(&run, killed, &out, &replay.cases, &port.func)?;
     v.built = true;
     Ok(v)
+}
+
+/// What the replay child left behind: its results, or why there are none.
+fn replay_verdict(run: &Output, killed: bool, out: &Path, cases: &Path, func: &str) -> Result<Verify> {
+    // a child that had to be stopped still has the results, if it got as far as the timing
+    if (run.status.success() || killed) && out.exists() {
+        return serde_json::from_str(&fs::read_to_string(out)?).context("reading verify results");
+    }
+    let total = util::count_lines(cases);
+    let got = if killed {
+        format!(
+            "the port did not finish replaying the recorded calls in {}s (an infinite loop on some input?)",
+            REPLAY_LIMIT.as_secs()
+        )
+    } else {
+        format!("the port crashed ({}): {}", run.status, tail(&combined(run), 12))
+    };
+    Ok(Verify {
+        total,
+        failed: total,
+        failures: vec![Failure {
+            case: 0,
+            call: format!("{func}(...) (replaying the recorded calls)"),
+            expected: "the same results".into(),
+            got,
+        }],
+        ..Verify::default()
+    })
 }
 
 type FaCall = unsafe extern "C" fn(*const u8, usize, *mut usize) -> *mut u8;
@@ -316,14 +338,23 @@ pub fn replay(job_path: &Path) -> Result<()> {
     let lib =
         unsafe { libloading::Library::new(&job.lib) }.with_context(|| format!("loading {}", job.lib.display()))?;
     // C ports also take plain C values (see cfamily/typed.rs): replay and time that, as the app calls it
+    // SAFETY: fa_call_typed (or fa_call) and fa_free are exported by the crate fast-anything just built, with the
+    // FaCall and FaFree signatures; the Symbols borrow `lib`, which outlives them.
     let call: libloading::Symbol<FaCall> =
         unsafe { lib.get(b"fa_call_typed").or_else(|_| lib.get(b"fa_call")) }.context("fa_call missing")?;
+    // SAFETY: as above.
     let free: libloading::Symbol<FaFree> = unsafe { lib.get(b"fa_free") }.context("fa_free missing")?;
+    // SAFETY: fa_time_typed, where the crate has one, has the FaTime signature; absent means None.
     let time: Option<libloading::Symbol<FaTime>> = unsafe { lib.get(b"fa_time_typed") }.ok();
     let invoke = |input: &[u8]| -> std::result::Result<Value, String> {
         let mut n = 0usize;
+        // SAFETY: input is valid for input.len() bytes and n is a writable usize. A reply is a buffer of n bytes
+        // that the library owns: it is copied out here, and (p, n) then goes back to fa_free exactly once.
         let bytes = unsafe {
             let p = call(input.as_ptr(), input.len(), &mut n);
+            if p.is_null() {
+                return Err("the port returned no reply".to_string());
+            }
             let bytes = std::slice::from_raw_parts(p, n).to_vec();
             free(p, n);
             bytes
@@ -393,6 +424,8 @@ pub fn replay(job_path: &Path) -> Result<()> {
     }
 
     let mut v = Verify { total: cases.len(), derived, edges, passed, failed, failures, ..Verify::default() };
+    // the verdict is known: keep it on disk, in case a port that answers but never finishes the timing is stopped
+    fs::write(&job.out, serde_json::to_vec(&v)?)?;
     let original_ns = fs::read_to_string(&job.meta)
         .ok()
         .and_then(|t| serde_json::from_str::<Value>(&t).ok())
@@ -401,6 +434,7 @@ pub fn replay(job_path: &Path) -> Result<()> {
         let rust_ns = match &time {
             Some(time) => {
                 let all = serde_json::to_vec(&typed_inputs)?;
+                // SAFETY: all is alive for the whole call and the length passed is all.len().
                 unsafe { time(all.as_ptr(), all.len(), job.budget) }
             }
             None => {
@@ -858,6 +892,48 @@ mod tests {
             assert_eq!(write((7_i64, 2.5_f64, "s", true)), json!([7, 2.5, "s", true]));
             assert_eq!(serde_json::to_string(&write(-0.0_f64)).unwrap(), "-0.0");
         }
+
+        #[test]
+        fn an_f32_result_is_the_f64_it_widens_to() {
+            // what the recorders write for a float (Go widens a float32 the same way), so a faithful port matches exactly
+            assert_eq!(serde_json::to_string(&write(0.1_f32)).unwrap(), "0.10000000149011612");
+            assert_eq!(write(vec![0.5_f32, 1.0]), json!([0.5, 1.0]));
+            assert_eq!(write(Some(f32::MAX)), json!(f64::from(f32::MAX)));
+        }
+    }
+
+    fn exited(code: i32) -> Output {
+        #[cfg(unix)]
+        let status = std::os::unix::process::ExitStatusExt::from_raw(code << 8);
+        #[cfg(windows)]
+        let status = std::os::windows::process::ExitStatusExt::from_raw(code as u32);
+        Output { status, stdout: Vec::new(), stderr: b"boom".to_vec() }
+    }
+
+    #[test]
+    fn a_replay_that_had_to_be_stopped_says_so() {
+        let root = std::env::temp_dir().join(format!("fa-replay-verdict-{}", std::process::id()));
+        fs::create_dir_all(&root).unwrap();
+        let cases = root.join("cases.jsonl");
+        fs::write(&cases, "{\"args\":[0],\"result\":0}\n{\"args\":[1],\"result\":1}\n{\"args\":[2],\"result\":2}\n")
+            .unwrap();
+        let out = root.join("verify.json");
+        // a port stuck in a loop on one input never gets as far as writing anything
+        let stuck = replay_verdict(&exited(1), true, &out, &cases, "tenth").unwrap();
+        let crashed = replay_verdict(&exited(1), false, &out, &cases, "tenth").unwrap();
+        // one that got through every case, and was stopped while timing, keeps its results
+        fs::write(&out, serde_json::to_vec(&Verify { total: 3, passed: 3, ..Verify::default() }).unwrap()).unwrap();
+        let timed_out = replay_verdict(&exited(1), true, &out, &cases, "tenth").unwrap();
+        let finished = replay_verdict(&exited(0), false, &out, &cases, "tenth").unwrap();
+        let crashed_after = replay_verdict(&exited(1), false, &out, &cases, "tenth").unwrap();
+        let _ = fs::remove_dir_all(&root);
+        assert_eq!((stuck.total, stuck.failed), (3, 3));
+        assert!(stuck.failures[0].got.contains("did not finish replaying"), "{}", stuck.failures[0].got);
+        assert!(crashed.failures[0].got.starts_with("the port crashed"), "{}", crashed.failures[0].got);
+        assert!(crashed.failures[0].got.contains("boom"));
+        assert_eq!((timed_out.passed, timed_out.failed), (3, 0));
+        assert_eq!((finished.passed, finished.failed), (3, 0));
+        assert_eq!(crashed_after.failed, 3);
     }
 
     #[test]
