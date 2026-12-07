@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.8.1
 
 A code-review sweep over every backend: 49 verified fixes, each with a regression test.
 
@@ -11,12 +11,8 @@ A code-review sweep over every backend: 49 verified fixes, each with a regressio
 - Go: package state declared in other files is seen, helpers in sibling files show up as calls, files mode passes absolute paths, `_` parameters are named by position, replay has a time limit, and the profile ranking is linear instead of quadratic.
 - C#, PowerShell and Swift: C# overloads are told apart. PowerShell reports a failed native command mid-script correctly. The C# bridge tracks call frames per thread. The Swift bridge is per port and its timing is per thread.
 - PHP, Ruby and R: PHP finds sources across the project root (skipping `vendor`, `node_modules` and the like). Ruby methods are keyed by their definition line, so two methods with one name stay apart. Ruby handles `-C`, `-I` and `-r`, and snapshots string arguments at call time.
-- Core: when overloads share a name, the one worth porting is picked. A port's crate and library names carry a short hash of its id, so two functions can't collide. Child output is drained with a grace period, an agent that exits before reading its prompt no longer aborts the run, and an empty recorded command is reported instead of panicking.
 - CLI, MCP and Android: `adb` output no longer mixes stderr into results, the MCP server honors `-C`, tool arguments are validated, and `scan --duration` rejects zero, NaN and absurd values.
 - CI and docs: the release workflow has a `verify-tag` job, and publishing needs it: the tag must match `Cargo.toml`, both plugin manifests, the npm package and a `## <version>` heading in this file. SKILL.md now covers Swift and CUDA and the `src/port.rs` layout.
-
-## Unreleased
-
 - `port` and `go` pick, among overloads that share an id, the one worth porting instead of the first listed (a delegating `work(n)` over the hot `work(n, mod)`); an overload that calls its sibling now covers it, and `go` ports each id once.
 - New ports get a folder and extension name that end in a short tag of their exact id, so ids that differ only by case or punctuation (`work` and `Work`, `a_b.f` and `a.b_f`) no longer overwrite each other's crate, recordings and library. Existing ports keep their names. Java, Kotlin, C#, PHP, Go and C-family ports whose bridge files would still collide say so instead of overwriting.
 - `scan --duration` no longer waits for a helper process the app left running that still holds its output pipes: it returns about two seconds after the app ends.
