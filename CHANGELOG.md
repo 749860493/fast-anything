@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.8.0
 
 - `scan`: a function is marked "port it" only when its own code (plus the helpers a port would cover) takes at least 2% of the run. Functions whose time is in callees or I/O now say "time is in callees/I/O" instead of "port it".
 - `scan --keep-failed` (Python): rank the profile of an app or test suite that exits non-zero or raises, with a note that the run failed. Without it, a failing run still aborts the scan.
@@ -9,6 +9,8 @@
 - C and C++: functions with the brace on its own line or a multi-line signature keep their full signature and line (#210).
 - Scaffolds escape `crate`, `self`, `super` and Rust 2024 keywords in generated identifiers (#211).
 - `scan`, `port` and `record` no longer abort when the project path holds the search-path separator (`:` on Unix, `;` on Windows): multiprocessing workers just aren't hooked, with a warning. `--keep-failed` no longer calls a clean `sys.exit(0)` a failure (#212).
+
+Thanks @nasif-naseef, @aidless, @brixtonpham and @Sinfinal.
 
 ## 1.7.0
 

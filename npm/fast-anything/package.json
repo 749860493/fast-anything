@@ -1,6 +1,6 @@
 {
   "name": "@el4cteo/fast-anything",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "description": "Profile your app, port its hottest functions to Rust with your coding agent, and verify the results. Supports Swift and CUDA host code alongside Python, JavaScript, and other runtimes.",
   "keywords": [
     "rust",
@@ -53,11 +53,11 @@
     "node": ">=18"
   },
   "optionalDependencies": {
-    "@el4cteo/fast-anything-win32-x64": "1.7.0",
-    "@el4cteo/fast-anything-linux-x64": "1.7.0",
-    "@el4cteo/fast-anything-linux-arm64": "1.7.0",
-    "@el4cteo/fast-anything-darwin-arm64": "1.7.0",
-    "@el4cteo/fast-anything-darwin-x64": "1.7.0"
+    "@el4cteo/fast-anything-win32-x64": "1.8.0",
+    "@el4cteo/fast-anything-linux-x64": "1.8.0",
+    "@el4cteo/fast-anything-linux-arm64": "1.8.0",
+    "@el4cteo/fast-anything-darwin-arm64": "1.8.0",
+    "@el4cteo/fast-anything-darwin-x64": "1.8.0"
   },
   "publishConfig": {
     "access": "public"
