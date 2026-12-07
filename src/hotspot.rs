@@ -71,6 +71,18 @@ impl Hotspot {
         self.portable() && self.covered_by.is_none() && self.share >= WORTH_IT && !self.in_callees()
     }
 
+    /// How good a pick this is among overloads, which share an id: 0 the one worth porting, 1 one that can be
+    /// ported, 2 neither.
+    pub fn pick_order(&self) -> u8 {
+        if self.worth_it() {
+            0
+        } else if self.portable() {
+            1
+        } else {
+            2
+        }
+    }
+
     /// Most of the time is in calls this function makes that a port can't take along (a database,
     /// the network, a library), not in its own body.
     pub fn in_callees(&self) -> bool {
@@ -255,7 +267,7 @@ pub fn rank(mut list: Vec<Hotspot>, wall: f64) -> Vec<Hotspot> {
                 .filter(|&j| {
                     let g = &list[j];
                     g.portable()
-                        && g.id != h.id
+                        && j != i
                         && g.share >= 0.9 * h.share
                         && g.calls.iter().any(|c| helper_indices(&list, g, c).contains(&i))
                 })
@@ -285,7 +297,26 @@ pub fn rank(mut list: Vec<Hotspot>, wall: f64) -> Vec<Hotspot> {
         }
     }
     list.sort_by(|a, b| b.score.total_cmp(&a.score).then(b.share.total_cmp(&a.share)));
+    best_overload_first(&mut list);
     list
+}
+
+/// Overloads share an id, and whatever looks a function up by id takes the first one listed. So among
+/// functions with the same id, the one worth porting (else one that can be ported) takes the earliest of
+/// their places; the rest of the order stays.
+fn best_overload_first(list: &mut [Hotspot]) {
+    let mut places: std::collections::HashMap<&str, Vec<usize>> = std::collections::HashMap::new();
+    for (i, h) in list.iter().enumerate() {
+        places.entry(h.id.as_str()).or_default().push(i);
+    }
+    let shared: Vec<Vec<usize>> = places.into_values().filter(|p| p.len() > 1).collect();
+    for places in shared {
+        let mut group: Vec<Hotspot> = places.iter().map(|&i| std::mem::take(&mut list[i])).collect();
+        group.sort_by_key(Hotspot::pick_order);
+        for (&i, h) in places.iter().zip(group) {
+            list[i] = h;
+        }
+    }
 }
 
 #[cfg(test)]
@@ -655,5 +686,48 @@ mod tests {
             );
             assert!(!by_id(&ranked, "m.outer").portable(), "{called}");
         }
+    }
+
+    #[test]
+    fn overloads_share_an_id_and_the_one_worth_porting_comes_first() {
+        // work(n) hands over to the loop in work(n, mod): all the time is in its callee, so the delegator
+        // takes the bigger share and would list first
+        let overload = |line: u32, cumtime: f64, tottime: f64| Hotspot {
+            line,
+            file: "App.java".into(),
+            tottime,
+            ..hs("work", Some("App"), cumtime, 1.0, false)
+        };
+        let ranked = rank(vec![overload(2, 9.9, 0.0), overload(6, 9.5, 9.5)], 10.0);
+        assert!(ranked.iter().all(|h| h.id == "App.work"));
+        assert_eq!((ranked[0].line, ranked[1].line), (6, 2));
+        assert!(ranked[0].worth_it() && !ranked[1].worth_it() && ranked[1].in_callees());
+        assert_eq!(ranked.iter().map(Hotspot::pick_order).collect::<Vec<_>>(), [0, 1]);
+        // the order of the rest doesn't change
+        let other = Hotspot { file: "App.java".into(), ..hs("scan", Some("App"), 9.7, 1.0, false) };
+        let ranked = rank(vec![overload(2, 9.9, 0.0), other, overload(6, 9.5, 9.5)], 10.0);
+        assert_eq!(
+            ranked.iter().map(|h| (h.id.as_str(), h.line)).collect::<Vec<_>>(),
+            [("App.work", 6), ("App.scan", 0), ("App.work", 2)]
+        );
+    }
+
+    #[test]
+    fn an_overload_that_calls_its_sibling_covers_it() {
+        // C++: f(int x) { return f(x, 7); }, and the loop is in f(int x, int m)
+        let overload = |line: u32, cumtime: f64, tottime: f64, calls: &[&str]| Hotspot {
+            line,
+            file: "main.cpp".into(),
+            tottime,
+            ..calling(hs("f", Some("main"), cumtime, 1.0, false), calls)
+        };
+        let ranked = rank(vec![overload(3, 9.0, 9.0, &[]), overload(8, 9.5, 0.1, &["f"])], 10.0);
+        assert_eq!(ranked[0].line, 8, "the outer one is the one to port");
+        assert!(ranked[0].worth_it() && ranked[0].covered_by.is_none());
+        assert_eq!(ranked[1].covered_by.as_deref(), Some("main.f"));
+        assert!((ranked[0].own_share.unwrap() - 0.91).abs() < 1e-9, "{:?}", ranked[0].own_share);
+        // a function never covers itself
+        let ranked = rank(vec![overload(8, 9.5, 9.5, &["f"])], 10.0);
+        assert!(ranked[0].worth_it() && ranked[0].covered_by.is_none());
     }
 }

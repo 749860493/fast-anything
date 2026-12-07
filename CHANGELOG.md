@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- `port` and `go` pick, among overloads that share an id, the one worth porting instead of the first listed (a delegating `work(n)` over the hot `work(n, mod)`); an overload that calls its sibling now covers it, and `go` ports each id once.
+- New ports get a folder and extension name that end in a short tag of their exact id, so ids that differ only by case or punctuation (`work` and `Work`, `a_b.f` and `a.b_f`) no longer overwrite each other's crate, recordings and library. Existing ports keep their names. Java, Kotlin, C#, PHP, Go and C-family ports whose bridge files would still collide say so instead of overwriting.
+- `scan --duration` no longer waits for a helper process the app left running that still holds its output pipes: it returns about two seconds after the app ends.
+- `--agent`: the log tail is shown even when the agent wrote it in the console's code page, and an agent that exits before reading its prompt is reported by its exit status instead of a broken pipe.
+- A `.fast/state.json` that can't be parsed now says how to recover; `scan` moves it aside to `state.json.bad` and starts over, and `clean --all` removes `.fast`. A state without the scan command no longer panics `port`.
+
 ## 1.8.0
 
 - `scan`: a function is marked "port it" only when its own code (plus the helpers a port would cover) takes at least 2% of the run. Functions whose time is in callees or I/O now say "time is in callees/I/O" instead of "port it".
