@@ -1,6 +1,7 @@
 //! Small helpers: paths, processes, number formatting.
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, anyhow};
+use std::ffi::OsString;
 use std::io::Read;
 use std::path::{Component, Path, PathBuf};
 use std::process::{Command, Output, Stdio};
@@ -8,6 +9,21 @@ use std::time::{Duration, Instant};
 
 pub fn absolute(p: &Path) -> PathBuf {
     std::path::absolute(p).unwrap_or_else(|_| p.to_path_buf())
+}
+
+/// `std::env::join_paths` for PYTHONPATH, DOTNET_STARTUP_HOOKS and the like, but an entry holding the
+/// separator (`:` on Unix, `;` on Windows, where join_paths would quote it and Python wouldn't unquote it)
+/// is an error that names it.
+pub fn join_search_path(paths: impl IntoIterator<Item = PathBuf>) -> Result<OsString> {
+    let paths: Vec<PathBuf> = paths.into_iter().collect();
+    let sep = if cfg!(windows) { ';' } else { ':' };
+    for p in &paths {
+        let s = p.to_string_lossy();
+        if let Some(c) = s.chars().find(|&c| c == sep || (cfg!(windows) && c == '"')) {
+            return Err(anyhow!("`{s}` can't go on a search path: it contains `{c}`"));
+        }
+    }
+    Ok(std::env::join_paths(&paths)?)
 }
 
 /// Path from directory from to to, both absolute.
@@ -230,6 +246,15 @@ fn utc(secs: u64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_search_path_entry_with_the_separator_is_named_in_the_error() {
+        let sep = if cfg!(windows) { ';' } else { ':' };
+        let ok = join_search_path([PathBuf::from("a"), PathBuf::from("b")]).unwrap();
+        assert_eq!(std::env::split_paths(&ok).count(), 2);
+        let err = join_search_path([PathBuf::from("a"), PathBuf::from(format!("x{sep}y"))]).unwrap_err().to_string();
+        assert!(err.contains(&format!("x{sep}y")) && err.contains("can't go on a search path"), "{err}");
+    }
 
     #[test]
     fn relative_paths() {

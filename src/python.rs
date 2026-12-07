@@ -210,7 +210,16 @@ fn watch_workers(ctx: &Ctx, cmd: &mut Command, runner: &Path, job: &Path, mode: 
     if let Some(existing) = std::env::var_os("PYTHONPATH") {
         paths.extend(std::env::split_paths(&existing));
     }
-    cmd.env("PYTHONPATH", std::env::join_paths(paths)?)
+    // A project path with the separator in it (legal on Linux: `/work/x:a`) can't go on PYTHONPATH,
+    // so the main process is still profiled or recorded, and its worker processes aren't (#212).
+    let joined = match crate::util::join_search_path(paths) {
+        Ok(joined) => joined,
+        Err(e) => {
+            crate::ui::warn(format!("not hooking multiprocessing workers, only the main process is covered: {e}"));
+            return Ok(());
+        }
+    };
+    cmd.env("PYTHONPATH", joined)
         .env("FAST_ANYTHING_CHILDREN", &children)
         .env("FAST_ANYTHING_RUNNER", runner)
         .env("FAST_ANYTHING_JOB", job)
@@ -1805,6 +1814,22 @@ sys.exit(1 if fails else 0)
         let lib = lib_rs(&hs, &port());
         assert!(!lib.contains("pyo3::types") && !lib.contains("#[pyo3("), "{lib}");
         assert!(lib.contains("use pyo3::prelude::*;\n\n#[pyfunction]"), "{lib}");
+    }
+
+    #[test]
+    fn a_project_path_with_the_separator_skips_worker_hooks_instead_of_failing() {
+        let sep = if cfg!(windows) { ';' } else { ':' };
+        let has_path = |cmd: &Command| cmd.get_envs().any(|(k, v)| k == "PYTHONPATH" && v.is_some());
+        for (name, hooked) in [("plain", true), (&format!("with{sep}sep"), false)] {
+            let dir = std::env::temp_dir().join(format!("fa-py-workers-{}-{name}", std::process::id()));
+            let _ = fs::remove_dir_all(&dir);
+            fs::create_dir_all(&dir).unwrap();
+            let ctx = Ctx::open(&dir).unwrap();
+            let mut cmd = Command::new("python3");
+            watch_workers(&ctx, &mut cmd, Path::new("runner.py"), Path::new("job.json"), "scan").unwrap();
+            assert_eq!(has_path(&cmd), hooked, "{name}");
+            let _ = fs::remove_dir_all(&dir);
+        }
     }
 
     #[test]

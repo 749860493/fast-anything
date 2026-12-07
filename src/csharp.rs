@@ -346,10 +346,12 @@ pub fn profile(ctx: &Ctx, dotnet: &str, args: &[String], duration: Option<f64>) 
         crate::ui::line(format!("  stopping it after {d}s"));
         // the helper's startup hook ends the app from inside, so its trace is complete
         let hook = tools(dotnet)?;
-        let hooks = match std::env::var_os("DOTNET_STARTUP_HOOKS") {
-            Some(theirs) => std::env::join_paths([hook.into_os_string(), theirs])?,
-            None => hook.into_os_string(),
-        };
+        // theirs is already a list, so it's split first: joined whole it would hold the separator (#212)
+        let mut entries = vec![hook];
+        if let Some(theirs) = std::env::var_os("DOTNET_STARTUP_HOOKS") {
+            entries.extend(std::env::split_paths(&theirs));
+        }
+        let hooks = util::join_search_path(entries).context("the C# helper can't be started with --duration")?;
         cmd.env("DOTNET_STARTUP_HOOKS", hooks).env("FAST_ANYTHING_STOP_AFTER_MS", ((d * 1000.0) as u64).to_string());
     }
     let started = Instant::now();
