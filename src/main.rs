@@ -98,7 +98,7 @@ enum Cmd {
     /// Run your app under a profiler and rank what's worth porting
     Scan {
         /// Stop a supported app after this many seconds and rank what ran (including Swift GUIs)
-        #[arg(long, value_name = "SECS")]
+        #[arg(long, value_name = "SECS", value_parser = duration_secs)]
         duration: Option<f64>,
         /// Also time the app 3 times without the profiler, to show how much profiling slowed it down
         #[arg(long, conflicts_with = "duration")]
@@ -305,6 +305,19 @@ impl ImportCmd {
     }
 }
 
+/// --duration: seconds, more than 0 and at most a day (an absurd value would overflow the timeout the backends compute).
+fn duration_secs(s: &str) -> Result<f64, String> {
+    let secs: f64 = s.parse().map_err(|_| format!("`{s}` isn't a number of seconds, e.g. --duration 30"))?;
+    if device::valid_seconds(secs) {
+        Ok(secs)
+    } else {
+        Err(format!(
+            "--duration takes a number of seconds above 0 and up to {}, e.g. --duration 30",
+            device::MAX_SECONDS
+        ))
+    }
+}
+
 fn main() -> ExitCode {
     let cli = Cli::parse();
     let root = util::absolute(&cli.dir);
@@ -331,10 +344,8 @@ fn run(cmd: Cmd, root: &Path, json: bool) -> Result<()> {
             _ => ui::set_quiet(true),
         }
     }
-    if matches!(cmd, Cmd::Mcp) {
-        return mcp::serve();
-    }
-    if !json && !matches!(cmd, Cmd::Check { .. }) {
+    // the MCP server speaks JSON-RPC on stdout, so no banner there either
+    if !json && !matches!(cmd, Cmd::Check { .. } | Cmd::Mcp) {
         ui::banner();
     }
     match cmd {
@@ -534,7 +545,8 @@ fn run(cmd: Cmd, root: &Path, json: bool) -> Result<()> {
                 Ok(())
             }
         }
-        Cmd::Mcp | Cmd::Replay { .. } => unreachable!(),
+        Cmd::Mcp => mcp::serve(root.to_path_buf()),
+        Cmd::Replay { job } => native::replay(&job),
     }
 }
 
@@ -621,6 +633,20 @@ mod tests {
             assert_eq!(agent.as_deref(), Some("claude"));
             assert_eq!(command, ["python", "app.py", "--agent", "x"]);
         }
+    }
+
+    #[test]
+    fn scan_duration_is_a_sane_number_of_seconds() {
+        let scan = |d: &str| Cli::try_parse_from(["fast-anything", "scan", "--duration", d, "--", "python", "app.py"]);
+        assert!(matches!(scan("30").unwrap().cmd, Cmd::Scan { duration: Some(d), .. } if d == 30.0));
+        assert!(matches!(scan("0.5").unwrap().cmd, Cmd::Scan { duration: Some(d), .. } if d == 0.5));
+        // 1e300 used to pass and then panic in Duration::from_secs_f64(d + 15.0)
+        for bad in ["1e300", "86401", "0", "nan", "inf", "abc"] {
+            let err = scan(bad).err().unwrap_or_else(|| panic!("--duration {bad} was accepted"));
+            assert_eq!(err.kind(), clap::error::ErrorKind::ValueValidation, "{bad}");
+        }
+        let android = ["fast-anything", "scan", "--android", "com.example.app", "--duration", "1e300"];
+        assert!(Cli::try_parse_from(android).is_err());
     }
 
     #[test]
