@@ -61,27 +61,35 @@ private enum __FA_RUNTIME__ {
 
     static func profile<T>(_ index: Int, _ run: () -> T) -> T {
         _ = installExitHandler
+        // Kept per thread as plain numbers keyed by Int, so the copy of this runtime in every
+        // instrumented file sees the same ones (a class declared here is another type in each
+        // file), and they come back out of the dictionary on swift-corelibs (an NSMutableDictionary
+        // does not).
+        // `accountedKey`: the time of the calls that finished so far; each adds only its own time, so
+        // what grew while a call ran is its callees' time. `index`: how many calls of that function run.
         let frames = Thread.current.threadDictionary
-        let frameKey = "fast-anything.swift.frame"
-        let parent = frames[frameKey] as? NSMutableDictionary
-        let frame = NSMutableDictionary()
-        frames[frameKey] = frame
+        let accountedKey = -1
+        let running = frames[index] as? Int ?? 0
+        frames[index] = running + 1
+        let accountedBefore = frames[accountedKey] as? UInt64 ?? 0
         let start = DispatchTime.now().uptimeNanoseconds
         let result = run()
         let end = DispatchTime.now().uptimeNanoseconds
         let total = end - start
-        let childTime = (frame["children"] as? NSNumber)?.uint64Value ?? 0
-        if let parent {
-            let previous = (parent["children"] as? NSNumber)?.uint64Value ?? 0
-            parent["children"] = NSNumber(value: previous &+ total)
-            frames[frameKey] = parent
+        let childTime = (frames[accountedKey] as? UInt64 ?? 0) &- accountedBefore
+        let own = total - min(total, childTime)
+        frames[accountedKey] = accountedBefore &+ childTime &+ own
+        let outermost = running == 0
+        if outermost {
+            frames.removeObject(forKey: index)
         } else {
-            frames.removeObject(forKey: frameKey)
+            frames[index] = running
         }
         trace.change(at: end) { snapshot in
             snapshot.functions[index, default: Timing()].calls &+= 1
-            snapshot.functions[index, default: Timing()].own &+= total - min(total, childTime)
-            snapshot.functions[index, default: Timing()].total &+= total
+            snapshot.functions[index, default: Timing()].own &+= own
+            // a recursive function's total is the outermost call's: the inner ones are inside it
+            if outermost { snapshot.functions[index, default: Timing()].total &+= total }
         }
         return result
     }

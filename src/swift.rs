@@ -700,6 +700,22 @@ fn swift_literal(s: &str) -> String {
     )
 }
 
+/// What `enable` adds to a file: the lines that start the function with a call to its port, and the
+/// bridge they use (`lib` is a Swift string literal). The bridge is a static of an enum, which Swift
+/// loads when it is first used. A file-level `let` at the end of the file would do for a library file,
+/// but in `main.swift` it is only set when the script reaches that line: the calls above it would
+/// see no port and run the original.
+fn bridge_text(key: &str, lib: &str, ret: &str, args: &str) -> (String, String) {
+    let holder = format!("{key}_Port");
+    let start =
+        format!("    if let value = {holder}.bridge?.run([{args}], as: {ret}.self) {{ return value }}\n    return {{");
+    let support = format!(
+        "{}\nprivate enum {holder} {{\n    static let bridge = {key}.Bridge({lib})\n}}",
+        runtime(key, "unused.json")
+    );
+    (start, support)
+}
+
 pub fn enable(ctx: &Ctx, port: &Port) -> Result<()> {
     let hs = ctx.state.hotspots.iter().find(|h| h.id == port.id).context("function is missing from this scan")?;
     let path = ctx.root.join(&port.file);
@@ -712,11 +728,8 @@ pub fn enable(ctx: &Ctx, port: &Port) -> Result<()> {
     let (_, lib) = Lang::Swift.artifact(&port.ext);
     let lib = swift_literal(&util::forward_slashes(&ctx.lib_dir().join(lib)));
     let key = format!("__FA_{}", port.ext);
-    let binding = format!("{key}_port");
     let ret = hs.returns.as_deref().context("missing Swift return type")?;
-    let start =
-        format!("    if let value = {binding}?.run([{}], as: {ret}.self) {{ return value }}\n    return {{", names(hs));
-    let support = format!("{}\nprivate let {binding} = {key}.Bridge({lib})", runtime(&key, "unused.json"));
+    let (start, support) = bridge_text(&key, &lib, ret, &names(hs));
     let mut patched = text;
     patched.insert_str(f.end, &marked(&format!("{} end", port.id), "    }()"));
     patched.insert_str(f.start, &marked(&port.id, &start));
@@ -784,6 +797,99 @@ mod tests {
         .unwrap();
         assert_eq!(xcode_binary(&settings).unwrap(), Path::new("/tmp/build/App.app/Contents/MacOS/App"));
         assert!(xcode_binary(&settings[1..]).is_err());
+    }
+
+    /// The port loads on first use, so the calls a script makes above the end of `main.swift` see it too.
+    #[test]
+    fn the_port_bridge_is_a_lazy_static_not_a_file_level_let() {
+        let (start, support) = bridge_text("__FA_fa_square", "\"/lib/fa_square.dll\"", "Int", "x, y");
+        assert!(
+            start.starts_with("    if let value = __FA_fa_square_Port.bridge?.run([x, y], as: Int.self)"),
+            "{start}"
+        );
+        assert!(start.ends_with("{ return value }\n    return {"), "{start}");
+        assert!(
+            support.ends_with(
+                "private enum __FA_fa_square_Port {\n    static let bridge = __FA_fa_square.Bridge(\"/lib/fa_square.dll\")\n}"
+            ),
+            "{support}"
+        );
+        assert!(support.contains("private enum __FA_fa_square {"), "the runtime is there too");
+        assert!(
+            !support.contains("\nprivate let "),
+            "a top-level let is only set when main.swift reaches it: {support}"
+        );
+    }
+
+    /// swiftc, when the toolchain is installed.
+    fn swiftc() -> Option<&'static str> {
+        ["swiftc"].into_iter().find(|p| Command::new(p).arg("-version").output().is_ok_and(|o| o.status.success()))
+    }
+
+    /// The profiler runtime in a real build, two files each with a copy of it: a caller's own time
+    /// leaves out what its callees took (across files too), a recursive function's total is its
+    /// outermost call's. The times are the program's own, so these are identities, not guesses.
+    #[test]
+    fn the_profile_separates_own_time_from_callees_and_counts_recursion_once() {
+        let Some(swiftc) = swiftc() else {
+            eprintln!("no swiftc on PATH, skipping");
+            return;
+        };
+        let dir = std::env::temp_dir().join(format!("fa-swift-profile-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let trace = dir.join("trace");
+        fs::create_dir_all(&trace).unwrap();
+        let sources = [
+            (
+                "main.swift",
+                "func outer(_ n: Int) -> Int {\n    var sum = 0\n    for i in 0..<n { sum &+= inner(i) }\n    return sum\n}\n\
+                 func sumTo(_ n: Int) -> Int {\n    if n == 0 { return 0 }\n    return n + sumTo(n - 1)\n}\n\
+                 print(outer(300), sumTo(200))\n",
+            ),
+            (
+                "Work.swift",
+                "func inner(_ x: Int) -> Int {\n    var s = x\n    for k in 0..<3000 { s = s &* 31 &+ k }\n    return s\n}\n",
+            ),
+        ];
+        let result = (|| -> Result<(Vec<String>, Vec<Trace>)> {
+            let mut found = Vec::new();
+            let mut traces = Vec::new();
+            let mut files = Vec::new();
+            for (number, (file, text)) in sources.iter().enumerate() {
+                let mut changes = Vec::new();
+                for f in read_functions(text, file)?.into_iter().filter(|f| f.instrument) {
+                    changes.push((f.start, format!(" return __FAProfile.profile({}, {{ ", found.len())));
+                    changes.push((f.end, "\n})\n".into()));
+                    found.push(f.info.name);
+                }
+                let name = format!("profile-{number}.json");
+                fs::write(dir.join(file), instrument(text, changes, &runtime("__FAProfile", &name)))?;
+                traces.push(trace.join(name));
+                files.push(dir.join(file));
+            }
+            let app = dir.join(if cfg!(windows) { "app.exe" } else { "app" });
+            let built = Command::new(swiftc).args(&files).arg("-o").arg(&app).current_dir(&dir).output()?;
+            ensure!(built.status.success(), "swiftc failed:\n{}", combined(&built));
+            let ran = Command::new(&app).current_dir(&dir).env("FAST_ANYTHING_SWIFT_TRACE", &trace).output()?;
+            ensure!(ran.status.success(), "the app failed:\n{}", combined(&ran));
+            let traces =
+                traces.iter().map(|p| Ok(serde_json::from_slice(&fs::read(p)?)?)).collect::<Result<Vec<Trace>>>()?;
+            Ok((found, traces))
+        })();
+        let _ = fs::remove_dir_all(&dir);
+        let (found, traces) = result.unwrap();
+        let time = |name: &str| {
+            let index = found.iter().position(|n| n == name).unwrap_or_else(|| panic!("{name} wasn't instrumented"));
+            let trace =
+                traces.iter().find_map(|t| t.functions.get(&index)).unwrap_or_else(|| panic!("{name}: no time"));
+            (trace.calls, trace.own, trace.total)
+        };
+        let (outer, inner, sum) = (time("outer"), time("inner"), time("sumTo"));
+        assert_eq!((outer.0, inner.0, sum.0), (1, 300, 201));
+        assert!(inner.2 > 0 && inner.1 == inner.2, "a function that calls no one: {inner:?}");
+        assert_eq!(outer.1 + inner.2, outer.2, "outer's own time is what inner didn't take: {outer:?} {inner:?}");
+        assert!(outer.1 < outer.2, "{outer:?}");
+        assert_eq!(sum.1, sum.2, "each recursive call's own time adds up to the outermost call's total: {sum:?}");
     }
 
     #[test]
