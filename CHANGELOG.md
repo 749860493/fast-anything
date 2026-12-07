@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+A code-review sweep over every backend: 49 verified fixes, each with a regression test.
+
+- Python: calls the tool makes to the original on made-up inputs are time-limited, so a hanging function can't stall `port` or `verify`. A recursive or self-referential value, or a string with lone surrogates, drops only that call from the recording. NumPy scalars keep their dtype, and NaN or inf record as valid JSON. Returned dicts scaffold as `PyDict` and `bytearray` as `Cow<[u8]>`. Functions wrapped by a decorator such as `lru_cache` are blocked, since the port would replace the decorator. The interpreter query reads UTF-8, so a user folder with accents works.
+- Node: `describe` finds the right body for multi-line arrows and for functions whose return type is an object type. `verify` passes the app's `--require`, `--import` and `--loader` flags to the runner, and says why the original failed to load. The recorder keeps within a 64 MB budget. `BigInt`, typed arrays, `Set` and `Map` compare strictly, and NaN, Infinity and -0 inside typed arrays are recorded. Destructured parameters compile.
+- C and C++: a multi-line `#define` in a CRLF file no longer leaks into the next function, non-ASCII bytes in a signature no longer break the parser, `long` is 32-bit on Windows, nested, `inline` and anonymous namespaces are bridged, and the bridge loads a port from a path with non-ASCII characters.
+- Java and Kotlin: JFR samples keep 64 frames, so callers deep above the leaf are credited. JFR options with spaces are passed as separate arguments. Kotlin string and char literals, and `fun interface`, no longer confuse the parser. A non-ASCII comment after the release version no longer panics. Java `!`, `~` and unary minus are no longer counted as writes.
+- Go: package state declared in other files is seen, helpers in sibling files show up as calls, files mode passes absolute paths, `_` parameters are named by position, replay has a time limit, and the profile ranking is linear instead of quadratic.
+- C#, PowerShell and Swift: C# overloads are told apart. PowerShell reports a failed native command mid-script correctly. The C# bridge tracks call frames per thread. The Swift bridge is per port and its timing is per thread.
+- PHP, Ruby and R: PHP finds sources across the project root (skipping `vendor`, `node_modules` and the like). Ruby methods are keyed by their definition line, so two methods with one name stay apart. Ruby handles `-C`, `-I` and `-r`, and snapshots string arguments at call time.
+- Core: when overloads share a name, the one worth porting is picked. A port's crate and library names carry a short hash of its id, so two functions can't collide. Child output is drained with a grace period, an agent that exits before reading its prompt no longer aborts the run, and an empty recorded command is reported instead of panicking.
+- CLI, MCP and Android: `adb` output no longer mixes stderr into results, the MCP server honors `-C`, tool arguments are validated, and `scan --duration` rejects zero, NaN and absurd values.
+- CI and docs: the release workflow has a `verify-tag` job, and publishing needs it: the tag must match `Cargo.toml`, both plugin manifests, the npm package and a `## <version>` heading in this file. SKILL.md now covers Swift and CUDA and the `src/port.rs` layout.
+
+## Unreleased
+
 - `port` and `go` pick, among overloads that share an id, the one worth porting instead of the first listed (a delegating `work(n)` over the hot `work(n, mod)`); an overload that calls its sibling now covers it, and `go` ports each id once.
 - New ports get a folder and extension name that end in a short tag of their exact id, so ids that differ only by case or punctuation (`work` and `Work`, `a_b.f` and `a.b_f`) no longer overwrite each other's crate, recordings and library. Existing ports keep their names. Java, Kotlin, C#, PHP, Go and C-family ports whose bridge files would still collide say so instead of overwriting.
 - `scan --duration` no longer waits for a helper process the app left running that still holds its output pipes: it returns about two seconds after the app ends.
