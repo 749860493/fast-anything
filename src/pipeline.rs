@@ -35,11 +35,18 @@ pub const CALIBRATION_RUNS: usize = 3;
 
 /// `duration`: stop the app after that many seconds (a GUI or a server that doesn't exit on its own).
 pub fn scan(root: &Path, command: Vec<String>, duration: Option<f64>) -> Result<ScanOut> {
-    scan_with(root, command, duration, false)
+    scan_with(root, command, duration, false, false)
 }
 
 /// `calibrate`: also time the app without the profiler, so the profiler's overhead is known (#142).
-pub fn scan_with(root: &Path, command: Vec<String>, duration: Option<f64>, calibrate: bool) -> Result<ScanOut> {
+/// `keep_failed`: rank the profile even if the app exits non-zero (Python), with a note saying so.
+pub fn scan_with(
+    root: &Path,
+    command: Vec<String>,
+    duration: Option<f64>,
+    calibrate: bool,
+    keep_failed: bool,
+) -> Result<ScanOut> {
     ensure!(
         !command.is_empty(),
         "put the command that runs your app after --, e.g.  fast-anything scan -- python app.py"
@@ -58,6 +65,7 @@ pub fn scan_with(root: &Path, command: Vec<String>, duration: Option<f64>, calib
     };
     let lang = crate::cfamily::refine(Lang::detect(&command[0])?, &command[1..]);
     let lang = crate::kotlin::refine(lang, &command[0], &ctx.root);
+    ensure!(!keep_failed || lang.supports_keep_failed(), "--keep-failed only works with Python apps for now");
     if let Some(d) = duration {
         ensure!(lang.stops_after_duration(), "--duration stops R apps with SIGINT, which Windows doesn't have");
         ensure!(d.is_finite() && d > 0.0, "--duration takes a number of seconds, e.g. --duration 30");
@@ -85,7 +93,7 @@ pub fn scan_with(root: &Path, command: Vec<String>, duration: Option<f64>, calib
     }
     let app_output = ctx.fast.join("app.log");
     let _ = fs::remove_file(&app_output);
-    let profile = lang.profile(&ctx, &exe, &command[1..], duration).map_err(explain)?;
+    let profile = lang.profile(&ctx, &exe, &command[1..], duration, keep_failed).map_err(explain)?;
     let app_output = keep_output(&app_output, &profile.output)?;
     let hotspots = hotspot::rank(profile.functions, profile.wall);
     let mut notes = profile.notes;

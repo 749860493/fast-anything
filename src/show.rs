@@ -60,6 +60,8 @@ pub fn scan(s: &ScanOut) {
             dim(format!("↳ covered by {}", by.rsplit(['.', ':']).next().unwrap_or(by)))
         } else if h.worth_it() {
             green("✓ port it")
+        } else if h.portable() && h.share >= crate::hotspot::WORTH_IT {
+            dim("· time is in callees/I/O")
         } else if h.portable() {
             dim("· too small to matter")
         } else {
@@ -92,7 +94,7 @@ pub fn scan(s: &ScanOut) {
     match s.hotspots.iter().find(|h| h.worth_it()) {
         Some(h) => next(&format!("fast-anything port {}", h.id)),
         None => {
-            let top = s.hotspots.iter().map(|h| h.share).fold(0.0_f64, f64::max);
+            let top = s.hotspots.iter().filter(|h| !h.in_callees()).map(|h| h.share).fold(0.0_f64, f64::max);
             ui::line(
                 "  Nothing portable takes a real share of the run yet. The ✗ reasons above say what's in the way.",
             );

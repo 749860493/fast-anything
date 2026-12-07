@@ -219,9 +219,16 @@ fn watch_workers(ctx: &Ctx, cmd: &mut Command, runner: &Path, job: &Path, mode: 
 }
 
 /// `duration`: stop the app after that many seconds (as Ctrl+C would), for servers and GUIs.
-pub fn profile(ctx: &Ctx, python: &str, app_args: &[String], duration: Option<f64>) -> Result<Profile> {
+/// `keep_failed`: rank the profile even when the app exits non-zero or raises (the runner adds a note).
+pub fn profile(
+    ctx: &Ctx,
+    python: &str,
+    app_args: &[String],
+    duration: Option<f64>,
+    keep_failed: bool,
+) -> Result<Profile> {
     let out = ctx.fast.join("profile.json");
-    let job = json!({ "root": ctx.root, "out": out, "max": 40, "duration": duration });
+    let job = json!({ "root": ctx.root, "out": out, "max": 40, "duration": duration, "keep_failed": keep_failed });
     let limit = duration.map(|d| Duration::from_secs_f64(d + 15.0));
     let run = helper_for(ctx, python, "profile", job, app_args, limit)?;
     let profile: Profile = serde_json::from_str(&fs::read_to_string(&out)?).context("reading the profile")?;
@@ -1229,8 +1236,8 @@ mod tests {
         fs::write(dir.join("slow.py"), app).unwrap();
         let ctx = Ctx::open(&dir).unwrap();
         let started = std::time::Instant::now();
-        let looping = profile(&ctx, python, &["app.py".into()], Some(1.0));
-        let blocked = profile(&ctx, python, &["slow.py".into()], Some(1.0));
+        let looping = profile(&ctx, python, &["app.py".into()], Some(1.0), false);
+        let blocked = profile(&ctx, python, &["slow.py".into()], Some(1.0), false);
         let took = started.elapsed().as_secs_f64();
         let _ = fs::remove_dir_all(&dir);
         for p in [looping.unwrap(), blocked.unwrap()] {
@@ -1599,6 +1606,50 @@ sys.exit(1 if fails else 0)
             .find(|h| h.name == "join_all")
             .unwrap_or_else(|| panic!("missing hotspot join_all; got {:?}", scanned.hotspots));
         assert!(h.portable() && h.blockers.is_empty(), "join_all should be portable, got {:?}", h.blockers);
+    }
+
+    #[test]
+    fn keep_failed_ranks_a_run_that_exits_non_zero() {
+        let Some(python) = ["python3", "python"]
+            .into_iter()
+            .find(|p| Command::new(p).arg("--version").output().is_ok_and(|o| o.status.success()))
+        else {
+            eprintln!("no python on PATH, skipping");
+            return;
+        };
+        let tmp = std::env::temp_dir();
+        let tmp = if cfg!(windows) { tmp } else { tmp.canonicalize().unwrap() };
+        let dir = tmp.join(format!("fa-py-keep-failed-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("work.py"), "def crunch(n: int) -> int:\n    return sum(i * i for i in range(n))\n")
+            .unwrap();
+        fs::write(
+            dir.join("app.py"),
+            "import sys\nfrom work import crunch\n\n\
+             if __name__ == '__main__':\n\
+             \x20   print(sum(crunch(2000) for _ in range(300)))\n\
+             \x20   sys.exit(3)\n",
+        )
+        .unwrap();
+        let cmd: Vec<String> = vec![python.into(), "app.py".into()];
+        let default = crate::pipeline::scan(&dir, cmd.clone(), None);
+        let kept = crate::pipeline::scan_with(&dir, cmd, None, false, true);
+        // a raised exception is kept too, and its traceback stays in the app's output
+        fs::write(dir.join("boom.py"), "from work import crunch\ncrunch(2000)\nraise ValueError('boom')\n").unwrap();
+        let raised = crate::pipeline::scan_with(&dir, vec![python.into(), "boom.py".into()], None, false, true);
+        let _ = fs::remove_dir_all(&dir);
+        assert!(default.is_err(), "without --keep-failed a failing run still aborts the scan");
+        let kept = kept.unwrap();
+        assert!(kept.hotspots.iter().any(|h| h.name == "crunch"), "{:?}", kept.hotspots);
+        assert!(
+            kept.notes.iter().any(|n| n.contains("exited with status 3") && n.contains("--keep-failed")),
+            "{:?}",
+            kept.notes
+        );
+        let raised = raised.unwrap();
+        assert!(raised.notes.iter().any(|n| n.contains("raised ValueError")), "{:?}", raised.notes);
+        assert!(raised.app_output.is_some());
     }
 
     #[test]

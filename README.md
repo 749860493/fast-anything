@@ -56,7 +56,7 @@ Step by step:
 | `status` / `doctor` | where things stand / what's installed |
 | `languages` | what it speaks, what's installed here, and the roadmap |
 
-Useful `scan` flags: `--duration 30` for servers and GUIs, `--calibrate` to measure the profiler's overhead, `--explain` to check the setup without running. Commands with `--json`: scan, port, verify, enable, disable, bench, check, import, report, status, doctor, languages.
+Useful `scan` flags: `--duration 30` for servers and GUIs, `--calibrate` to measure the profiler's overhead, `--explain` to check the setup without running, `--keep-failed` (Python) to rank a run that exits non-zero, with a warning, instead of aborting. The table shows each function's total and self time; a function whose own code (plus the helpers a port would cover) is under 2% of the run is marked "time is in callees/I/O", because a port can't speed up database, network or library calls. Commands with `--json`: scan, port, verify, enable, disable, bench, check, import, report, status, doctor, languages.
 
 ### Check a port in CI
 

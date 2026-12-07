@@ -175,10 +175,23 @@ impl Lang {
         ) || (self == Lang::R && cfg!(unix))
     }
 
+    /// Whether  scan --keep-failed  can rank a run that exited non-zero.
+    pub fn supports_keep_failed(self) -> bool {
+        self == Lang::Python
+    }
+
     /// `duration` (see stops_after_duration): stop the app after that many seconds.
-    pub fn profile(self, ctx: &Ctx, exe: &str, args: &[String], duration: Option<f64>) -> Result<Profile> {
+    /// `keep_failed` (Python only, see supports_keep_failed): keep the profile of a run that failed.
+    pub fn profile(
+        self,
+        ctx: &Ctx,
+        exe: &str,
+        args: &[String],
+        duration: Option<f64>,
+        keep_failed: bool,
+    ) -> Result<Profile> {
         match self {
-            Lang::Python => python::profile(ctx, exe, args, duration),
+            Lang::Python => python::profile(ctx, exe, args, duration, keep_failed),
             Lang::Node => node::profile(ctx, exe, args, duration),
             Lang::Ruby => ruby::profile(ctx, exe, args, duration),
             Lang::Java => java::profile(ctx, exe, args, duration),

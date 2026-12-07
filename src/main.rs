@@ -89,6 +89,9 @@ enum Cmd {
         /// With --android: the device's serial, as adb devices lists it
         #[arg(long, requires = "android", conflicts_with = "command")]
         device: Option<String>,
+        /// Rank the profile even if the app exits non-zero or raises, with a warning (Python only; for suites that fail only under the profiler)
+        #[arg(long, conflicts_with_all = ["android", "explain"])]
+        keep_failed: bool,
         /// Say what the scan would profile and how (language, runtime, Android modules), without running the app
         #[arg(long)]
         explain: bool,
@@ -337,8 +340,8 @@ fn run(cmd: Cmd, root: &Path, json: bool) -> Result<()> {
                 Ok(())
             }
         }
-        Cmd::Scan { command, duration, calibrate, .. } => {
-            let out = pipeline::scan_with(root, command, duration, calibrate)?;
+        Cmd::Scan { command, duration, calibrate, keep_failed, .. } => {
+            let out = pipeline::scan_with(root, command, duration, calibrate, keep_failed)?;
             if json {
                 show::json(&show::scan_json(&out))
             } else {
@@ -622,6 +625,20 @@ mod tests {
             Cli::try_parse_from(["fast-anything", "report", "--include-android"]).unwrap().cmd,
             Cmd::Report { include_android: true }
         ));
+    }
+
+    #[test]
+    fn scan_keep_failed_is_opt_in_and_not_for_android_or_explain() {
+        let scan =
+            |args: &[&str]| Cli::try_parse_from(["fast-anything", "scan"].into_iter().chain(args.iter().copied()));
+        let Cmd::Scan { keep_failed, .. } = scan(&["--", "pytest"]).unwrap().cmd else { panic!("scan") };
+        assert!(!keep_failed);
+        let Cmd::Scan { keep_failed, command, .. } = scan(&["--keep-failed", "--", "pytest", "-x"]).unwrap().cmd else {
+            panic!("scan")
+        };
+        assert!(keep_failed && command == ["pytest", "-x"]);
+        assert!(scan(&["--keep-failed", "--explain", "--", "pytest"]).is_err());
+        assert!(scan(&["--keep-failed", "--android", "com.example.app"]).is_err());
     }
 
     #[test]

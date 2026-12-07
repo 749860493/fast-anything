@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- `scan`: a function is marked "port it" only when its own code (plus the helpers a port would cover) takes at least 2% of the run. Functions whose time is in callees or I/O now say "time is in callees/I/O" instead of "port it".
+- `scan --keep-failed` (Python): rank the profile of an app or test suite that exits non-zero or raises, with a note that the run failed. Without it, a failing run still aborts the scan.
+
 ## 1.6.0
 
 - New `check` command for CI: verify enabled ports, compare whole-app output and paired timings, and emit a Markdown or JSON verdict. Set `--max-slowdown` to a percentage budget. Bench results now retain the individual wall-time samples.

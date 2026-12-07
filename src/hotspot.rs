@@ -2,7 +2,8 @@
 
 use serde::{Deserialize, Serialize};
 
-/// Functions under this share of the run aren't worth porting.
+/// Functions under this share of the run aren't worth porting. It applies to the time a port can
+/// actually speed up (the function's own body, plus helpers it covers) as well as to its total.
 pub const WORTH_IT: f64 = 0.02;
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -38,6 +39,9 @@ pub struct Hotspot {
     pub share: f64,
     /// Share of the run spent in this function's own body, excluding callees.
     pub self_share: f64,
+    /// Share of the run in this function's own body plus the bodies of the helpers it covers: the
+    /// time a port can speed up. None in state saved before it was stored.
+    pub own_share: Option<f64>,
     /// 0 = can't be ported, 1 = ideal candidate.
     pub portability: f64,
     pub score: f64,
@@ -64,7 +68,13 @@ impl Hotspot {
     }
 
     pub fn worth_it(&self) -> bool {
-        self.portable() && self.covered_by.is_none() && self.share >= WORTH_IT
+        self.portable() && self.covered_by.is_none() && self.share >= WORTH_IT && !self.in_callees()
+    }
+
+    /// Most of the time is in calls this function makes that a port can't take along (a database,
+    /// the network, a library), not in its own body.
+    pub fn in_callees(&self) -> bool {
+        self.own_share.is_some_and(|own| own < WORTH_IT)
     }
 
     /// Share of `wall` spent in this function's own body (excludes callees), falling back to
@@ -92,7 +102,14 @@ impl Hotspot {
                 WORTH_IT * 100.0
             ))
         } else {
-            None
+            self.own_share.filter(|&own| own < WORTH_IT).map(|own| {
+                format!(
+                    "time is in its callees or I/O, not its own code ({:.1}% self of {:.1}% total, {:.0}% needed)",
+                    own * 100.0,
+                    self.share * 100.0,
+                    WORTH_IT * 100.0
+                )
+            })
         }
     }
 }
@@ -246,6 +263,21 @@ pub fn rank(mut list: Vec<Hotspot>, wall: f64) -> Vec<Hotspot> {
         })
         .collect();
     uncover_one_per_ring(&mut covers, &list);
+    // A function's own time counts for the outermost function that covers it.
+    let mut own = vec![0.0; list.len()];
+    for i in 0..list.len() {
+        let mut root = i;
+        for _ in 0..list.len() {
+            match covers[root] {
+                Some(j) => root = j,
+                None => break,
+            }
+        }
+        own[root] += list[i].self_share;
+    }
+    for (h, own) in list.iter_mut().zip(own) {
+        h.own_share = Some(own);
+    }
     for (i, cover) in covers.into_iter().enumerate() {
         if let Some(j) = cover {
             list[i].covered_by = Some(list[j].id.clone());
@@ -267,6 +299,8 @@ mod tests {
             file: "app.py".into(),
             module: module.map(Into::into),
             cumtime,
+            // a leaf by default: all its time is its own
+            tottime: cumtime,
             portability,
             blockers: if blocked { vec!["does I/O: print".into()] } else { vec![] },
             ..Default::default()
@@ -281,6 +315,34 @@ mod tests {
         assert_eq!(ranked[0].id, "fuzzy.find_duplicates");
         assert_eq!(ranked[1].covered_by.as_deref(), Some("fuzzy.find_duplicates"));
         assert!(!ranked[1].worth_it());
+    }
+
+    #[test]
+    fn time_in_callees_is_not_worth_porting() {
+        // 60% of the run is inside the function, but only 0.2% in its own body: the rest is a database
+        let mut query = hs("fetch_rows", Some("app"), 6.0, 1.0, false);
+        query.tottime = 0.02;
+        let ranked = rank(vec![query], 10.0);
+        assert!(!ranked[0].worth_it() && ranked[0].in_callees());
+        let why = ranked[0].why_not().unwrap();
+        assert!(why.starts_with("time is in its callees or I/O") && why.contains("0.2% self of 60.0% total"), "{why}");
+    }
+
+    #[test]
+    fn self_time_of_covered_helpers_counts_for_their_caller() {
+        // the driver's own body is 0.1%, but the helper it covers is 59%: porting the driver ports both
+        let mut driver = hs("driver", Some("app"), 6.0, 1.0, false);
+        driver.tottime = 0.01;
+        driver.calls = vec!["lev".into()];
+        let mut lev = hs("lev", Some("app"), 5.9, 1.0, false);
+        lev.tottime = 5.9;
+        let ranked = rank(vec![lev, driver], 10.0);
+        assert_eq!(ranked[0].id, "app.driver");
+        assert!(ranked[0].worth_it(), "{:?}", ranked[0].own_share);
+        assert!((ranked[0].own_share.unwrap() - 0.591).abs() < 1e-9);
+        // state saved before own_share existed keeps its old verdict
+        let legacy = Hotspot { share: 0.5, self_share: 0.0, ..Hotspot::default() };
+        assert!(legacy.own_share.is_none() && legacy.worth_it());
     }
 
     #[test]
@@ -314,7 +376,7 @@ mod tests {
         );
         assert_eq!(ranked[0].id, "fuzzy.lev");
         assert!((ranked[0].share - 0.9).abs() < 1e-9);
-        assert_eq!(ranked[0].self_share, 0.0);
+        assert!((ranked[0].self_share - 0.9).abs() < 1e-9);
         assert_eq!(ranked[1].id, "fuzzy.norm");
         assert_eq!(ranked[2].id, "app.py:main");
         assert_eq!(ranked[2].score, 0.0);

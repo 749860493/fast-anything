@@ -12,7 +12,9 @@ The `fast-anything` CLI measures, records, builds, checks and swaps. You write t
 
 1. **Scan**: `fast-anything scan -- python app.py`, using the command the user runs their app with
    (a representative workload, not the test suite). Pick the top function marked "port it".
-   Skip anything under 2% of the run: porting it can't make a visible difference.
+   Skip anything under 2% of the run: porting it can't make a visible difference. A row marked
+   "time is in callees/I/O" has a high total but under 2% self time: the run waits on a database,
+   the network or a library, which a port can't speed up.
 2. **Port**: `fast-anything port <id>`. It re-runs the app, records up to 500 real calls, and creates
    `.fast/ports/<id>/` with a stub and a `TASK.md`. Read TASK.md fully: it names the editable file and can
    contain real argument and return values from the workload. If the workload has sensitive data, record with a
