@@ -262,6 +262,19 @@ pub fn bench_command(ctx: &Ctx, cc: &str) -> Result<(String, Vec<String>)> {
 
 // ------------------------------------------------------------------ reading the source
 
+/// A source file's text. The patches work on offsets into one text, so it has to be UTF-8: a file
+/// saved in cp1252 or Latin-1 (accented letters in a comment, say) is told so, not just that its
+/// stream wasn't valid.
+fn read_source(path: &Path, shown: &str) -> Result<String> {
+    let bytes = fs::read(path).with_context(|| format!("reading {shown}"))?;
+    String::from_utf8(bytes).map_err(|e| {
+        anyhow::anyhow!(
+            "{shown} isn't UTF-8 (byte {} isn't): save the file as UTF-8, then run this again",
+            e.utf8_error().valid_up_to() + 1
+        )
+    })
+}
+
 /// The source with comments, string and character literals and preprocessor lines blanked out
 /// (same length, newlines kept), so braces and parentheses can be counted.
 fn blank(src: &str) -> String {
@@ -276,11 +289,17 @@ fn blank(src: &str) -> String {
             }
         }
     };
+    // a UTF-8 byte order mark (Windows editors write one) isn't code: it would hide the # of a first-line directive
+    if b.starts_with(&[0xEF, 0xBB, 0xBF]) {
+        wipe(&mut out, 0, 3);
+        i = 3;
+    }
     while i < b.len() {
         let c = b[i];
         if line_start && c == b'#' {
             let start = i;
-            while i < b.len() && !(b[i] == b'\n' && b[i - 1] != b'\\') {
+            // a directive goes on after a backslash at the end of its line, also in a CRLF file (i > start + 1 after a \r)
+            while i < b.len() && !(b[i] == b'\n' && b[i - 1] != b'\\' && !(b[i - 1] == b'\r' && b[i - 2] == b'\\')) {
                 i += 1;
             }
             wipe(&mut out, start, i);
@@ -400,7 +419,8 @@ struct CFunc {
 
 #[derive(Debug)]
 enum Scope {
-    Namespace(String),
+    /// `namespace a::b {` is two names; `namespace {` is one empty name.
+    Namespace(Vec<String>),
     Transparent,
     Class(String),
     Body(usize),
@@ -456,6 +476,15 @@ fn squash(s: &str) -> String {
         .replace(", ", ",")
 }
 
+/// Where the name at the end of `s` starts, after the last char that can't be in one (`also`: more
+/// chars that can). That char may be wider than a byte: compilers take a no-break space as whitespace.
+fn ident_start(s: &str, also: &[char]) -> usize {
+    s.char_indices()
+        .rev()
+        .find(|&(_, c)| !(c.is_alphanumeric() || c == '_' || also.contains(&c)))
+        .map_or(0, |(i, c)| i + c.len_utf8())
+}
+
 fn parse_params(list: &str) -> Vec<Param> {
     let list = list.trim();
     if list.is_empty() || list == "void" {
@@ -471,7 +500,7 @@ fn parse_params(list: &str) -> Vec<Param> {
                 Some(d) => (d.trim_end(), true),
                 None => (decl, false),
             };
-            let name_start = decl.rfind(|c: char| !(c.is_alphanumeric() || c == '_')).map(|i| i + 1).unwrap_or(0);
+            let name_start = ident_start(decl, &[]);
             let (ty, name) = (decl[..name_start].trim(), &decl[name_start..]);
             let (ty, name) = if ty.is_empty() || ty.ends_with("::") { (decl, "") } else { (ty, name) };
             let ty = if array { format!("{}*", ty.trim()) } else { ty.to_string() };
@@ -508,8 +537,14 @@ fn parse(src: &str) -> Vec<CFunc> {
                 let decl_start = stmt + (raw_head.len() - head.len());
                 let head = head.trim_end();
                 let w: Vec<&str> = words(head).collect();
-                let scope = if w.first() == Some(&"namespace") {
-                    Scope::Namespace(w.get(1).map(|s| s.to_string()).unwrap_or_default())
+                let namespace =
+                    w.iter().position(|x| *x == "namespace").filter(|&k| w[..k].iter().all(|x| *x == "inline"));
+                let scope = if let Some(k) = namespace {
+                    let mut names: Vec<String> = w[k + 1..].iter().map(|s| s.to_string()).collect();
+                    if names.is_empty() {
+                        names.push(String::new());
+                    }
+                    Scope::Namespace(names)
                 } else if w == ["extern"] {
                     Scope::Transparent
                 } else if let Some(k) = w
@@ -565,8 +600,7 @@ fn function_head(head: &str, decl_start: usize, brace: usize, stack: &[Scope]) -
     }
     let open = match_back(hb, close, b'(', b')')?;
     let before = head[..open].trim_end();
-    let name_start =
-        before.rfind(|c: char| !(c.is_alphanumeric() || c == '_' || c == ':' || c == '~')).map(|i| i + 1).unwrap_or(0);
+    let name_start = ident_start(before, &[':', '~']);
     let name = &before[name_start..];
     let prefix = before[..name_start].trim();
     if name.is_empty()
@@ -579,13 +613,17 @@ fn function_head(head: &str, decl_start: usize, brace: usize, stack: &[Scope]) -
     }
     let template = prefix.starts_with("template");
     let is_static = words(prefix).any(|w| w == "static");
-    let mut ret = prefix.to_string();
+    let mut ret = drop_linkage(prefix);
     if template && let Some(gt) = ret.find('>') {
         ret = ret[gt + 1..].to_string();
     }
     let ret = squash(&words_except(&ret, SPECIFIERS));
-    let namespaces =
-        stack.iter().filter_map(|s| if let Scope::Namespace(n) = s { Some(n.clone()) } else { None }).collect();
+    let namespaces = stack
+        .iter()
+        .filter_map(|s| if let Scope::Namespace(n) = s { Some(n) } else { None })
+        .flatten()
+        .cloned()
+        .collect();
     let class = stack.iter().rev().find_map(|s| if let Scope::Class(n) = s { Some(n.clone()) } else { None });
     Some(CFunc {
         name: name.to_string(),
@@ -601,6 +639,28 @@ fn function_head(head: &str, decl_start: usize, brace: usize, stack: &[Scope]) -
         params: parse_params(&head[open + 1..close]),
         ret,
     })
+}
+
+/// `extern "C"` without the word and the literal, which blank() leaves as quotes around spaces.
+fn drop_linkage(prefix: &str) -> String {
+    let (mut out, mut rest) = (String::new(), prefix);
+    while let Some(at) = rest.find("extern") {
+        let (before, tail) = (&rest[..at], &rest[at + "extern".len()..]);
+        out.push_str(before);
+        match tail
+            .trim_start()
+            .strip_prefix('"')
+            .and_then(|t| t.split_once('"'))
+            .filter(|(text, _)| text.trim().is_empty())
+        {
+            Some((_, after)) => rest = after,
+            None => {
+                out.push_str("extern");
+                rest = tail;
+            }
+        }
+    }
+    out + rest
 }
 
 /// Removes whole words (specifiers, attributes) from a declaration, keeping everything else.
@@ -662,6 +722,10 @@ enum Scalar {
     Bool,
 }
 
+/// The Rust types of C `long` and `unsigned long`: 32 bits on Windows (LLP64, also with mingw),
+/// 64 bits on Linux and macOS. The recorded values and the typed bridge are 64 bits either way.
+const LONG: (&str, &str) = if cfg!(windows) { ("i32", "u32") } else { ("i64", "u64") };
+
 fn scalar(t: &str) -> Option<Scalar> {
     let t = squash(t).replace("const ", "").replace("std::", "");
     let t = t.trim();
@@ -673,16 +737,10 @@ fn scalar(t: &str) -> Option<Scalar> {
         "unsigned short" | "unsigned short int" | "uint16_t" => int(false, "u16"),
         "int" | "signed" | "signed int" | "int32_t" => int(true, "i32"),
         "unsigned" | "unsigned int" | "uint32_t" => int(false, "u32"),
-        "long" | "long int" | "long long" | "long long int" | "int64_t" | "ssize_t" | "ptrdiff_t" | "intptr_t" => {
-            int(true, "i64")
-        }
-        "unsigned long"
-        | "unsigned long int"
-        | "unsigned long long"
-        | "unsigned long long int"
-        | "uint64_t"
-        | "size_t"
-        | "uintptr_t" => int(false, "u64"),
+        "long" | "long int" => int(true, LONG.0),
+        "long long" | "long long int" | "int64_t" | "ssize_t" | "ptrdiff_t" | "intptr_t" => int(true, "i64"),
+        "unsigned long" | "unsigned long int" => int(false, LONG.1),
+        "unsigned long long" | "unsigned long long int" | "uint64_t" | "size_t" | "uintptr_t" => int(false, "u64"),
         "float" => Some(Scalar::Float("f32")),
         "double" | "long double" => Some(Scalar::Float("f64")),
         "bool" | "_Bool" => Some(Scalar::Bool),
@@ -835,7 +893,7 @@ fn blockers(f: &CFunc, body: &str, cpp: bool, funcs: &[CFunc]) -> (Vec<String>, 
                 i += 1;
             }
             let w = &body[start..i];
-            let member = start >= 1 && (b[start - 1] == b'.' || (start >= 2 && &body[start - 2..start] == "->"));
+            let member = start >= 1 && (b[start - 1] == b'.' || (start >= 2 && b[start - 2..start] == *b"->"));
             let mut j = i;
             while j < b.len() && b[j] == b' ' {
                 j += 1;
@@ -962,7 +1020,7 @@ fn describe(ctx: &Ctx, b: &Build, lang: Lang) -> Result<Vec<Described>> {
     let mut out = Vec::new();
     for s in &b.sources {
         let path = util::absolute(&ctx.root.join(s));
-        let src = fs::read_to_string(&path).with_context(|| format!("reading {s}"))?;
+        let src = read_source(&path, s)?;
         let cpp = cpp_backend(lang) || is_cpp_file(s);
         let funcs = parse(&src);
         let text = blank(&src);
@@ -1039,7 +1097,7 @@ pub fn profile(ctx: &Ctx, cc: &str, args: &[String], lang: Lang, duration: Optio
         }
     }
     for (path, at) in by_file {
-        let text = fs::read_to_string(path)?;
+        let text = read_source(path, &path.to_string_lossy())?;
         patches.write(path, &insert_at(&text, at))?;
     }
     let bin = compile(ctx, cc, &b, &[prof_c], Some(&dir.join("fa_prof.h")));
@@ -1364,7 +1422,7 @@ pub fn record(ctx: &Ctx, cc: &str, args: &[String], hs: &Hotspot, out: &Path, la
     } else {
         (c_record_prologue(hs)?, dir.join("fa_rec.h"), vec![runtime_source(&dir, "fa_rec", REC_C, lang)?])
     };
-    let text = fs::read_to_string(&d.path)?;
+    let text = read_source(&d.path, &hs.file)?;
     let meta = out.with_extension("meta.json");
     patches
         .write(&d.path, &insert_at(&text, vec![(d.f.body_open + 1, format!(" {}", prologue.replace('\n', " ")))]))?;
@@ -1386,13 +1444,25 @@ pub fn record(ctx: &Ctx, cc: &str, args: &[String], hs: &Hotspot, out: &Path, la
 
 // ------------------------------------------------------------------ the crate
 
+const INT_RULE_C: &str = if cfg!(windows) {
+    "C `int` and `long` are `i32` here (`long` has 32 bits on Windows), `long long` is `i64`; unsigned types wrap. Use `wrapping_*` where the original can overflow."
+} else {
+    "C `int` is `i32`, `long` is `i64` here; unsigned types wrap. Use `wrapping_*` where the original can overflow."
+};
+
+const INT_RULE_CPP: &str = if cfg!(windows) {
+    "`int` and `long` are `i32` here (`long` has 32 bits on Windows), `long long`/`int64_t` is `i64`, `size_t` is `u64`; unsigned types wrap. Use `wrapping_*` where the original can overflow."
+} else {
+    "`int` is `i32`, `long`/`long long`/`int64_t` is `i64`, `size_t` is `u64`; unsigned types wrap. Use `wrapping_*` where the original can overflow."
+};
+
 pub const FLAVOR_C: Flavor = Flavor {
     lang: Lang::C,
     fence: "c",
     rust_type: rust_type_c,
     default_json: |_| None,
     rules: &[
-        "C `int` is `i32`, `long` is `i64` here; unsigned types wrap. Use `wrapping_*` where the original can overflow.",
+        INT_RULE_C,
         "A `const T *` followed by a length arrives as a Vec, and the length parameter still arrives on its own.",
         "`const char *` arrives as a UTF-8 String: `strlen` and `s[i]` are bytes, use `as_bytes()` for the same behavior.",
         "Floats: compilers may fuse `a * b + c` into one FMA instruction (clang does on ARM), which rounds differently. If recorded results differ in the last digits, the original was built that way: use `f64::mul_add` there, or build the app with `-ffp-contract=off`.",
@@ -1408,7 +1478,7 @@ pub const FLAVOR_CPP: Flavor = Flavor {
     rust_type: cpp_rust_type,
     default_json: |_| None,
     rules: &[
-        "`int` is `i32`, `long long`/`int64_t` is `i64`, `size_t` is `u64`; unsigned types wrap. Use `wrapping_*` where the original can overflow.",
+        INT_RULE_CPP,
         "`std::string` arrives as a UTF-8 String: `size()` and `s[i]` are bytes, use `as_bytes()` for the same behavior.",
         "`std::vector` is Vec, `std::array<T, N>` is `[T; N]`, `std::map<std::string, T>` is BTreeMap (same key order), `std::pair` is a tuple.",
         "Return `Err(message)` where the original throws.",
@@ -1713,8 +1783,20 @@ fn suffix(port: &Port) -> String {
     util::slug(&port.id)
 }
 
+/// `s` as a C string literal in ASCII. A byte past 0x7F is an octal escape (three digits, so a digit
+/// after it stays its own character): the file's encoding, whatever it is, can't change the path.
 fn c_string_literal(s: &str) -> String {
-    format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""))
+    let mut out = String::from("\"");
+    for b in s.bytes() {
+        match b {
+            b'\\' => out.push_str("\\\\"),
+            b'"' => out.push_str("\\\""),
+            0x80.. => out.push_str(&format!("\\{b:03o}")),
+            _ => out.push(char::from(b)),
+        }
+    }
+    out.push('"');
+    out
 }
 
 fn param_list(hs: &Hotspot) -> String {
@@ -1725,7 +1807,10 @@ fn param_list(hs: &Hotspot) -> String {
         .join(", ")
 }
 
-const LOADER: &str = "#ifdef _WIN32\n#ifndef WIN32_LEAN_AND_MEAN\n#define WIN32_LEAN_AND_MEAN\n#endif\n#ifndef NOMINMAX\n#define NOMINMAX\n#endif\n#include <windows.h>\n#define FA_OPEN(p) ((void *) LoadLibraryA(p))\n#define FA_SYM(l, n) ((void *) GetProcAddress((HMODULE) (l), n))\n#else\n#include <dlfcn.h>\n#define FA_OPEN(p) dlopen(p, RTLD_NOW | RTLD_LOCAL)\n#define FA_SYM(l, n) dlsym(l, n)\n#endif";
+/// Loads the port: LoadLibrary or dlopen. Every bridge in a file repeats this block, so what it defines is guarded.
+/// LoadLibraryA reads the path in the ANSI code page, which turns a folder name outside it into a path
+/// that doesn't exist; the path is UTF-8 here, so it goes through LoadLibraryW.
+const LOADER: &str = "#ifdef _WIN32\n#ifndef WIN32_LEAN_AND_MEAN\n#define WIN32_LEAN_AND_MEAN\n#endif\n#ifndef NOMINMAX\n#define NOMINMAX\n#endif\n#include <windows.h>\n#ifndef FA_OPEN\nstatic void *fa_open_utf8(const char *p) {\n    int n = MultiByteToWideChar(CP_UTF8, 0, p, -1, NULL, 0);\n    WCHAR *w = n > 0 ? (WCHAR *) HeapAlloc(GetProcessHeap(), 0, (SIZE_T) n * sizeof(WCHAR)) : NULL;\n    HMODULE m = NULL;\n    if (w) {\n        if (MultiByteToWideChar(CP_UTF8, 0, p, -1, w, n) > 0) m = LoadLibraryW(w);\n        HeapFree(GetProcessHeap(), 0, w);\n    }\n    return (void *) m;\n}\n#define FA_OPEN(p) fa_open_utf8(p)\n#endif\n#define FA_SYM(l, n) ((void *) GetProcAddress((HMODULE) (l), n))\n#else\n#include <dlfcn.h>\n#define FA_OPEN(p) dlopen(p, RTLD_NOW | RTLD_LOCAL)\n#define FA_SYM(l, n) dlsym(l, n)\n#endif";
 
 /// The C bridge for a function fa_typed takes: its arguments go to the port as they are.
 fn c_typed_bridge(hs: &Hotspot, ps: &[TypedParam], s: &str, lib: &str) -> String {
@@ -2008,8 +2093,18 @@ pub fn enable(ctx: &Ctx, port: &Port) -> Result<()> {
         .find(|h| h.id == port.id)
         .with_context(|| format!("{} isn't in the last scan", port.id))?;
     let file = ctx.root.join(&port.file);
-    let text = fs::read_to_string(&file).with_context(|| format!("reading {}", port.file))?;
-    let text = restore_prologue(&text, &port.id);
+    let text = read_source(&file, &port.file)?;
+    let cpp = cpp_backend(port.lang) || is_cpp_file(&port.file);
+    let (_, lib) = port.lang.artifact(&port.ext);
+    let lib = c_string_literal(&util::forward_slashes(&ctx.lib_dir().join(lib)));
+    let patched = bridged(&text, hs, port, cpp, &lib)?;
+    fs::write(&file, patched).with_context(|| format!("writing {}", port.file))
+}
+
+/// `text` with the port switched on: its prologue in the function and its bridge at the end.
+/// `lib` is the C literal of the port library's path.
+fn bridged(text: &str, hs: &Hotspot, port: &Port, cpp: bool, lib: &str) -> Result<String> {
+    let text = restore_prologue(text, &port.id);
     let function = parse(&text)
         .into_iter()
         .filter(|f| {
@@ -2022,10 +2117,7 @@ pub fn enable(ctx: &Ctx, port: &Port) -> Result<()> {
         })
         .min_by_key(|f| line_of(&text, f.body_open).abs_diff(port.line))
         .context("couldn't locate the function body; scan the app again")?;
-    let cpp = cpp_backend(port.lang) || is_cpp_file(&port.file);
     let s = suffix(port);
-    let (_, lib) = port.lang.artifact(&port.ext);
-    let lib = c_string_literal(&util::forward_slashes(&ctx.lib_dir().join(lib)));
     let ret = hs.returns.clone().unwrap_or_default();
     let args = arg_names(hs).join(", ");
     let (prologue, bridge) = if cpp {
@@ -2035,7 +2127,7 @@ pub fn enable(ctx: &Ctx, port: &Port) -> Result<()> {
                 params = comma_suffix(&param_list(hs)),
                 args = comma_suffix(&args)
             ),
-            cpp_bridge(hs, &s, &lib, &function.namespaces),
+            cpp_bridge(hs, &s, lib, &function.namespaces),
         )
     } else {
         (
@@ -2044,19 +2136,18 @@ pub fn enable(ctx: &Ctx, port: &Port) -> Result<()> {
                 params = comma_suffix(&param_list(hs)),
                 args = comma_suffix(&args)
             ),
-            c_bridge(hs, &s, &lib)?,
+            c_bridge(hs, &s, lib)?,
         )
     };
     let block = bridge_block(&text, &port.id, &prologue);
     let mut patched = text;
     patched.insert_str(function.body_open + 1, &block);
-    let patched = append_bridge(&patched, &format!("{} bridge", port.id), &bridge);
-    fs::write(&file, patched).with_context(|| format!("writing {}", port.file))
+    Ok(append_bridge(&patched, &format!("{} bridge", port.id), &bridge))
 }
 
 pub fn disable(ctx: &Ctx, port: &Port) -> Result<()> {
     let file = ctx.root.join(&port.file);
-    let text = fs::read_to_string(&file).with_context(|| format!("reading {}", port.file))?;
+    let text = read_source(&file, &port.file)?;
     let text = restore_prologue(&text, &port.id);
     let text = restore_bridge(&text, &format!("{} bridge", port.id));
     fs::write(&file, text).with_context(|| format!("writing {}", port.file))
@@ -2311,6 +2402,258 @@ mod tests {
             (b.compile, b.sources, b.args),
             (vec!["-O2".to_string(), "main.c".to_string()], vec!["main.c".to_string()], vec!["x".to_string()])
         );
+    }
+
+    /// (name, return type) of each function found.
+    fn found(src: &str) -> Vec<(String, String)> {
+        parse(src).into_iter().map(|f| (f.name, f.ret)).collect()
+    }
+
+    #[test]
+    fn files_as_windows_editors_save_them_scan_like_unix_ones() {
+        // a macro over two lines, one whose second line opens a brace nothing closes, then two functions
+        let lf = "#include <stdio.h>\n#define MIN(a, b) \\\n    ((a) < (b) ? (a) : (b))\n#define OPEN_BLOCK(x) \\\n    if (x) {\nint smaller(int a, int b) { return MIN(a, b); }\nint add(int a, int b) { return a + b; }\n";
+        let want = vec![("smaller".to_string(), "int".to_string()), ("add".to_string(), "int".to_string())];
+        assert_eq!(found(lf), want);
+        // CRLF line ends: the backslash is followed by \r before the \n
+        assert_eq!(found(&lf.replace('\n', "\r\n")), want);
+        // a byte order mark in front of the #include on the first line
+        assert_eq!(found(&format!("\u{feff}{lf}")), want);
+        assert_eq!(found(&format!("\u{feff}{}", lf.replace('\n', "\r\n"))), want);
+        let f = parse("\u{feff}#include <stdio.h>\nint add(int a, int b) { return a + b; }\n");
+        assert_eq!((f[0].ret.as_str(), f[0].decl_start), ("int", "\u{feff}#include <stdio.h>\n".len()));
+        // the text offsets into it stay the file's own
+        let crlf = "#define N \\\r\n    3\r\nint three(void) { return N; }\r\n";
+        let f = parse(crlf);
+        assert_eq!(&crlf[f[0].body_open..=f[0].body_close], "{ return N; }");
+    }
+
+    #[test]
+    fn a_source_that_isnt_utf8_is_told_so() {
+        let dir = std::env::temp_dir().join(format!("fa-cfamily-cp1252-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        // a comment in cp1252: the e acute is the single byte 0xE9
+        fs::write(dir.join("a.c"), b"/* caf\xe9 */\nint add(int a, int b) { return a + b; }\n").unwrap();
+        let ctx = Ctx::open(&dir).unwrap();
+        let build = Build::parse(&["cc".into(), "a.c".into()], Lang::C).unwrap();
+        let err = describe(&ctx, &build, Lang::C).err().map(|e| e.to_string());
+        let _ = fs::remove_dir_all(&dir);
+        let err = err.expect("describe refuses the file");
+        assert!(err.starts_with("a.c isn't UTF-8 (byte 7 isn't): save the file as UTF-8"), "{err}");
+    }
+
+    #[test]
+    fn non_ascii_whitespace_in_code_doesnt_panic() {
+        // compilers take a no-break space (U+00A0, two bytes) and U+3000 (three bytes) as whitespace
+        let f = parse("int\u{a0}add(int a, int b) { return a + b; }\n");
+        assert_eq!((f[0].name.as_str(), f[0].ret.as_str()), ("add", "int"));
+        let f = parse("int add(int\u{a0}a, int\u{3000}b) { return a + b; }\n");
+        assert_eq!(
+            f[0].params.iter().map(|p| (p.name.as_str(), p.annotation.as_deref())).collect::<Vec<_>>(),
+            [("a", Some("int")), ("b", Some("int"))]
+        );
+        let body = "return\u{3000}a + b;\n    return\u{a0}rand();";
+        let (stops, ..) = blockers(&f[0], body, false, &f);
+        assert!(stops.iter().any(|b| b.starts_with("not deterministic: rand")), "{stops:?}");
+    }
+
+    #[test]
+    fn long_has_the_width_of_the_platform() {
+        let wide = |signed: bool| Scalar::Int { signed, rust: if signed { "i64" } else { "u64" } };
+        let (long, ulong) = if cfg!(windows) { ("i32", "u32") } else { ("i64", "u64") };
+        for t in ["long", "long int"] {
+            assert_eq!(scalar(t), Some(Scalar::Int { signed: true, rust: long }), "{t}");
+        }
+        for t in ["unsigned long", "unsigned long int"] {
+            assert_eq!(scalar(t), Some(Scalar::Int { signed: false, rust: ulong }), "{t}");
+        }
+        // the 64-bit ones stay 64 bits
+        for t in ["long long", "int64_t", "ssize_t", "ptrdiff_t"] {
+            assert_eq!(scalar(t), Some(wide(true)), "{t}");
+        }
+        for t in ["unsigned long long", "uint64_t", "size_t"] {
+            assert_eq!(scalar(t), Some(wide(false)), "{t}");
+        }
+        assert_eq!(rust_type_c("unsigned long").as_deref(), Some(ulong));
+        assert_eq!(cpp_rust_type("const long&").as_deref(), Some(long));
+        // what the agent reads says the same
+        let says = |rule: &str| rule.contains(&format!("`{long}`"));
+        assert!(says(INT_RULE_C) && says(INT_RULE_CPP), "{INT_RULE_C} / {INT_RULE_CPP}");
+    }
+
+    #[test]
+    fn namespaces_and_extern_c_are_read_whole() {
+        let src = "namespace util::math {\nint mul(int a, int b) { return a * b; }\n}\nnamespace {\nint inner(int a) { return a; }\n}\ninline namespace v1 {\nint ver(int a) { return a; }\n}\nnamespace a { namespace b {\nint nested(int a) { return a; }\n} }\nextern \"C\" int add(int a, int b) { return a + b; }\nextern \"C\" {\nint sub(int a, int b) { return a - b; }\n}\nextern \"C\" __attribute__((unused)) static unsigned flag(void) { return 1; }\n";
+        let f = parse(src);
+        let seen: Vec<(&str, Vec<&str>, &str)> = f
+            .iter()
+            .map(|f| (f.name.as_str(), f.namespaces.iter().map(String::as_str).collect(), f.ret.as_str()))
+            .collect();
+        assert_eq!(
+            seen,
+            [
+                ("mul", vec!["util", "math"], "int"),
+                ("inner", vec![""], "int"),
+                ("ver", vec!["v1"], "int"),
+                ("nested", vec!["a", "b"], "int"),
+                ("add", vec![], "int"),
+                ("sub", vec![], "int"),
+                ("flag", vec![], "unsigned"),
+            ]
+        );
+        assert!(!f[4].is_static && f[6].is_static);
+        // an extern "C" function is as portable as any other
+        let (stops, ..) = blockers(&f[4], "return a + b;", true, &f);
+        assert!(stops.is_empty(), "{stops:?}");
+    }
+
+    /// A C++ compiler that can include the standard library on this machine (clang 19 with a newer MSVC STL
+    /// refuses to, unless told to go on).
+    fn cpp_compiler() -> Option<&'static str> {
+        ["c++", "g++", "clang++"].into_iter().find(|c| Command::new(c).arg("--version").output().is_ok())
+    }
+
+    /// A port record for the bridge tests, of the function `name` in `src`.
+    fn bridge_target(src: &str, name: &str, lang: Lang) -> (Hotspot, Port) {
+        let f = parse(src).into_iter().find(|f| f.name == name).unwrap();
+        let id = format!("app.{name}");
+        let hs = Hotspot {
+            id: id.clone(),
+            name: f.name.clone(),
+            params: f.params.clone(),
+            returns: Some(f.ret.clone()),
+            owner: f.class.clone(),
+            ..Hotspot::default()
+        };
+        let port = Port {
+            id,
+            file: "app.cpp".into(),
+            module: "app".into(),
+            func: name.into(),
+            ext: "x".into(),
+            crate_dir: String::new(),
+            recorded: 0,
+            calls_seen: 0,
+            verify: None,
+            enabled: false,
+            lang,
+            owner: None,
+            line: line_of(src, f.decl_start),
+            sources: vec![],
+        };
+        (hs, port)
+    }
+
+    #[test]
+    fn functions_in_nested_namespaces_and_extern_c_link_with_their_bridge() {
+        let Some(cc) = cpp_compiler() else {
+            eprintln!("no C++ compiler on PATH, skipping");
+            return;
+        };
+        let source = "namespace util::math {\nint mul(int a, int b) {\n    return a * b;\n}\n}\nnamespace {\nint twice(int a) { return a * 2; }\n}\nextern \"C\" int add(int a, int b) { return a + b; }\nextern \"C\" {\nint sub(int a, int b) { return a - b; }\n}\nint main() { return util::math::mul(6, 7) + twice(4) + add(1, 2) + sub(9, 3) == 59 ? 0 : 1; }\n";
+        let mut text = source.to_string();
+        // the port library isn't there: the bridges load nothing and the C++ versions answer
+        for name in ["mul", "twice", "add", "sub"] {
+            let (hs, port) = bridge_target(source, name, Lang::Cpp);
+            text = bridged(&text, &hs, &port, true, &c_string_literal("no/such/lib.so")).unwrap();
+        }
+        let dir = std::env::temp_dir().join(format!("fa-cpp-link-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("app.cpp"), &text).unwrap();
+        let exe = if cfg!(windows) { "app.exe" } else { "app" };
+        let built = Command::new(cc)
+            .args(["-std=c++17", "-D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH", "app.cpp", "-o", exe])
+            .current_dir(&dir)
+            .output()
+            .unwrap();
+        let ran = built.status.success().then(|| Command::new(dir.join(exe)).current_dir(&dir).status().unwrap());
+        let _ = fs::remove_dir_all(&dir);
+        assert!(built.status.success(), "{}", String::from_utf8_lossy(&built.stderr));
+        assert!(ran.unwrap().success(), "the app answers as it did");
+        // the namespaces the bridge wraps itself in
+        assert!(text.contains("namespace util {\nnamespace math {\n"), "{text}");
+    }
+
+    #[test]
+    fn the_loader_is_repeatable_and_loads_from_a_non_ascii_path() {
+        let Some(cc) = ["cc", "gcc", "clang"].into_iter().find(|c| Command::new(c).arg("--version").output().is_ok())
+        else {
+            eprintln!("no C compiler on PATH, skipping");
+            return;
+        };
+        let tmp = std::env::temp_dir();
+        let tmp = if cfg!(windows) { tmp } else { tmp.canonicalize().unwrap() };
+        let dir = tmp.join(format!("fa-loader-\u{e9}\u{65e5}\u{672c}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let lib = dir.join(if cfg!(windows) { "port.dll" } else { "port.so" });
+        fs::write(
+            dir.join("port.c"),
+            "#ifdef _WIN32\n__declspec(dllexport)\n#endif\nint fa_test_answer(void) { return 42; }\n",
+        )
+        .unwrap();
+        let mut shared = Command::new(cc);
+        shared.args(["-shared", "port.c", "-o"]).arg(&lib).current_dir(&dir);
+        if cfg!(not(windows)) {
+            shared.arg("-fPIC");
+        }
+        let shared = shared.output().unwrap();
+        // every bridge brings this block: two of them in one file, the way two ports share it
+        let main = format!(
+            "#include <stdio.h>\n{LOADER}\n{LOADER}\nint main(void) {{\n    int (*answer)(void) = NULL;\n    void *lib = FA_OPEN({});\n    if (lib) *(void **) &answer = FA_SYM(lib, \"fa_test_answer\");\n    return answer ? answer() : 1;\n}}\n",
+            c_string_literal(&util::forward_slashes(&lib))
+        );
+        fs::write(dir.join("main.c"), main).unwrap();
+        let mut link = Command::new(cc);
+        link.args(["-Wall", "-Wextra", "-Werror", "main.c", "-o"]).arg(if cfg!(windows) { "main.exe" } else { "main" });
+        if cfg!(target_os = "linux") {
+            link.arg("-ldl");
+        }
+        let linked = link.current_dir(&dir).output().unwrap();
+        let ran = linked.status.success().then(|| {
+            Command::new(dir.join(if cfg!(windows) { "main.exe" } else { "main" })).current_dir(&dir).status().unwrap()
+        });
+        let _ = fs::remove_dir_all(&dir);
+        assert!(shared.status.success(), "{}", String::from_utf8_lossy(&shared.stderr));
+        assert!(linked.status.success(), "{}", String::from_utf8_lossy(&linked.stderr));
+        assert_eq!(ran.unwrap().code(), Some(42), "the port library loaded and answered");
+        // the literal is ASCII whatever the path is, and a digit after an escape stays a digit
+        assert_eq!(c_string_literal("a\\\"\u{e9}1"), "\"a\\\\\\\"\\303\\2511\"");
+    }
+
+    #[test]
+    fn profile_and_record_write_to_a_folder_outside_the_ansi_code_page() {
+        let c = ["cc", "gcc", "clang"].into_iter().find(|c| Command::new(c).arg("--version").output().is_ok());
+        let cases = [(c, Lang::C, "main.c", "-O1"), (cpp_compiler(), Lang::Cpp, "main.cpp", "-std=c++17")];
+        let tmp = std::env::temp_dir();
+        let tmp = if cfg!(windows) { tmp } else { tmp.canonicalize().unwrap() };
+        for (cc, lang, file, flag) in cases {
+            let Some(cc) = cc else {
+                eprintln!("no compiler for {file} on PATH, skipping");
+                continue;
+            };
+            let dir = tmp.join(format!("fa-{file}-\u{e9}\u{65e5}\u{672c}-{}", std::process::id()));
+            let _ = fs::remove_dir_all(&dir);
+            fs::create_dir_all(&dir).unwrap();
+            let main = "int work(int n) {\n    int s = 0;\n    for (int i = 0; i < n; i++) s += i * i % 7;\n    return s;\n}\n\nint main() {\n    int t = 0;\n    for (int k = 1; k < 30; k++) t += work(k * 1000);\n    return t > 0 ? 0 : 1;\n}\n";
+            fs::write(dir.join(file), main).unwrap();
+            let args = [flag, "-D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH", file].map(String::from);
+            let ctx = Ctx::open(&dir).unwrap();
+            let profiled = profile(&ctx, cc, &args, lang, None);
+            let described = describe(&ctx, &Build::parse(&args, lang).unwrap(), lang).unwrap();
+            let hs = described.iter().find(|d| d.hs.name == "work").unwrap().hs.clone();
+            let out = ctx.fast.join("recordings.jsonl");
+            let recorded = record(&ctx, cc, &args, &hs, &out, lang);
+            let calls = fs::read_to_string(&out).unwrap_or_default().lines().count();
+            let _ = fs::remove_dir_all(&dir);
+            let profiled = profiled.unwrap_or_else(|e| panic!("{file}: {e:#}"));
+            assert!(profiled.functions.iter().any(|f| f.name == "work" && f.ncalls == 29), "{:?}", profiled.functions);
+            let recorded = recorded.unwrap_or_else(|e| panic!("{file}: {e:#}"));
+            assert_eq!(recorded.calls, 29, "{file}");
+            assert!(calls >= 29, "{file}: {calls} recorded calls were written");
+        }
     }
 
     /// How the tests build C and C++: without fusing `a * b + c` into one FMA instruction, which clang does
