@@ -122,6 +122,7 @@ fn call(params: &Value) -> Result<Value> {
                 command,
                 args["duration"].as_f64(),
                 args["calibrate"].as_bool() == Some(true),
+                false,
             )?;
             let top: Vec<Value> = scan
                 .hotspots

@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- `scan`: a function is marked "port it" only when its own code (plus the helpers a port would cover) takes at least 2% of the run. Functions whose time is in callees or I/O now say "time is in callees/I/O" instead of "port it".
+- `scan --keep-failed` (Python): rank the profile of an app or test suite that exits non-zero or raises, with a note that the run failed. Without it, a failing run still aborts the scan.
+- Python: a hotspot that takes and returns the same dataclass or NamedTuple no longer scaffolds an uncompilable PyO3 return type (#209).
+- Python: the port brief warns about `str.split()` splitting on the four extra whitespace characters U+001C to U+001F and `round()` rounding ties to even (#213).
+- C and C++: functions with the brace on its own line or a multi-line signature keep their full signature and line (#210).
+- Scaffolds escape `crate`, `self`, `super` and Rust 2024 keywords in generated identifiers (#211).
+
 ## 1.7.0
 
 - Swift 6+ support for SwiftPM executable products and macOS Xcode app schemes. Scan, record, verify and benchmark deterministic Swift functions, then restore the original sources with `disable`. (#198)

@@ -846,13 +846,24 @@ def cmd_profile(job, argv):
     prof = cProfile.Profile()
     sys.modules["_fast_anything_state"] = ChildState("profile", os.environ.get("FAST_ANYTHING_CHILDREN", ""), inherited=prof)
     stopped = stop_after(job["duration"]) if job.get("duration") else None
+    keep_failed = job.get("keep_failed")
+    failure = None
     start = time.perf_counter()
     prof.enable()
     try:
         run_target(kind, target, rest)
-    except (KeyboardInterrupt, SystemExit):
+    except (KeyboardInterrupt, SystemExit) as e:
         if not (stopped and stopped()):
-            raise  # the app's own, not the one --duration sent
+            if not keep_failed:
+                raise  # the app's own, not the one --duration sent
+            failure = "was interrupted" if isinstance(e, KeyboardInterrupt) else f"exited with status {e.code}"
+    except Exception as e:
+        if not keep_failed:
+            raise
+        import traceback
+
+        traceback.print_exc()
+        failure = f"raised {type(e).__name__}"
     finally:
         prof.disable()
         if stopped:
@@ -889,7 +900,10 @@ def cmd_profile(job, argv):
     except ValueError:
         base_rel = base
     with open(job["out"], "w", encoding="utf-8") as f:
-        json.dump({"wall": wall, "base": base_rel, "functions": functions}, f)
+        out = {"wall": wall, "base": base_rel, "functions": functions}
+        if failure:
+            out["notes"] = [f"the app {failure}; this profile comes from a failed run (--keep-failed), so it may cover only part of the work"]
+        json.dump(out, f)
 
 
 class Recorder:
