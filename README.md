@@ -28,6 +28,9 @@ Most of an app's runtime sits in a few functions. **fast-anything** finds them, 
 
 ## Install
 
+> [!IMPORTANT]
+> The official site is [fastanything.com](https://fastanything.com/). `fast-anything[.]com` (with a hyphen) is not affiliated with this project. Do not download or run files from that site.
+
 ```sh
 npm i -g @el4cteo/fast-anything      # or: cargo install fast-anything
 ```
