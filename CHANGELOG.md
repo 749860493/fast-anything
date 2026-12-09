@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.2
+
+- `report`: pipes in function IDs are escaped in Markdown tables, so a generic or union type no longer breaks the table (#217).
+- New logo: the F mark, a custom wordmark and the brand colours.
+- The README points to the official site under Install.
+
 ## 1.8.1
 
 A code-review sweep over every backend: 49 verified fixes, each with a regression test.
