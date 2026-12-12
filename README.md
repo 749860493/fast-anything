@@ -24,6 +24,12 @@
 
 Most of an app's runtime sits in a few functions. **fast-anything** finds them, has your coding agent port *only those* to Rust, proves the port returns the same results on real recorded calls, and swaps it in. Reversible, one function at a time.
 
+<p align="center">
+  <a href="https://fastanything.com/#benchmarks">
+    <strong>Compare Python, TypeScript, Go, Ruby and PHP on the same workload →</strong>
+  </a>
+</p>
+
 <p align="center"><img src="https://raw.githubusercontent.com/EL4CTEO/fast-anything/main/docs/assets/demo.gif" alt="fast-anything go --agent claude -- python app.py" width="820"></p>
 
 ## Install
