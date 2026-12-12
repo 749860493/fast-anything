@@ -300,8 +300,9 @@ pub fn listening(port: u16) -> bool {
 /// prints `READY on <port>`, answers every GET with 200 (404 for `/missing`) and notes each path
 /// in `hits.txt`.
 pub const SERVER_PY: &str = r#"
-import sys, time
+import socket, sys, time
 from http.server import BaseHTTPRequestHandler, HTTPServer
+socket.getfqdn = lambda name="": name  # HTTPServer looks its own name up: half a minute on some machines
 port = int(sys.argv[1])
 delay = float(sys.argv[2]) if len(sys.argv) > 2 else 0.0
 class Handler(BaseHTTPRequestHandler):

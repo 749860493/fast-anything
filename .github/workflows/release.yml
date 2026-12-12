@@ -8,6 +8,10 @@ on:
 permissions:
   contents: read
 
+env:
+  # The test helpers print accented text. Python before 3.15 writes it in the console's code page on Windows.
+  PYTHONUTF8: "1"
+
 jobs:
   # The full suite on every system. A tag publishes nothing unless all three pass.
   test:
@@ -25,11 +29,18 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.14"
+      # The Java and Kotlin adapter tests need a current JDK with jfr. The runner's default is older.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
       - uses: dtolnay/rust-toolchain@stable
       - run: npm ci
       - run: npm run build
       - run: npm run test:rust
-      - run: npm test
+      # still run when the Rust suite failed: one round then shows every failure
+      - if: ${{ !cancelled() }}
+        run: npm test
 
   build:
     strategy:

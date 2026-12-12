@@ -502,7 +502,9 @@ fn a_seed_applies_in_every_mode() {
 // --------------------------------------------------------------------------------- stop file
 
 const SERVER: &str = r#"
-import http.server, subprocess, sys, threading, time
+import http.server, socket, subprocess, sys, threading, time
+
+socket.getfqdn = lambda name="": name  # HTTPServer looks its own name up: half a minute on some machines
 
 def work(n):
     return n + 1
