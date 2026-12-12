@@ -61,7 +61,7 @@
     "benchmark:repos": "node scripts/qa/corpus/run.mjs",
     "fmt": "prettier --write src tests scripts",
     "prepack": "npm run build",
-    "test:rust": "cargo test --locked --workspace -- --test-threads=3",
+    "test:rust": "cargo test --locked --workspace --no-fail-fast -- --test-threads=3",
     "start": "node dist/cli.js"
   },
   "dependencies": {

@@ -336,6 +336,8 @@ function start() {
       }
     }
 
+    // The two are sums of the same samples taken in a different order: rounding may leave the total a hair under.
+    for (const f of funcs) if (f.total_s < f.self_s) f.total_s = f.self_s;
     into.functions = funcs;
     into.edges = [...edgeTotals.entries()].map(([k, total]) => ({ caller: Math.floor(k / 1e7), callee: k % 1e7, total_s: total, calls: null }));
     const maxStacks = Math.max(1, spec.max_stacks | 0 || 2000);

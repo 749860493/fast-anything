@@ -60,7 +60,18 @@ function pathText(value) {
 
 /** Tells which folder is the project's: it is never a temporary place, even when it sits under the temporary folder (a checkout in /tmp). */
 function setRoot(root) {
-  state.root = root ? fold(path.resolve(String(root))) : null;
+  state.root = null;
+  if (!root) return;
+  // Both spellings count: on macOS the temporary folder is reached through a link (/var is /private/var),
+  // and a program names its files by the resolved one.
+  const written = path.resolve(String(root));
+  state.root = [fold(written)];
+  try {
+    const real = fold(fs.realpathSync.native(written));
+    if (real !== state.root[0]) state.root.push(real);
+  } catch {
+    // a root that is not there is only known by its name
+  }
 }
 
 const inside = (candidate, base) => candidate === base || candidate.startsWith(base.endsWith(path.sep) ? base : base + path.sep);
@@ -71,14 +82,15 @@ function isTemp(target) {
   if (text === null) return true;
   if (state.temp.length === 0) state.temp = tempFolders();
   const abs = fold(path.resolve(text));
-  if (state.root !== null && inside(abs, state.root)) return false;
+  const ours = (candidate) => state.root !== null && state.root.some((root) => inside(candidate, root));
+  if (ours(abs)) return false;
   let real = abs;
   try {
     real = fold(fs.realpathSync.native(path.dirname(path.resolve(text))) + path.sep + path.basename(abs));
   } catch {
     // the folder does not exist: the written name is judged as it stands
   }
-  if (state.root !== null && inside(real, state.root)) return false;
+  if (ours(real)) return false;
   return state.temp.some((base) => [abs, real].some((candidate) => inside(candidate, base)));
 }
 

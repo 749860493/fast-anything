@@ -246,6 +246,7 @@ say(removed=digest("removed"))
 fn a_file_outside_the_project_is_listed_by_its_absolute_path() {
     let script = r#"
 import os, sys
+sys.stdout.reconfigure(encoding="utf-8")  # the folder name is not ASCII, and the console's code page may not be UTF-8
 outside = sys.argv[1]
 with open(os.path.join(outside, "abs.txt"), "w") as f:
     f.write("x")

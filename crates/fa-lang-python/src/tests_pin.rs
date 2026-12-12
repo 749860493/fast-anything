@@ -253,8 +253,10 @@ fn a_module_level_clock_read_equals_the_session_pin() {
     assert_eq!(out["naive"], json!(1_700_000_000.0), "STARTED = datetime.now() ran at import time, after the pin");
     assert_eq!(out["utc"], json!(1_700_000_000.0));
     assert_eq!(out["time"], json!(1_700_000_000.0));
-    let mut other = session(&p, 5_000_000, 7);
-    assert_eq!(fields(&run(&mut other, "started"))["naive"], json!(5_000.0), "another pin, another instant");
+    // Not an instant in the first days of 1970: before Python 3.15, Windows cannot turn a local
+    // time that early into a timestamp.
+    let mut other = session(&p, 500_000_000_000, 7);
+    assert_eq!(fields(&run(&mut other, "started"))["naive"], json!(500_000_000.0), "another pin, another instant");
     // import-time randomness is the seed's too: the same in two processes
     let mut again = session(&p, CLOCK_MS, 7);
     assert_eq!(fields(&run(&mut again, "started"))["rand"], out["rand"]);

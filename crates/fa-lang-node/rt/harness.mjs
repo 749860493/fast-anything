@@ -82,8 +82,16 @@ async function supervise() {
         done.resolve({ crashed: text });
       } else stderrWrite(`fast-anything harness: the code under test stopped after its last answer: ${text}\n`);
     };
-    mine.on("error", (error) => gone(error && error.message ? error.message : String(error)));
-    mine.on("exit", (code) => gone(`the code under test ended the process (exit code ${code})`));
+    // An uncaught error ends the worker and 'exit' follows it. Whoever waits is told at 'exit': by then every
+    // answer the worker had already posted has been delivered, so a call that answered and crashed right after
+    // keeps its answer. Told at 'error', it could lose it: the two arrive on different ports, in either order.
+    let crash = null;
+    mine.on("error", (error) => {
+      if (mine !== worker) return;
+      dead = true;
+      if (crash === null) crash = error && error.message ? error.message : String(error);
+    });
+    mine.on("exit", (code) => gone(crash !== null ? crash : `the code under test ended the process (exit code ${code})`));
   }
 
   /** Sends one request to the worker; resolves with its reply, or says it timed out or crashed. */
