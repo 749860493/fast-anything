@@ -70,10 +70,12 @@ test('workspace dependencies resolve in each trial and never execute original pa
   assert.equal(launch(snap.base), 'original 3');
   assert.equal(launch(root), 'original 3');
   for (const dir of [snap.base, trial]) {
-    assert.equal(realpathSync(join(dir, 'node_modules/@store/items')), join(dir, 'packages/items'));
+    // the temp folder itself may sit behind a link (/var on macOS): compare real paths
+    const real = realpathSync(dir);
+    assert.equal(realpathSync(join(dir, 'node_modules/@store/items')), join(real, 'packages/items'));
     assert.equal(
       realpathSync(join(dir, 'apps/api/node_modules/@store/tools')),
-      join(dir, 'packages/tools'),
+      join(real, 'packages/tools'),
     );
     assert.ok(!existsSync(join(dir, 'node_modules/.cache/ignored')));
     assert.ok(statSync(join(dir, 'node_modules/.bin/ping')).isFile());

@@ -304,7 +304,8 @@ fn run_app(
     util::output_for(
         &mut cmd,
         "PowerShell",
-        duration.map(|d| Duration::from_secs_f64(d.ceil() + 15.0)),
+        // the shell starts and compiles the bridge before the app runs: on a busy machine that alone takes seconds
+        duration.map(|d| Duration::from_secs_f64(d.ceil() + 60.0)),
         Duration::from_secs(10),
     )
 }
@@ -334,7 +335,7 @@ pub fn profile(ctx: &Ctx, exe: &str, args: &[String], duration: Option<f64>) -> 
     let run = run_app(ctx, exe, args, "profile", &[("FAST_ANYTHING_OUT", &out)], duration);
     patches.restore()?;
     let (run, killed) = run?;
-    ensure!(!killed, "the app was still running 15s after --duration");
+    ensure!(!killed, "the app was still running 60s after --duration");
     ensure!(run.status.success(), "the app failed ({}):\n{}", run.status, tail(&combined(&run), 30));
     let result: Value = serde_json::from_str(&fs::read_to_string(&out).context("the profiler wrote nothing")?)?;
     let wall = result["wall"].as_f64().unwrap_or(0.0);

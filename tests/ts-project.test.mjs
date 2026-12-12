@@ -130,7 +130,11 @@ test('npm workspace with tsx and path aliases is measured, rewritten, typechecke
   const original = readFileSync(file);
   const run = await e.execute('go', { mode: 'native', limit: 1, runs: 3 });
   const a = run.attempts[0];
-  assert.equal(a.focus.file, 'packages/catalog/src/orders.ts');
+  assert.equal(
+    a.focus.file,
+    'packages/catalog/src/orders.ts',
+    JSON.stringify({ hot: run.scan?.hot, plan: run.plan }).slice(0, 4000),
+  );
   assert.equal(a.focus.name, 'firstQuotes');
   assert.equal(a.choice.language, 'typescript');
   assert.equal(a.choice.rewrite?.id, 'membership');

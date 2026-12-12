@@ -215,28 +215,41 @@ impl Repo {
             std::fs::copy(&real, &temp.0).with_context(|| format!("could not copy {}", real.display()))?;
         }
         let with_index = |args: &[&str]| self.run.command(args).env("GIT_INDEX_FILE", &temp.0);
-        self.run.ok(with_index(&["add", "-A"]))?;
-        let tree = self.run.ok(with_index(&["write-tree"]))?.stdout.trim().to_string();
+        // Two snapshots that write the same object at the same moment can collide on Windows ("unable
+        // to write file ...: Permission denied"). Writing objects can be asked again: the second time
+        // the object is there, or the other writer is done.
+        let writing = |args: &[&str]| {
+            let mut tries = 0;
+            loop {
+                match self.run.ok(with_index(args)) {
+                    Err(e) if tries < 5 && format!("{e:#}").contains("unable to write") => {
+                        tries += 1;
+                        std::thread::sleep(std::time::Duration::from_millis(40 * tries));
+                    }
+                    other => return other,
+                }
+            }
+        };
+        writing(&["add", "-A"])?;
+        let tree = writing(&["write-tree"])?.stdout.trim().to_string();
         if tree == self.run.text(&["rev-parse", "--verify", "HEAD^{tree}"])? {
             return Ok(head);
         }
-        let commit = self
-            .run
-            .ok(with_index(&[
-                "-c",
-                &format!("user.name={IDENTITY_NAME}"),
-                "-c",
-                &format!("user.email={IDENTITY_EMAIL}"),
-                "commit-tree",
-                &tree,
-                "-p",
-                &head,
-                "-m",
-                "fast-anything: snapshot of the working tree",
-            ]))?
-            .stdout
-            .trim()
-            .to_string();
+        let commit = writing(&[
+            "-c",
+            &format!("user.name={IDENTITY_NAME}"),
+            "-c",
+            &format!("user.email={IDENTITY_EMAIL}"),
+            "commit-tree",
+            &tree,
+            "-p",
+            &head,
+            "-m",
+            "fast-anything: snapshot of the working tree",
+        ])?
+        .stdout
+        .trim()
+        .to_string();
         self.run.text(&["update-ref", &format!("{SNAPSHOT_REF_PREFIX}{commit}"), &commit])?;
         Ok(commit)
     }
