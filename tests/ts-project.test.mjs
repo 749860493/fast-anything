@@ -133,7 +133,11 @@ test('npm workspace with tsx and path aliases is measured, rewritten, typechecke
   assert.equal(
     a.focus.file,
     'packages/catalog/src/orders.ts',
-    JSON.stringify({ hot: run.scan?.hot, plan: run.plan }).slice(0, 4000),
+    JSON.stringify({
+      hot: run.scan?.hot,
+      issues: run.scan?.issues?.slice(0, 3),
+      focus: run.plan?.focus,
+    }).slice(0, 6000),
   );
   assert.equal(a.focus.name, 'firstQuotes');
   assert.equal(a.choice.language, 'typescript');

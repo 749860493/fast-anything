@@ -75,6 +75,23 @@ export function priorities(scan: Scan) {
     .sort((a, b) => b.share - a.share || b.h.self - a.h.self)
     .map((row) => row.h);
 }
+// A runtime may inline a function into its caller: the samples then land on the caller, often the
+// module's own top-level code. A CPU cost that the scan located inside this function counts for it.
+function locatedShare(scan: Scan, h: Hot) {
+  let share = h.share;
+  for (const issue of scan.issues) {
+    if (issue.kind !== 'hot-compute') continue;
+    for (const at of issue.locations ?? []) {
+      if (at.file !== h.symbol.file || at.line < h.symbol.line) continue;
+      const nearer = scan.hot.some(
+        (o) =>
+          o !== h && o.symbol.file === at.file && o.symbol.line > h.symbol.line && o.symbol.line <= at.line,
+      );
+      if (!nearer) share = Math.max(share, issue.share);
+    }
+  }
+  return share;
+}
 export function builtIn(scan: Scan, ranked: Hot[], o: Options = {}) {
   const lead = ranked[0];
   if (!lead || o.focus || o.mode === 'port' || o.target || (o.agent && !o.bundle)) return;
@@ -85,7 +102,8 @@ export function builtIn(scan: Scan, ranked: Hot[], o: Options = {}) {
   // A local edit needs enough measured headroom to warrant a trial. Keep
   // explicit selections available regardless of estimated impact.
   const goal = o.gain ?? scan.gain ?? 0.03;
-  if (local.share < goal || local.share * 2 < shareOf(scan, lead)) return;
+  const share = locatedShare(scan, local);
+  if (share < goal || share * 2 < shareOf(scan, lead)) return;
   return local;
 }
 

@@ -233,10 +233,13 @@ print(asyncio.run(refresh(range(24))))
 
 test('allocation measurements identify a large retained collection', { timeout: 90000 }, async () => {
   const e = fixture('arrays', {
+    // Five short-lived buffers for each one kept: the run lasts long enough to be sampled on a fast machine.
     'aggregate.py': `def build_rows(count):
     result = []
-    for n in range(count):
-        result.append(bytearray(2048 + n%17))
+    for n in range(count * 6):
+        row = bytearray(2048 + n%17)
+        if n % 6 == 0:
+            result.append(row)
     return result
 
 rows = build_rows(18000)
