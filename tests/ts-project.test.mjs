@@ -1,0 +1,143 @@
+import { test } from 'node:test';
+import { strict as assert } from 'node:assert';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { join, resolve, dirname } from 'node:path';
+import { tmpdir } from 'node:os';
+import { parse } from 'smol-toml';
+import { inspectProject, execution, configText } from '../dist/ts/project.js';
+import { Engine } from '../dist/engine.js';
+
+const tmp = mkdtempSync(join(tmpdir(), 'typescript workspace è-'));
+process.env.FAST_ANYTHING_HOME = join(tmp, 'vault');
+test.after(() => rmSync(tmp, { recursive: true, force: true, maxRetries: 5 }));
+const write = (file, value) => {
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, typeof value === 'string' ? value : JSON.stringify(value));
+};
+const mount = (from, to) => {
+  mkdirSync(dirname(to), { recursive: true });
+  symlinkSync(from, to, process.platform === 'win32' ? 'junction' : 'dir');
+};
+function workspace(name) {
+  const root = join(tmp, name);
+  cpSync(resolve('examples/ts-workspace'), root, {
+    recursive: true,
+    filter: (f) => !/(?:^|[\\/])node_modules(?:$|[\\/])/.test(f),
+  });
+  return root;
+}
+test('read-only project discovery selects a unique workspace and its root checks', async () => {
+  const root = workspace('npm');
+  const info = inspectProject(root);
+  assert.equal(info.manager, 'npm');
+  assert.deepEqual(info.suggestion, { workspace: 'apps/report', script: 'bench' });
+  assert.equal(info.packages.length, 4);
+  const plan = execution(root, {});
+  assert.deepEqual(plan.argv, ['npm', '--silent', '--workspace=./apps/report', 'run', 'bench']);
+  assert.deepEqual(plan.imports, ['tsx']);
+  assert.equal(plan.config, 'apps/report/tsconfig.json');
+  assert.deepEqual(plan.test, ['npm', '--silent', 'run', 'test']);
+  assert.deepEqual(plan.typecheck, ['npm', '--silent', 'run', 'typecheck']);
+  assert.deepEqual(execution(root, { workspace: '@store/report', script: 'bench' }), plan);
+  assert.deepEqual(execution(root, { script: 'bench' }), plan);
+  assert.deepEqual(execution(root, { workspace: 'apps/report', noInfer: true }).test, undefined);
+  const e = new Engine(root);
+  const inspected = await e.execute('inspect');
+  assert.equal(inspected.project.suggestion.script, 'bench');
+  assert.ok(!existsSync(e.vault.home));
+  await e.execute('init');
+  const settings = parse(readFileSync(join(root, 'fast.toml'), 'utf8'));
+  assert.deepEqual(settings.workload[0].run, plan.argv);
+  assert.deepEqual(settings.checks.test, plan.test);
+  assert.deepEqual(settings.checks.typecheck, plan.typecheck);
+  const resumed = execution(root, {});
+  assert.equal(resumed.argv, undefined);
+  assert.deepEqual(resumed.imports, ['tsx']);
+  assert.equal(resumed.workspace, 'apps/report');
+  assert.equal(resumed.test, undefined);
+  await assert.rejects(e.execute('init'), /already exists/);
+});
+test('pnpm include and exclude globs, ambiguous scripts and explicit checks', () => {
+  const root = workspace('pnpm');
+  write(
+    join(root, 'pnpm-workspace.yaml'),
+    "packages:\n  - 'apps/*'\n  - 'packages/*'\n  - '!packages/normalizers'\n",
+  );
+  write(join(root, 'apps/batch/package.json'), {
+    name: 'batch',
+    scripts: { 'bench:small': 'node app.js', 'perf:watch': 'node --watch main.ts' },
+  });
+  const project = inspectProject(root);
+  assert.equal(project.manager, 'pnpm');
+  assert.ok(!project.packages.some((p) => p.name === '@store/normalizers'));
+  assert.ok(!project.suggestion);
+  assert.throws(() => execution(root, {}), /Choose --script|unique benchmark/);
+  assert.throws(() => execution(root, { workspace: '../outside' }), /workspace/);
+  assert.throws(() => execution(root, { workspace: 'batch', script: 'does-not-exist' }), /No script/);
+  const chosen = execution(root, { workspace: 'batch', test: ['node', 'checks.js'] });
+  assert.deepEqual(chosen.argv, ['pnpm', '--dir', './apps/batch', '--silent', 'run', 'bench:small']);
+  assert.deepEqual(chosen.test, ['node', 'checks.js']);
+  assert.deepEqual(parse(configText(chosen)).checks.test, chosen.test);
+});
+test('watch mode and development servers are never inferred as a benchmark', () => {
+  const root = join(tmp, 'server');
+  write(join(root, 'package.json'), {
+    name: 'api',
+    scripts: {
+      start: 'node server.js',
+      dev: 'vite',
+      benchmark: 'vitest --watch',
+      test: 'echo "Error: no test specified" && exit 1',
+    },
+  });
+  const project = inspectProject(root);
+  assert.ok(!project.suggestion);
+  assert.ok(!project.packages[0].checks.test);
+  assert.throws(() => execution(root, {}), /Choose --script/);
+});
+test('a configured workload keeps precedence over inferred build and test commands', () => {
+  const root = workspace('config');
+  write(
+    join(root, 'fast.toml'),
+    '[[workload]]\nname="jobs"\nrun=["node","tasks.js"]\n[checks]\ntest=["node","unit.js"]\n',
+  );
+  const selected = execution(root, { workload: 'jobs' });
+  assert.equal(selected.test, undefined);
+  assert.equal(selected.typecheck, undefined);
+  assert.equal(selected.argv, undefined);
+  assert.throws(() => execution(root, { workspace: 'apps/report', workload: 'jobs' }), /workload/);
+  assert.throws(() => execution(root, { script: 'bench', argv: ['node', 'app.js'] }), /argv/);
+});
+test('npm workspace with tsx and path aliases is measured, rewritten, typechecked, replayed and timed', async () => {
+  const root = workspace('store');
+  // No registry access in this test. Use exactly the toolchain installed by npm ci.
+  for (const pkg of ['tsx', 'typescript', '@types', '@typescript', '.bin', 'undici-types']) {
+    if (existsSync(resolve('node_modules', pkg)))
+      mount(resolve('node_modules', pkg), join(root, 'node_modules', pkg));
+  }
+  mount(join(root, 'packages/catalog'), join(root, 'node_modules/@store/catalog'));
+  const e = new Engine(root);
+  const file = join(root, 'packages/catalog/src/orders.ts');
+  const original = readFileSync(file);
+  const run = await e.execute('go', { mode: 'native', limit: 1, runs: 3 });
+  const a = run.attempts[0];
+  assert.equal(a.focus.file, 'packages/catalog/src/orders.ts');
+  assert.equal(a.focus.name, 'firstQuotes');
+  assert.equal(a.choice.language, 'typescript');
+  assert.equal(a.choice.rewrite?.id, 'membership');
+  assert.ok(a.result?.timing, JSON.stringify(a.result));
+  assert.ok(a.result.replay.recorded > 0);
+  assert.deepEqual(a.result.checks, ['typecheck', 'test']);
+  assert.equal(a.result.timing.samples.control.length, 3);
+  assert.deepEqual(readFileSync(file), original);
+  assert.match((await e.execute('diff', { session: run.session, attempt: a.id })).diff, /new Set<string>/);
+});

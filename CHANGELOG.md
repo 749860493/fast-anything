@@ -1,5 +1,36 @@
 # Changelog
 
+## 3.0.0
+
+V3 is a rewrite. It measures a real command, tries changes in private copies and delivers a verified patch. Coming from 1.x? Read [Moving from V1 to V3](docs/migrating-from-v1.md) first: the commands and the install have changed.
+
+### Added
+
+- Same-language fixes with `--native`, next to ports with `--port`. `--auto` compares both on one baseline.
+- Built-in edits for common JavaScript and TypeScript patterns, tried with `go` and combined with `--bundle`.
+- `context` explains a hotspot from a saved scan: callers, dependencies, I/O and the checks that apply.
+- `prepare`, `verify`, `diff`, `apply` and `undo`. Every trial runs in its own copy. `undo` restores the original bytes.
+- Call replay with held-out calls, generated cases and planted bugs for Python, JavaScript and TypeScript. Function profiling for 15 languages. `--whole` for any program with repeatable output.
+- A timing verdict that interleaves the original, the candidate and a second original, and reports a 95% interval, the noise and the peak memory ratio.
+- A close first timing is extended once, from 7 to 21 runs per side, before the verdict. `--runs N` fixes the count. `[proof] max_runs` sets the limit.
+- Projects driven by a build tool can be verified. Folders the project's own `.gitignore` covers, such as `.gradle/`, `build/`, `bin/` and `obj/`, are no longer counted as undeclared output.
+- An MCP server with 15 tools and four skills. The CLI and the server share sessions.
+- An offline HTML report with a zoomable flame graph and every raw sample.
+- Prebuilt workers for Windows x64, Linux x64 and arm64 (glibc), and macOS arm64 and x64.
+
+### Changed
+
+- The CLI now needs Node 24.14 or newer.
+- `go` without `--agent` no longer calls a coding agent. It runs built-in edits or prepares a copy for you to edit.
+- Results are delivered as a patch. `enable` and `disable` are replaced by `apply` and `undo`.
+- Sessions are stored under `~/.fast-anything`. Set `FAST_ANYTHING_HOME` to move them.
+
+### Removed
+
+- `port`, `enable`, `disable`, `check`, `bench` and `import` as commands. The migration guide lists the replacements.
+- `scan --android`. Device profiling stays in 1.x.
+- `cargo install fast-anything`. The crate stays at 1.x.
+
 ## 1.8.2
 
 - `report`: pipes in function IDs are escaped in Markdown tables, so a generic or union type no longer breaks the table (#217).

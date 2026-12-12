@@ -1,0 +1,4 @@
+[[workload]]
+name = "catalog"
+run = ["swift","run","-c","release","Catalog"]
+timeout = "150s"

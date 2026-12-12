@@ -1,0 +1,28 @@
+diff --git a/packages/shared/src/normalizeProp.ts b/packages/shared/src/normalizeProp.ts
+index ef598a03ced79d4862991ebadec82fd1bb2c61c7..8aa5571803f126f70f2673a7f7b97cf73db4177a 100644
+--- a/packages/shared/src/normalizeProp.ts
++++ b/packages/shared/src/normalizeProp.ts
+@@ -31,4 +31,23 @@ const styleCommentRE = /\/\*[^]*?\*\//g
+ export function parseStringStyle(cssText: string): NormalizedStyle {
+   const ret: NormalizedStyle = {}
++  if (typeof cssText === 'string' && !cssText.includes('/*')) {
++    // With no comments or closing parenthesis after a separator, each
++    // semicolon is a boundary. Keep the existing parser for other strings.
++    let start = 0
++    let end = cssText.indexOf(';')
++    if (end < 0 || cssText.indexOf(')', end + 1) < 0) {
++      while (start < cssText.length) {
++        const part = end < 0 ? cssText.slice(start) : cssText.slice(start, end)
++        const colon = part.indexOf(':')
++        if (colon >= 0 && colon + 1 < part.length) {
++          ret[part.slice(0, colon).trim()] = part.slice(colon + 1).trim()
++        }
++        if (end < 0) break
++        start = end + 1
++        end = cssText.indexOf(';', start)
++      }
++      return ret
++    }
++  }
+   cssText
+     .replace(styleCommentRE, '')

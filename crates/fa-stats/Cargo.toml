@@ -1,0 +1,18 @@
+[package]
+name = "fa-stats"
+description = "fast-anything: the statistics behind every timing verdict"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+fa-core = { workspace = true }
+fastrand = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="fast-anything">
+  <!-- For dark backgrounds. Three profiler bars forming an italic F; the smallest one is the hot 5%. -->
+  <g stroke-linejoin="round" stroke-width="2">
+    <path d="M16.5 5H61.5L58 19H13Z" fill="#F3F0E7" stroke="#F3F0E7"/>
+    <path d="M11.5 25H40.5L37 39H8Z" fill="#F3F0E7" stroke="#F3F0E7"/>
+    <path d="M6.5 45H20.5L17 59H3Z" fill="#FF6A2B" stroke="#FF6A2B"/>
+  </g>
+</svg>

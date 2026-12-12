@@ -1,0 +1,2589 @@
+{
+  "schema": 1,
+  "started": "2026-12-12T00:16:23.785Z",
+  "meta": {
+    "platform": "win32",
+    "arch": "x64",
+    "os": "10.0.26300",
+    "cpu": "Intel(R) Core(TM) i5-10500 CPU @ 3.10GHz",
+    "node": "v26.14.0",
+    "python": "Python 3.15.3",
+    "git": "git version 2.56.1.windows.2",
+    "loader": "4.23.15",
+    "v1": "fast-anything 1.8.2",
+    "v3": "3.0.0-alpha.2",
+    "coordinatorSha256": "f36e07c7f0e34d08c38853aee51cc45ee49cc254062e1dcd349e47dcbcae5c50",
+    "workerSha256": "a68b96b699d46b7f9fb2007318faf254bdc45847ba5441f55c10fdd526aefc02",
+    "v1Sha256": "a2596dbdaedc90fc30f753e79e42ee6591a9511193e29b005bd9b710da6bd9ac",
+    "rounds": 3,
+    "projects": [
+      "zod",
+      "date-fns",
+      "immer",
+      "marked",
+      "vue",
+      "tailwind",
+      "lodash",
+      "moment",
+      "networkx",
+      "pygments",
+      "click",
+      "vscode"
+    ]
+  },
+  "results": [
+    {
+      "id": "zod",
+      "repo": "colinhacks/zod",
+      "ref": "v4.1.12",
+      "lang": "ts",
+      "hash": "3b946107b6c94b2ac8ff9fb451160c34dc4dd794",
+      "files": 535,
+      "sources": 371,
+      "workload": "Construct and validate numeric enums of four sizes",
+      "argv": [
+        "node",
+        "--import",
+        "tsx",
+        "fa-workload.mjs"
+      ],
+      "workloadSha256": "7e55fcaab221f424b6e41b66f2bfc5c9eac8fd2cc769116991054e3602606762",
+      "stdoutSha256": "c3dec9bfd21293bc96ae4c2d37a6f45d7160580d0c7abeff47e5693f964fab20",
+      "samples": [
+        {
+          "round": 1,
+          "version": "v1",
+          "ms": 1600,
+          "output": true,
+          "top": null
+        },
+        {
+          "round": 1,
+          "version": "full",
+          "ms": 9174,
+          "output": true,
+          "stdoutChecks": {
+            "census": true,
+            "profile": true
+          },
+          "top": {
+            "file": "packages/zod/src/v4/core/util.ts",
+            "line": 206,
+            "name": "getEnumValues",
+            "selfShare": 0.3605
+          },
+          "focus": {
+            "file": "packages/zod/src/v4/core/util.ts",
+            "line": 206,
+            "name": "getEnumValues",
+            "strategy": "algorithm",
+            "automatic": true,
+            "rule": "membership"
+          },
+          "indexed": 370
+        },
+        {
+          "round": 1,
+          "version": "quick",
+          "ms": 6767,
+          "output": true,
+          "stdoutChecks": {
+            "profile": true
+          },
+          "top": {
+            "file": "packages/zod/src/v4/core/util.ts",
+            "line": 206,
+            "name": "getEnumValues",
+            "selfShare": 0.3746
+          },
+          "focus": {
+            "file": "packages/zod/src/v4/core/util.ts",
+            "line": 206,
+            "name": "getEnumValues",
+            "strategy": "algorithm",
+            "automatic": true,
+            "rule": "membership"
+          },
+          "indexed": 12
+        },
+        {
+          "round": 2,
+          "version": "full",
+          "ms": 8444,
+          "output": true,
+          "stdoutChecks": {
+            "census": true,
+            "profile": true
+          },
+          "top": {
+            "file": "packages/zod/src/v4/core/util.ts",
+            "line": 206,
+            "name": "getEnumValues",
+            "selfShare": 0.3618
+          },
+          "focus": {
+            "file": "packages/zod/src/v4/core/util.ts",
+            "line": 206,
+            "name": "getEnumValues",
+            "strategy": "algorithm",
+            "automatic": true,
+            "rule": "membership"
+          },
+          "indexed": 370
+        },
+        {
+          "round": 2,
+          "version": "quick",
+          "ms": 7032,
+          "output": true,
+          "stdoutChecks": {
+            "profile": true
+          },
+          "top": {
+            "file": "packages/zod/src/v4/core/util.ts",
+            "line": 206,
+            "name": "getEnumValues",
+            "selfShare": 0.3627
+          },
+          "focus": {
+            "file": "packages/zod/src/v4/core/util.ts",
+            "line": 206,
+            "name": "getEnumValues",
+            "strategy": "algorithm",
+            "automatic": true,
+            "rule": "membership"
+          },
+          "indexed": 9
+        },
+        {
+          "round": 2,
+          "version": "v1",
+          "ms": 1474,
+          "output": true,
+          "top": null
+        },
+        {
+          "round": 3,
+          "version": "quick",
+          "ms": 6976,
+          "output": true,
+          "stdoutChecks": {
+            "profile": true
+          },
+          "top": {
+            "file": "packages/zod/src/v4/core/util.ts",
+            "line": 206,
+            "name": "getEnumValues",
+            "selfShare": 0.3508
+          },
+          "focus": {
+            "file": "packages/zod/src/v4/core/util.ts",
+            "line": 206,
+            "name": "getEnumValues",
+            "strategy": "algorithm",
+            "automatic": true,
+            "rule": "membership"
+          },
+          "indexed": 10
+        },
+        {
+          "round": 3,
+          "version": "v1",
+          "ms": 1528,
+          "output": true,
+          "top": null
+        },
+        {
+          "round": 3,
+          "version": "full",
+          "ms": 9265,
+          "output": true,
+          "stdoutChecks": {
+            "census": true,
+            "profile": true
+          },
+          "top": {
+            "file": "packages/zod/src/v4/core/util.ts",
+            "line": 206,
+            "name": "getEnumValues",
+            "selfShare": 0.3568
+          },
+          "focus": {
+            "file": "packages/zod/src/v4/core/util.ts",
+            "line": 206,
+            "name": "getEnumValues",
+            "strategy": "algorithm",
+            "automatic": true,
+            "rule": "membership"
+          },
+          "indexed": 370
+        }
+      ],
+      "summary": {
+        "v1": {
+          "samples": 3,
+          "completed": 3,
+          "outputs": 3,
+          "attributed": 0,
+          "medianMs": 1528
+        },
+        "full": {
+          "samples": 3,
+          "completed": 3,
+          "outputs": 3,
+          "attributed": 3,
+          "medianMs": 9174
+        },
+        "quick": {
+          "samples": 3,
+          "completed": 3,
+          "outputs": 3,
+          "attributed": 3,
+          "medianMs": 6976
+        }
+      }
+    },
+    {
+      "id": "date-fns",
+      "repo": "date-fns/date-fns",
+      "ref": "v4.1.0",
+      "lang": "ts",
+      "hash": "313b902b9a72c64501074db9bc2b9897d2db5140",
+      "files": 1727,
+      "sources": 1555,
+      "workload": "Format 32,000 dates with localized calendar tokens",
+      "argv": [
+        "node",
+        "--import",
+        "tsx",
+        "fa-workload.mjs"
+      ],
+      "workloadSha256": "5e7ce4f565f355112725efd5d0cdd34e31d5d1777e3e6c0c3432e7ab007fbac9",
+      "stdoutSha256": "68caa23068dc2b8202e9aa88d0660ef742e10a363dac791b3ddfc323c1582b6c",
+      "samples": [
+        {
+          "round": 1,
+          "version": "v1",
+          "ms": 775,
+          "output": true,
+          "top": {
+            "file": "src/_lib/addLeadingZeros/index.ts",
+            "line": 1,
+            "name": "addLeadingZeros",
+            "selfShare": 0.0121
+          }
+        },
+        {
+          "round": 1,
+          "version": "full",
+          "ms": 14999,
+          "output": true,
+          "stdoutChecks": {
+            "census": true,
+            "profile": true
+          },
+          "top": {
+            "file": "src/format/index.ts",
+            "line": 345,
+            "name": "format",
+            "selfShare": 0.1533
+          },
+          "focus": {
+            "file": "src/format/index.ts",
+            "line": 345,
+            "name": "format",
+            "strategy": "algorithm",
+            "automatic": false
+          },
+          "indexed": 1538
+        },
+        {
+          "round": 1,
+          "version": "quick",
+          "ms": 7859,
+          "output": true,
+          "stdoutChecks": {
+            "profile": true
+          },
+          "top": {
+            "file": "src/format/index.ts",
+            "line": 345,
+            "name": "format",
+            "selfShare": 0.1852
+          },
+          "focus": {
+            "file": "src/format/index.ts",
+            "line": 345,
+            "name": "format",
+            "strategy": "algorithm",
+            "automatic": false
+          },
+          "indexed": 9
+        },
+        {
+          "round": 2,
+          "version": "full",
+          "ms": 10097,
+          "output": true,
+          "stdoutChecks": {
+            "census": true,
+            "profile": true
+          },
+          "top": {
+            "file": "src/format/index.ts",
+            "line": 345,
+            "name": "format",
+            "selfShare": 0.1821
+          },
+          "focus": {
+            "file": "src/format/index.ts",
+            "line": 345,
+            "name": "format",
+            "strategy": "algorithm",
+            "automatic": false
+          },
+          "indexed": 1538
+        },
+        {
+          "round": 2,
+          "version": "quick",
+          "ms": 7447,
+          "output": true,
+          "stdoutChecks": {
+            "profile": true
+          },
+          "top": {
+            "file": "src/format/index.ts",
+            "line": 345,
+            "name": "format",
+            "selfShare": 0.1624
+          },
+          "focus": {
+            "file": "src/format/index.ts",
+            "line": 345,
+            "name": "format",
+            "strategy": "algorithm",
+            "automatic": false
+          },
+          "indexed": 12
+        },
+        {
+          "round": 2,
+          "version": "v1",
+          "ms": 608,
+          "output": true,
+          "top": {
+            "file": "src/_lib/addLeadingZeros/index.ts",
+            "line": 1,
+            "name": "addLeadingZeros",
+            "selfShare": 0.017
+          }
+        },
+        {
+          "round": 3,
+          "version": "quick",
+          "ms": 6726,
+          "output": true,
+          "stdoutChecks": {
+            "profile": true
+          },
+          "top": {
+            "file": "src/format/index.ts",
+            "line": 345,
+            "name": "format",
+            "selfShare": 0.174
+          },
+          "focus": {
+            "file": "src/format/index.ts",
+            "line": 345,
+            "name": "format",
+            "strategy": "algorithm",
+            "automatic": false
+          },
+          "indexed": 12
+        },
+        {
+          "round": 3,
+          "version": "v1",
+          "ms": 784,
+          "output": true,
+          "top": {
+            "file": "src/_lib/addLeadingZeros/index.ts",
+            "line": 1,
+            "name": "addLeadingZeros",
+            "selfShare": 0.0119
+          }
+        },
+        {
+          "round": 3,
+          "version": "full",
+          "ms": 12439,
+          "output": true,
+          "stdoutChecks": {
+            "census": true,
+            "profile": true
+          },
+          "top": {
+            "file": "src/format/index.ts",
+            "line": 345,
+            "name": "format",
+            "selfShare": 0.1731
+          },
+          "focus": {
+            "file": "src/format/index.ts",
+            "line": 345,
+            "name": "format",
+            "strategy": "algorithm",
+            "automatic": false
+          },
+          "indexed": 1538
+        }
+      ],
+      "summary": {
+        "v1": {
+          "samples": 3,
+          "completed": 3,
+          "outputs": 3,
+          "attributed": 3,
+          "medianMs": 775
+        },
+        "full": {
+          "samples": 3,
+          "completed": 3,
+          "outputs": 3,
+          "attributed": 3,
+          "medianMs": 12439
+        },
+        "quick": {
+          "samples": 3,
+          "completed": 3,
+          "outputs": 3,
+          "attributed": 3,
+          "medianMs": 7447
+        }
+      }
+    },
+    {
+      "id": "immer",
+      "repo": "immerjs/immer",
+      "ref": "v10.1.1",
+      "lang": "ts",
+      "hash": "e2d222bd4fb26abded04075c936290715e9ee335",
+      "files": 154,
+      "sources": 48,
+      "workload": "Update 2,000 rows in an immutable inventory",
+      "argv": [
+        "node",
+        "--import",
+        "tsx",
+        "fa-workload.mjs"
+      ],
+      "workloadSha256": "0e9a62ba05a8b948805d09f1b0b1aef689efed633b8025043f5e87031cd500e3",
+      "stdoutSha256": "9d412433cb678b2849caa82d9768d80d797b7babc7f69ff03a55437c3907e3ef",
+      "samples": [
+        {
+          "round": 1,
+          "version": "v1",
+          "ms": 2507,
+          "output": true,
+          "top": null
+        },
+        {
+          "round": 1,
+          "version": "full",
+          "ms": 19929,
+          "output": true,
+          "stdoutChecks": {
+            "census": true,
+            "profile": true
+          },
+          "top": {
+            "file": "src/core/finalize.ts",
+            "line": 107,
+            "name": "finalizeProperty",
+            "selfShare": 0.4496
+          },
+          "focus": {
+            "file": "src/core/finalize.ts",
+            "line": 107,
+            "name": "finalizeProperty",
+            "strategy": "algorithm",
+            "automatic": false
+          },
+          "indexed": 48
+        },
+        {
+          "round": 1,
+          "version": "quick",
+          "ms": 7290,
+          "output": true,
+          "stdoutChecks": {
+            "profile": true
+          },
+          "top": {
+            "file": "src/core/finalize.ts",
+            "line": 107,
+            "name": "finalizeProperty",
+            "selfShare": 0.4744
+          },
+          "focus": {
+            "file": "src/core/finalize.ts",
+            "line": 107,
+            "name": "finalizeProperty",
+            "strategy": "algorithm",
+            "automatic": false
+          },
+          "indexed": 12
+        },
+        {
+          "round": 2,
+          "version": "full",
+          "ms": 18571,
+          "output": true,
+          "stdoutChecks": {
+            "census": true,
+            "profile": true
+          },
+          "top": {
+            "file": "src/core/finalize.ts",
+            "line": 107,
+            "name": "finalizeProperty",
+            "selfShare": 0.4752
+          },
+          "focus": {
+            "file": "src/core/finalize.ts",
+            "line": 107,
+            "name": "finalizeProperty",
+            "strategy": "algorithm",
+            "automatic": false
+          },
+          "indexed": 48
+        },
+        {
+          "round": 2,
+          "version": "quick",
+          "ms": 6920,
+          "output": true,
+          "stdoutChecks": {
+            "profile": true
+          },
+          "top": {
+            "file": "src/core/finalize.ts",
+            "line": 107,
+            "name": "finalizeProperty",
+            "selfShare": 0.4771
+          },
+          "focus": {
+            "file": "src/core/finalize.ts",
+            "line": 107,
+            "name": "finalizeProperty",
+            "strategy": "algorithm",
+            "automatic": false
+          },
+          "indexed": 11
+        },
+        {
+          "round": 2,
+          "version": "v1",
+          "ms": 2682,
+          "output": true,
+          "top": null
+        },
+        {
+          "round": 3,
+          "version": "quick",
+          "ms": 7085,
+          "output": true,
+          "stdoutChecks": {
+            "profile": true
+          },
+          "top": {
+            "file": "src/core/finalize.ts",
+            "line": 107,
+            "name": "finalizeProperty",
+            "selfShare": 0.4894
+          },
+          "focus": {
+            "file": "src/core/finalize.ts",
+            "line": 107,
+            "name": "finalizeProperty",
+            "strategy": "algorithm",
+            "automatic": false
+          },
+          "indexed": 12
+        },
+        {
+          "round": 3,
+          "version": "v1",
+          "ms": 2643,
+          "output": true,
+          "top": null
+        },
+        {
+          "round": 3,
+          "version": "full",
+          "ms": 17467,
+          "output": true,
+          "stdoutChecks": {
+            "census": true,
+            "profile": true
+          },
+          "top": {
+            "file": "src/core/finalize.ts",
+            "line": 107,
+            "name": "finalizeProperty",
+            "selfShare": 0.4638
+          },
+          "focus": {
+            "file": "src/core/finalize.ts",
+            "line": 107,
+            "name": "finalizeProperty",
+            "strategy": "algorithm",
+            "automatic": false
+          },
+          "indexed": 48
+        }
+      ],
+      "summary": {
+        "v1": {
+          "samples": 3,
+          "completed": 3,
+          "outputs": 3,
+          "attributed": 0,
+          "medianMs": 2643
+        },
+        "full": {
+          "samples": 3,
+          "completed": 3,
+          "outputs": 3,
+          "attributed": 3,
+          "medianMs": 18571
+        },
+        "quick": {
+          "samples": 3,
+          "completed": 3,
+          "outputs": 3,
+          "attributed": 3,
+          "medianMs": 7085
+        }
+      }
+    },
+    {
+      "id": "marked",
+      "repo": "markedjs/marked",
+      "ref": "v15.0.12",
+      "lang": "ts",
+      "hash": "b4eb83bbb48107720d95162ccecf829ba16be91e",
+      "files": 386,
+      "sources": 45,
+      "workload": "Render Markdown with tables, lists and inline links",
+      "argv": [
+        "node",
+        "--import",
+        "tsx",
+        "fa-workload.mjs"
+      ],
+      "workloadSha256": "556acbcf0edb90f590c0514ded0487eafc28d6a5d4a775b7a02045965ecc3bbe",
+      "stdoutSha256": "fbe01f3e5f60da3234c7cd2592c7112cfaf47fa33f0020a9027ddeb68db894ee",
+      "samples": [
+        {
+          "round": 1,
+          "version": "v1",
+          "ms": 560,
+          "output": true,
+          "top": null
+        },
+        {
+          "round": 1,
+          "version": "full",
+          "ms": 4829,
+          "output": true,
+          "stdoutChecks": {
+            "census": true,
+            "profile": true
+          },
+          "top": {
+            "file": "src/Tokenizer.ts",
+            "line": 230,
+            "name": "_Tokenizer.list",
+            "selfShare": 0.0522
+          },
+          "focus": {
+            "file": "src/Tokenizer.ts",
+            "line": 230,
+            "name": "_Tokenizer.list",
+            "strategy": "algorithm",
+            "automatic": false
+          },
+          "indexed": 46
+        },
+        {
+          "round": 1,
+          "version": "quick",
+          "ms": 3349,
+          "output": true,
+          "stdoutChecks": {
+            "profile": true
+          },
+          "top": {
+            "file": "src/Tokenizer.ts",
+            "line": 230,
+            "name": "_Tokenizer.list",
+            "selfShare": 0.0391
+          },
+          "focus": {
+            "file": "src/Tokenizer.ts",
+            "line": 230,
+            "name": "_Tokenizer.list",
+            "strategy": "algorithm",
+            "automatic": false
+          },
+          "indexed": 10
+        },
+        {
+          "round": 2,
+          "version": "full",
+          "ms": 6056,
+          "output": true,
+          "stdoutChecks": {
+            "census": true,
+            "profile": true
+          },
+          "top": {
+            "file": "src/helpers.ts",
+            "line": 52,
+            "name": "splitCells",
+            "selfShare": 0.0212
+          },
+          "focus": {
+            "file": "src/helpers.ts",
+            "line": 52,
+            "name": "splitCells",
+            "strategy": "algorithm",
+            "automatic": false
+          },
+          "indexed": 46
+        },
+        {
+          "round": 2,
+          "version": "quick",
+          "ms": 3590,
+          "output": true,
+          "stdoutChecks": {
+            "profile": true
+          },
+          "top": {
+            "file": "src/Tokenizer.ts",
+            "line": 230,
+            "name": "_Tokenizer.list",
+            "selfShare": 0.0366
+          },
+          "focus": {
+            "file": "src/Tokenizer.ts",
+            "line": 230,
+            "name": "_Tokenizer.list",
+            "strategy": "algorithm",
+            "automatic": false
+          },
+          "indexed": 9
+        },
+        {
+          "round": 2,
+          "version": "v1",
+          "ms": 692,
+          "output": true,
+          "top": null
+        },
+        {
+          "round": 3,
+          "version": "quick",
+          "ms": 4969,
+          "output": true,
+          "stdoutChecks": {
+            "profile": true
+          },
+          "top": {
+            "file": "src/Lexer.ts",
+            "line": 297,
+            "name": "_Lexer.inlineTokens",
+            "selfShare": 0.0421
+          },
+          "focus": {
+            "file": "src/Lexer.ts",
+            "line": 297,
+            "name": "_Lexer.inlineTokens",
+            "strategy": "algorithm",
+            "automatic": false
+          },
+          "indexed": 9
+        },
+        {
+          "round": 3,
+          "version": "v1",
+          "ms": 602,
+          "output": true,
+          "top": null
+        },
+        {
+          "round": 3,
+          "version": "full",
+          "ms": 5588,
+          "output": true,
+          "stdoutChecks": {
+            "census": true,
+            "profile": true
+          },
+          "top": {
+            "file": "src/Lexer.ts",
+            "line": 297,
+            "name": "_Lexer.inlineTokens",
+            "selfShare": 0.0366
+          },
+          "focus": {
+            "file": "src/Lexer.ts",
+            "line": 297,
+            "name": "_Lexer.inlineTokens",
+            "strategy": "algorithm",
+            "automatic": false
+          },
+          "indexed": 46
+        }
+      ],
+      "summary": {
+        "v1": {
+          "samples": 3,
+          "completed": 3,
+          "outputs": 3,
+          "attributed": 0,
+          "medianMs": 602
+        },
+        "full": {
+          "samples": 3,
+          "completed": 3,
+          "outputs": 3,
+          "attributed": 3,
+          "medianMs": 5588
+        },
+        "quick": {
+          "samples": 3,
+          "completed": 3,
+          "outputs": 3,
+          "attributed": 3,
+          "medianMs": 3590
+        }
+      }
+    },
+    {
+      "id": "vue",
+      "repo": "vuejs/core",
+      "ref": "v3.5.13",
+      "lang": "ts",
+      "hash": "6eb29d345aa73746207f80c89ee8b37ff7b949c9",
+      "files": 700,
+      "sources": 521,
+      "workload": "Normalize and serialize 85,000 class and style bindings",
+      "argv": [
+        "node",
+        "--import",
+        "tsx",
+        "fa-workload.mjs"
+      ],
+      "workloadSha256": "4108201f871bf07e6fa7432a6c0e42f61a0f743292f73c5ab3e5ff0381be4d79",
+      "stdoutSha256": "a951e33010e6db7fba22ba5f5e8c20cb7a10abb13ad0812aa54a60ec4fb02a8a",
+      "samples": [
+        {
+          "round": 1,
+          "version": "v1",
+          "ms": 508,
+          "output": true,
+          "top": null
+        },
+        {
+          "round": 1,
+          "version": "full",
+          "ms": 10347,
+          "output": true,
+          "stdoutChecks": {
+            "census": true,
+            "profile": true
+          },
+          "top": {
+            "file": "packages/shared/src/normalizeProp.ts",
+            "line": 31,
+            "name": "parseStringStyle",
+            "selfShare": 0.1214
+          },
+          "focus": {
+            "file": "packages/shared/src/normalizeProp.ts",
+            "line": 31,
+            "name": "parseStringStyle",
+            "strategy": "algorithm",
+            "automatic": true,
+            "rule": "parse-pairs"
+          },
+          "indexed": 510
+        },
+        {
+          "round": 1,
+          "version": "quick",
+          "ms": 5290,
+          "output": true,
+          "stdoutChecks": {
+            "profile": true
+          },
+          "top": {
+            "file": "packages/shared/src/normalizeProp.ts",
+            "line": 31,
+            "name": "parseStringStyle",
+            "selfShare": 0.1251
+          },
+          "focus": {
+            "file": "packages/shared/src/normalizeProp.ts",
+            "line": 31,
+            "name": "parseStringStyle",
+            "strategy": "algorithm",
+            "automatic": true,
+            "rule": "parse-pairs"
+          },
+          "indexed": 3
+        },
+        {
+          "round": 2,
+          "version": "full",
+          "ms": 8289,
+          "output": true,
+          "stdoutChecks": {
+            "census": true,
+            "profile": true
+          },
+          "top": {
+            "file": "packages/shared/src/normalizeProp.ts",
+            "line": 31,
+            "name": "parseStringStyle",
+            "selfShare": 0.135
+          },
+          "focus": {
+            "file": "packages/shared/src/normalizeProp.ts",
+            "line": 31,
+            "name": "parseStringStyle",
+            "strategy": "algorithm",
+            "automatic": true,
+            "rule": "parse-pairs"
+          },
+          "indexed": 510
+        },
+        {
+          "round": 2,
+          "version": "quick",
+          "ms": 5492,
+          "output": true,
+          "stdoutChecks": {
+            "profile": true
+          },
+          "top": {
+            "file": "packages/shared/src/normalizeProp.ts",
+            "line": 31,
+            "name": "parseStringStyle",
+            "selfShare": 0.0864
+          },
+          "focus": {
+            "file": "packages/shared/src/normalizeProp.ts",
+            "line": 31,
+            "name": "parseStringStyle",
+            "strategy": "algorithm",
+            "automatic": true,
+            "rule": "parse-pairs"
+          },
+          "indexed": 3
+        },
+        {
+          "round": 2,
+          "version": "v1",
+          "ms": 555,
+          "output": true,
+          "top": null
+        },
+        {
+          "round": 3,
+          "version": "quick",
+          "ms": 6039,
+          "output": true,
+          "stdoutChecks": {
+            "profile": true
+          },
+          "top": {
+            "file": "packages/shared/src/normalizeProp.ts",
+            "line": 31,
+            "name": "parseStringStyle",
+            "selfShare": 0.11
+          },
+          "focus": {
+            "file": "packages/shared/src/normalizeProp.ts",
+            "line": 31,
+            "name": "parseStringStyle",
+            "strategy": "algorithm",
+            "automatic": true,
+            "rule": "parse-pairs"
+          },
+          "indexed": 3
+        },
+        {
+          "round": 3,
+          "version": "v1",
+          "ms": 610,
+          "output": true,
+          "top": null
+        },
+        {
+          "round": 3,
+          "version": "full",
+          "ms": 8310,
+          "output": true,
+          "stdoutChecks": {
+            "census": true,
+            "profile": true
+          },
+          "top": {
+            "file": "packages/shared/src/normalizeProp.ts",
+            "line": 31,
+            "name": "parseStringStyle",
+            "selfShare": 0.1276
+          },
+          "focus": {
+            "file": "packages/shared/src/normalizeProp.ts",
+            "line": 31,
+            "name": "parseStringStyle",
+            "strategy": "algorithm",
+            "automatic": true,
+            "rule": "parse-pairs"
+          },
+          "indexed": 510
+        }
+      ],
+      "summary": {
+        "v1": {
+          "samples": 3,
+          "completed": 3,
+          "outputs": 3,
+          "attributed": 0,
+          "medianMs": 555
+        },
+        "full": {
+          "samples": 3,
+          "completed": 3,
+          "outputs": 3,
+          "attributed": 3,
+          "medianMs": 8310
+        },
+        "quick": {
+          "samples": 3,
+          "completed": 3,
+          "outputs": 3,
+          "attributed": 3,
+          "medianMs": 5492
+        }
+      }
+    },
+    {
+      "id": "tailwind",
+      "repo": "tailwindlabs/tailwindcss",
+      "ref": "v4.1.11",
+      "lang": "ts",
+      "hash": "b24457a9f4101f20a3c3ab8df39debe87564fe8a",
+      "files": 520,
+      "sources": 322,
+      "workload": "Parse, print and split 60,000 CSS values",
+      "argv": [
+        "node",
+        "--import",
+        "tsx",
+        "fa-workload.mjs"
+      ],
+      "workloadSha256": "4b921be44c32cbbde99798c9066f773fce4078bdd475b27d8bfe55b99e2d4d82",
+      "stdoutSha256": "9fa7019f94ed6e434ebd66cf6d61cca030095d347eef7dda57c18f860020ad19",
+      "samples": [
+        {
+          "round": 1,
+          "version": "v1",
+          "ms": 552,
+          "output": true,
+          "top": null
+        },
+        {
+          "round": 1,
+          "version": "full",
+          "ms": 9800,
+          "output": true,
+          "stdoutChecks": {
+            "census": true,
+            "profile": true
+          },
+          "top": {
+            "file": "packages/tailwindcss/src/value-parser.ts",
+            "line": 150,
+            "name": "parse",
+            "selfShare": 0.1073
+          },
+          "focus": {
+            "file": "packages/tailwindcss/src/value-parser.ts",
+            "line": 150,
+            "name": "parse",
+            "strategy": "cache",
+            "automatic": false
+          },
+          "indexed": 318
+        },
+        {
+          "round": 1,
+          "version": "quick",
+          "ms": 5061,
+          "output": true,
+          "stdoutChecks": {
+            "profile": true
+          },
+          "top": {
+            "file": "packages/tailwindcss/src/value-parser.ts",
+            "line": 150,
+            "name": "parse",
+            "selfShare": 0.0967
+          },
+          "focus": {
+            "file": "packages/tailwindcss/src/value-parser.ts",
+            "line": 150,
+            "name": "parse",
+            "strategy": "algorithm",
+            "automatic": false
+          },
+          "indexed": 3
+        },
+        {
+          "round": 2,
+          "version": "full",
+          "ms": 8846,
+          "output": true,
+          "stdoutChecks": {
+            "census": true,
+            "profile": true
+          },
+          "top": {
+            "file": "packages/tailwindcss/src/value-parser.ts",
+            "line": 150,
+            "name": "parse",
+            "selfShare": 0.0862
+          },
+          "focus": {
+            "file": "packages/tailwindcss/src/value-parser.ts",
+            "line": 150,
+            "name": "parse",
+            "strategy": "cache",
+            "automatic": false
+          },
+          "indexed": 318
+        },
+        {
+          "round": 2,
+          "version": "quick",
+          "ms": 5092,
+          "output": true,
+          "stdoutChecks": {
+            "profile": true
+          },
+          "top": {
+            "file": "packages/tailwindcss/src/utils/segment.ts",
+            "line": 29,
+            "name": "segment",
+            "selfShare": 0.0821
+          },
+          "focus": {
+            "file": "packages/tailwindcss/src/utils/segment.ts",
+            "line": 29,
+            "name": "segment",
+            "strategy": "algorithm",
+            "automatic": false
+          },
+          "indexed": 3
+        },
+        {
+          "round": 2,
+          "version": "v1",
+          "ms": 532,
+          "output": true,
+          "top": null
+        },
+        {
+          "round": 3,
+          "version": "quick",
+          "ms": 5119,
+          "output": true,
+          "stdoutChecks": {
+            "profile": true
+          },
+          "top": {
+            "file": "packages/tailwindcss/src/utils/segment.ts",
+            "line": 29,
+            "name": "segment",
+            "selfShare": 0.1098
+          },
+          "focus": {
+            "file": "packages/tailwindcss/src/utils/segment.ts",
+            "line": 29,
+            "name": "segment",
+            "strategy": "algorithm",
+            "automatic": false
+          },
+          "indexed": 3
+        },
+        {
+          "round": 3,
+          "version": "v1",
+          "ms": 510,
+          "output": true,
+          "top": null
+        },
+        {
+          "round": 3,
+          "version": "full",
+          "ms": 7224,
+          "output": true,
+          "stdoutChecks": {
+            "census": true,
+            "profile": true
+          },
+          "top": {
+            "file": "packages/tailwindcss/src/utils/segment.ts",
+            "line": 29,
+            "name": "segment",
+            "selfShare": 0.0782
+          },
+          "focus": {
+            "file": "packages/tailwindcss/src/utils/segment.ts",
+            "line": 29,
+            "name": "segment",
+            "strategy": "algorithm",
+            "automatic": false
+          },
+          "indexed": 318
+        }
+      ],
+      "summary": {
+        "v1": {
+          "samples": 3,
+          "completed": 3,
+          "outputs": 3,
+          "attributed": 0,
+          "medianMs": 532
+        },
+        "full": {
+          "samples": 3,
+          "completed": 3,
+          "outputs": 3,
+          "attributed": 3,
+          "medianMs": 8846
+        },
+        "quick": {
+          "samples": 3,
+          "completed": 3,
+          "outputs": 3,
+          "attributed": 3,
+          "medianMs": 5092
+        }
+      }
+    },
+    {
+      "id": "lodash",
+      "repo": "lodash/lodash",
+      "ref": "4.17.21",
+      "lang": "js",
+      "hash": "f299b52f39486275a9e6483b60a410e06520c538",
+      "files": 148,
+      "sources": 54,
+      "workload": "Order, deduplicate and group 4,400 sales events",
+      "argv": [
+        "node",
+        "fa-workload.mjs"
+      ],
+      "workloadSha256": "fd9d168cc69369b8439d2fdd4e52c1d301b4c62db06b552cd71c69d14e5523d0",
+      "stdoutSha256": "c803c1a976a83dbdf96b7a17903ffb703e49be47f904c5e21efbc6240918f347",
+      "samples": [
+        {
+          "round": 1,
+          "version": "v1",
+          "ms": 666,
+          "output": true,
+          "top": {
+            "file": "lodash.js",
+            "line": 4694,
+            "name": "compareMultiple",
+            "selfShare": 0.2546
+          }
+        },
+        {
+          "round": 1,
+          "version": "full",
+          "ms": 5612,
+          "output": true,
+          "stdoutChecks": {
+            "census": true,
+            "profile": true
+          },
+          "top": {
+            "file": "lodash.js",
+            "line": 4694,
+            "name": "runInContext.<locals>.compareMultiple",
+            "selfShare": 0.1883
+          },
+          "focus": {
+            "file": "lodash.js",
+            "line": 4694,
+            "name": "runInContext.<locals>.compareMultiple",
+            "strategy": "algorithm",
+            "automatic": false
+          },
+          "indexed": 27
+        },
+        {
+          "round": 1,
+          "version": "quick",
+          "ms": 3590,
+          "output": true,
+          "stdoutChecks": {
+            "profile": true
+          },
+          "top": {
+            "file": "lodash.js",
+            "line": 4694,
+            "name": "runInContext.<locals>.compareMultiple",
+            "selfShare": 0.1313
+          },
+          "focus": {
+            "file": "lodash.js",
+            "line": 4694,
+            "name": "runInContext.<locals>.compareMultiple",
+            "strategy": "algorithm",
+            "automatic": false
+          },
+          "indexed": 2
+        },
+        {
+          "round": 2,
+          "version": "full",
+          "ms": 4817,
+          "output": true,
+          "stdoutChecks": {
+            "census": true,
+            "profile": true
+          },
+          "top": {
+            "file": "lodash.js",
+            "line": 4694,
+            "name": "runInContext.<locals>.compareMultiple",
+            "selfShare": 0.1781
+          },
+          "focus": {
+            "file": "lodash.js",
+            "line": 4694,
+            "name": "runInContext.<locals>.compareMultiple",
+            "strategy": "algorithm",
+            "automatic": false
+          },
+          "indexed": 27
+        },
+        {
+          "round": 2,
+          "version": "quick",
+          "ms": 3473,
+          "output": true,
+          "stdoutChecks": {
+            "profile": true
+          },
+          "top": {
+            "file": "lodash.js",
+            "line": 4694,
+            "name": "runInContext.<locals>.compareMultiple",
+            "selfShare": 0.1846
+          },
+          "focus": {
+            "file": "lodash.js",
+            "line": 4694,
+            "name": "runInContext.<locals>.compareMultiple",
+            "strategy": "algorithm",
+            "automatic": false
+          },
+          "indexed": 2
+        },
+        {
+          "round": 2,
+          "version": "v1",
+          "ms": 554,
+          "output": true,
+          "top": {
+            "file": "lodash.js",
+            "line": 4694,
+            "name": "compareMultiple",
+            "selfShare": 0.2506
+          }
+        },
+        {
+          "round": 3,
+          "version": "quick",
+          "ms": 3741,
+          "output": true,
+          "stdoutChecks": {
+            "profile": true
+          },
+          "top": {
+            "file": "lodash.js",
+            "line": 4694,
+            "name": "runInContext.<locals>.compareMultiple",
+            "selfShare": 0.1569
+          },
+          "focus": {
+            "file": "lodash.js",
+            "line": 4694,
+            "name": "runInContext.<locals>.compareMultiple",
+            "strategy": "algorithm",
+            "automatic": false
+          },
+          "indexed": 2
+        },
+        {
+          "round": 3,
+          "version": "v1",
+          "ms": 584,
+          "output": true,
+          "top": {
+            "file": "lodash.js",
+            "line": 4694,
+            "name": "compareMultiple",
+            "selfShare": 0.2589
+          }
+        },
+        {
+          "round": 3,
+          "version": "full",
+          "ms": 4581,
+          "output": true,
+          "stdoutChecks": {
+            "census": true,
+            "profile": true
+          },
+          "top": {
+            "file": "lodash.js",
+            "line": 4694,
+            "name": "runInContext.<locals>.compareMultiple",
+            "selfShare": 0.1636
+          },
+          "focus": {
+            "file": "lodash.js",
+            "line": 4694,
+            "name": "runInContext.<locals>.compareMultiple",
+            "strategy": "algorithm",
+            "automatic": false
+          },
+          "indexed": 27
+        }
+      ],
+      "summary": {
+        "v1": {
+          "samples": 3,
+          "completed": 3,
+          "outputs": 3,
+          "attributed": 3,
+          "medianMs": 584
+        },
+        "full": {
+          "samples": 3,
+          "completed": 3,
+          "outputs": 3,
+          "attributed": 3,
+          "medianMs": 4817
+        },
+        "quick": {
+          "samples": 3,
+          "completed": 3,
+          "outputs": 3,
+          "attributed": 3,
+          "medianMs": 3590
+        }
+      }
+    },
+    {
+      "id": "moment",
+      "repo": "moment/moment",
+      "ref": "2.30.1",
+      "lang": "js",
+      "hash": "485d9a7d709bd5f3869a7ad24630cf0746d072dc",
+      "files": 794,
+      "sources": 766,
+      "workload": "Parse, offset and format 16,000 UTC dates",
+      "argv": [
+        "node",
+        "fa-workload.mjs"
+      ],
+      "workloadSha256": "7c43b9d05be9a7b7df3a28000ce003e35bc5940b0111be13bc6fa6860a71eb3c",
+      "stdoutSha256": "c1d59224b1f0b89621c1f7cc174e2c04d121b5f343455a5cc7ea78302dc05dc8",
+      "samples": [
+        {
+          "round": 1,
+          "version": "v1",
+          "ms": 502,
+          "output": true,
+          "top": {
+            "file": "moment.js",
+            "line": 2811,
+            "name": "configFromStringAndFormat",
+            "selfShare": 0.1017
+          }
+        },
+        {
+          "round": 1,
+          "version": "full",
+          "ms": 7293,
+          "output": true,
+          "stdoutChecks": {
+            "census": true,
+            "profile": true
+          },
+          "top": {
+            "file": "moment.js",
+            "line": 2811,
+            "name": "configFromStringAndFormat",
+            "selfShare": 0.0854
+          },
+          "focus": {
+            "file": "moment.js",
+            "line": 2811,
+            "name": "configFromStringAndFormat",
+            "strategy": "algorithm",
+            "automatic": false
+          },
+          "indexed": 623
+        },
+        {
+          "round": 1,
+          "version": "quick",
+          "ms": 4089,
+          "output": true,
+          "stdoutChecks": {
+            "profile": true
+          },
+          "top": {
+            "file": "moment.js",
+            "line": 2811,
+            "name": "configFromStringAndFormat",
+            "selfShare": 0.0992
+          },
+          "focus": {
+            "file": "moment.js",
+            "line": 2811,
+            "name": "configFromStringAndFormat",
+            "strategy": "algorithm",
+            "automatic": false
+          },
+          "indexed": 2
+        },
+        {
+          "round": 2,
+          "version": "full",
+          "ms": 6894,
+          "output": true,
+          "stdoutChecks": {
+            "census": true,
+            "profile": true
+          },
+          "top": {
+            "file": "moment.js",
+            "line": 2811,
+            "name": "configFromStringAndFormat",
+            "selfShare": 0.0829
+          },
+          "focus": {
+            "file": "moment.js",
+            "line": 2811,
+            "name": "configFromStringAndFormat",
+            "strategy": "algorithm",
+            "automatic": false
+          },
+          "indexed": 623
+        },
+        {
+          "round": 2,
+          "version": "quick",
+          "ms": 5270,
+          "output": true,
+          "stdoutChecks": {
+            "profile": true
+          },
+          "top": {
+            "file": "moment.js",
+            "line": 2811,
+            "name": "configFromStringAndFormat",
+            "selfShare": 0.0841
+          },
+          "focus": {
+            "file": "moment.js",
+            "line": 2811,
+            "name": "configFromStringAndFormat",
+            "strategy": "algorithm",
+            "automatic": false
+          },
+          "indexed": 2
+        },
+        {
+          "round": 2,
+          "version": "v1",
+          "ms": 600,
+          "output": true,
+          "top": {
+            "file": "moment.js",
+            "line": 2811,
+            "name": "configFromStringAndFormat",
+            "selfShare": 0.1769
+          }
+        },
+        {
+          "round": 3,
+          "version": "quick",
+          "ms": 4544,
+          "output": true,
+          "stdoutChecks": {
+            "profile": true
+          },
+          "top": {
+            "file": "moment.js",
+            "line": 2811,
+            "name": "configFromStringAndFormat",
+            "selfShare": 0.0901
+          },
+          "focus": {
+            "file": "moment.js",
+            "line": 2811,
+            "name": "configFromStringAndFormat",
+            "strategy": "algorithm",
+            "automatic": false
+          },
+          "indexed": 2
+        },
+        {
+          "round": 3,
+          "version": "v1",
+          "ms": 518,
+          "output": true,
+          "top": {
+            "file": "moment.js",
+            "line": 2811,
+            "name": "configFromStringAndFormat",
+            "selfShare": 0.149
+          }
+        },
+        {
+          "round": 3,
+          "version": "full",
+          "ms": 6252,
+          "output": true,
+          "stdoutChecks": {
+            "census": true,
+            "profile": true
+          },
+          "top": {
+            "file": "moment.js",
+            "line": 2811,
+            "name": "configFromStringAndFormat",
+            "selfShare": 0.086
+          },
+          "focus": {
+            "file": "moment.js",
+            "line": 2811,
+            "name": "configFromStringAndFormat",
+            "strategy": "algorithm",
+            "automatic": false
+          },
+          "indexed": 623
+        }
+      ],
+      "summary": {
+        "v1": {
+          "samples": 3,
+          "completed": 3,
+          "outputs": 3,
+          "attributed": 3,
+          "medianMs": 518
+        },
+        "full": {
+          "samples": 3,
+          "completed": 3,
+          "outputs": 3,
+          "attributed": 3,
+          "medianMs": 6894
+        },
+        "quick": {
+          "samples": 3,
+          "completed": 3,
+          "outputs": 3,
+          "attributed": 3,
+          "medianMs": 4544
+        }
+      }
+    },
+    {
+      "id": "networkx",
+      "repo": "networkx/networkx",
+      "ref": "networkx-3.5",
+      "lang": "py",
+      "hash": "4fa222d2fb157e1b7f8c753c9f92e5907d1ddeb4",
+      "files": 950,
+      "sources": 673,
+      "workload": "Run 52 weighted shortest-path searches on a 42 by 42 grid",
+      "argv": [
+        "python",
+        "fa-workload.py"
+      ],
+      "workloadSha256": "141523c9783b790f796e2a2a30c7c04db7f3674bec67d96afd229a495ee3c293",
+      "stdoutSha256": "2ce9f00d92588c8f9fc4881c303700e9bc487be95e745296b73abbf70fca811b",
+      "samples": [
+        {
+          "round": 1,
+          "version": "v1",
+          "ms": 1798,
+          "output": true,
+          "top": {
+            "file": "networkx/algorithms/shortest_paths/weighted.py",
+            "line": 784,
+            "name": "_dijkstra_multisource",
+            "selfShare": 0.2059
+          }
+        },
+        {
+          "round": 1,
+          "version": "full",
+          "ms": 8848,
+          "output": true,
+          "stdoutChecks": {
+            "census": true,
+            "profile": true
+          },
+          "top": {
+            "file": "networkx/algorithms/shortest_paths/weighted.py",
+            "line": 784,
+            "name": "_dijkstra_multisource",
+            "selfShare": 0.0936
+          },
+          "focus": {
+            "file": "networkx/algorithms/shortest_paths/weighted.py",
+            "line": 784,
+            "name": "_dijkstra_multisource",
+            "strategy": "algorithm",
+            "automatic": false
+          },
+          "indexed": 674
+        },
+        {
+          "round": 1,
+          "version": "quick",
+          "ms": 7109,
+          "output": true,
+          "stdoutChecks": {
+            "profile": true
+          },
+          "top": {
+            "file": "networkx/algorithms/shortest_paths/weighted.py",
+            "line": 784,
+            "name": "_dijkstra_multisource",
+            "selfShare": 0.0779
+          },
+          "focus": {
+            "file": "networkx/algorithms/shortest_paths/weighted.py",
+            "line": 784,
+            "name": "_dijkstra_multisource",
+            "strategy": "algorithm",
+            "automatic": false
+          },
+          "indexed": 91
+        },
+        {
+          "round": 2,
+          "version": "full",
+          "ms": 17682,
+          "output": true,
+          "stdoutChecks": {
+            "census": true,
+            "profile": true
+          },
+          "top": {
+            "file": "networkx/algorithms/shortest_paths/weighted.py",
+            "line": 784,
+            "name": "_dijkstra_multisource",
+            "selfShare": 0.0994
+          },
+          "focus": {
+            "file": "networkx/algorithms/shortest_paths/weighted.py",
+            "line": 784,
+            "name": "_dijkstra_multisource",
+            "strategy": "algorithm",
+            "automatic": false
+          },
+          "indexed": 674
+        },
+        {
+          "round": 2,
+          "version": "quick",
+          "ms": 7427,
+          "output": true,
+          "stdoutChecks": {
+            "profile": true
+          },
+          "top": {
+            "file": "networkx/algorithms/shortest_paths/weighted.py",
+            "line": 784,
+            "name": "_dijkstra_multisource",
+            "selfShare": 0.1111
+          },
+          "focus": {
+            "file": "networkx/algorithms/shortest_paths/weighted.py",
+            "line": 784,
+            "name": "_dijkstra_multisource",
+            "strategy": "algorithm",
+            "automatic": false
+          },
+          "indexed": 81
+        },
+        {
+          "round": 2,
+          "version": "v1",
+          "ms": 2115,
+          "output": true,
+          "top": {
+            "file": "networkx/algorithms/shortest_paths/weighted.py",
+            "line": 784,
+            "name": "_dijkstra_multisource",
+            "selfShare": 0.2486
+          }
+        },
+        {
+          "round": 3,
+          "version": "quick",
+          "ms": 9430,
+          "output": true,
+          "stdoutChecks": {
+            "profile": true
+          },
+          "top": {
+            "file": "networkx/algorithms/shortest_paths/weighted.py",
+            "line": 784,
+            "name": "_dijkstra_multisource",
+            "selfShare": 0.203
+          },
+          "focus": {
+            "file": "networkx/algorithms/shortest_paths/weighted.py",
+            "line": 784,
+            "name": "_dijkstra_multisource",
+            "strategy": "algorithm",
+            "automatic": false
+          },
+          "indexed": 87
+        },
+        {
+          "round": 3,
+          "version": "v1",
+          "ms": 2177,
+          "output": true,
+          "top": {
+            "file": "networkx/algorithms/shortest_paths/weighted.py",
+            "line": 784,
+            "name": "_dijkstra_multisource",
+            "selfShare": 0.1925
+          }
+        },
+        {
+          "round": 3,
+          "version": "full",
+          "ms": 15414,
+          "output": true,
+          "stdoutChecks": {
+            "census": true,
+            "profile": true
+          },
+          "top": {
+            "file": "networkx/algorithms/shortest_paths/weighted.py",
+            "line": 784,
+            "name": "_dijkstra_multisource",
+            "selfShare": 0.2187
+          },
+          "focus": {
+            "file": "networkx/algorithms/shortest_paths/weighted.py",
+            "line": 784,
+            "name": "_dijkstra_multisource",
+            "strategy": "algorithm",
+            "automatic": false
+          },
+          "indexed": 674
+        }
+      ],
+      "summary": {
+        "v1": {
+          "samples": 3,
+          "completed": 3,
+          "outputs": 3,
+          "attributed": 3,
+          "medianMs": 2115
+        },
+        "full": {
+          "samples": 3,
+          "completed": 3,
+          "outputs": 3,
+          "attributed": 3,
+          "medianMs": 15414
+        },
+        "quick": {
+          "samples": 3,
+          "completed": 3,
+          "outputs": 3,
+          "attributed": 3,
+          "medianMs": 7427
+        }
+      }
+    },
+    {
+      "id": "pygments",
+      "repo": "pygments/pygments",
+      "ref": "2.19.1",
+      "lang": "py",
+      "hash": "b583de4794e94b4dc4c2da03a7c29f462482293e",
+      "files": 2678,
+      "sources": 408,
+      "workload": "Highlight Python snippets and hash the emitted HTML",
+      "argv": [
+        "python",
+        "fa-workload.py"
+      ],
+      "workloadSha256": "a4c8709950f190da6e2d07f7a5472ab604b592fce02bd41176fc32af4e3003b6",
+      "stdoutSha256": "b4cd48dcea3f1308ae69213ec28f3ae6ab9c77e8fbf64740e3a2577f90e4a5a7",
+      "samples": [
+        {
+          "round": 1,
+          "version": "v1",
+          "ms": 2167,
+          "output": true,
+          "top": {
+            "file": "pygments/lexer.py",
+            "line": 700,
+            "name": "get_tokens_unprocessed",
+            "selfShare": 0.3185
+          }
+        },
+        {
+          "round": 1,
+          "version": "full",
+          "ms": 11694,
+          "output": true,
+          "stdoutChecks": {
+            "census": true,
+            "profile": true
+          },
+          "top": {
+            "file": "pygments/lexer.py",
+            "line": 700,
+            "name": "RegexLexer.get_tokens_unprocessed",
+            "selfShare": 0.6084
+          },
+          "focus": {
+            "file": "pygments/lexer.py",
+            "line": 700,
+            "name": "RegexLexer.get_tokens_unprocessed",
+            "strategy": "algorithm",
+            "automatic": false
+          },
+          "indexed": 406
+        },
+        {
+          "round": 1,
+          "version": "quick",
+          "ms": 7649,
+          "output": true,
+          "stdoutChecks": {
+            "profile": true
+          },
+          "top": {
+            "file": "pygments/lexer.py",
+            "line": 700,
+            "name": "RegexLexer.get_tokens_unprocessed",
+            "selfShare": 0.5723
+          },
+          "focus": {
+            "file": "pygments/lexer.py",
+            "line": 700,
+            "name": "RegexLexer.get_tokens_unprocessed",
+            "strategy": "algorithm",
+            "automatic": false
+          },
+          "indexed": 12
+        },
+        {
+          "round": 2,
+          "version": "full",
+          "ms": 10309,
+          "output": true,
+          "stdoutChecks": {
+            "census": true,
+            "profile": true
+          },
+          "top": {
+            "file": "pygments/lexer.py",
+            "line": 700,
+            "name": "RegexLexer.get_tokens_unprocessed",
+            "selfShare": 0.5978
+          },
+          "focus": {
+            "file": "pygments/lexer.py",
+            "line": 700,
+            "name": "RegexLexer.get_tokens_unprocessed",
+            "strategy": "algorithm",
+            "automatic": false
+          },
+          "indexed": 406
+        },
+        {
+          "round": 2,
+          "version": "quick",
+          "ms": 9060,
+          "output": true,
+          "stdoutChecks": {
+            "profile": true
+          },
+          "top": {
+            "file": "pygments/lexer.py",
+            "line": 700,
+            "name": "RegexLexer.get_tokens_unprocessed",
+            "selfShare": 0.5977
+          },
+          "focus": {
+            "file": "pygments/lexer.py",
+            "line": 700,
+            "name": "RegexLexer.get_tokens_unprocessed",
+            "strategy": "algorithm",
+            "automatic": false
+          },
+          "indexed": 14
+        },
+        {
+          "round": 2,
+          "version": "v1",
+          "ms": 2094,
+          "output": true,
+          "top": {
+            "file": "pygments/lexer.py",
+            "line": 700,
+            "name": "get_tokens_unprocessed",
+            "selfShare": 0.3262
+          }
+        },
+        {
+          "round": 3,
+          "version": "quick",
+          "ms": 8661,
+          "output": true,
+          "stdoutChecks": {
+            "profile": true
+          },
+          "top": {
+            "file": "pygments/lexer.py",
+            "line": 700,
+            "name": "RegexLexer.get_tokens_unprocessed",
+            "selfShare": 0.5892
+          },
+          "focus": {
+            "file": "pygments/lexer.py",
+            "line": 700,
+            "name": "RegexLexer.get_tokens_unprocessed",
+            "strategy": "algorithm",
+            "automatic": false
+          },
+          "indexed": 13
+        },
+        {
+          "round": 3,
+          "version": "v1",
+          "ms": 2162,
+          "output": true,
+          "top": {
+            "file": "pygments/lexer.py",
+            "line": 700,
+            "name": "get_tokens_unprocessed",
+            "selfShare": 0.323
+          }
+        },
+        {
+          "round": 3,
+          "version": "full",
+          "ms": 10127,
+          "output": true,
+          "stdoutChecks": {
+            "census": true,
+            "profile": true
+          },
+          "top": {
+            "file": "pygments/lexer.py",
+            "line": 700,
+            "name": "RegexLexer.get_tokens_unprocessed",
+            "selfShare": 0.5995
+          },
+          "focus": {
+            "file": "pygments/lexer.py",
+            "line": 700,
+            "name": "RegexLexer.get_tokens_unprocessed",
+            "strategy": "algorithm",
+            "automatic": false
+          },
+          "indexed": 406
+        }
+      ],
+      "summary": {
+        "v1": {
+          "samples": 3,
+          "completed": 3,
+          "outputs": 3,
+          "attributed": 3,
+          "medianMs": 2162
+        },
+        "full": {
+          "samples": 3,
+          "completed": 3,
+          "outputs": 3,
+          "attributed": 3,
+          "medianMs": 10309
+        },
+        "quick": {
+          "samples": 3,
+          "completed": 3,
+          "outputs": 3,
+          "attributed": 3,
+          "medianMs": 8661
+        }
+      }
+    },
+    {
+      "id": "click",
+      "repo": "pallets/click",
+      "ref": "8.1.8",
+      "lang": "py",
+      "hash": "934813e4d421071a1b3db3973c02fe2721359a6e",
+      "files": 147,
+      "sources": 70,
+      "workload": "Parse and invoke a command with options 1,800 times",
+      "argv": [
+        "python",
+        "fa-workload.py"
+      ],
+      "workloadSha256": "c3a51843b1e23a4f9260ea8af74107a738610b8ff0151596b8d319e6790ec9e9",
+      "stdoutSha256": "db7f6d72e56626d2f1be7aef20bbaf9b3134c5b195a8af23a83ba8ec014d657a",
+      "samples": [
+        {
+          "round": 1,
+          "version": "v1",
+          "ms": 950,
+          "output": true,
+          "top": {
+            "file": "src/click/core.py",
+            "line": 2395,
+            "name": "handle_parse_result",
+            "selfShare": 0.0495
+          }
+        },
+        {
+          "round": 1,
+          "version": "full",
+          "ms": 12494,
+          "output": true,
+          "stdoutChecks": {
+            "census": true,
+            "profile": true
+          },
+          "top": {
+            "file": "src/click/core.py",
+            "line": 2358,
+            "name": "Parameter.process_value",
+            "selfShare": 0.022
+          },
+          "focus": {
+            "file": "src/click/core.py",
+            "line": 2358,
+            "name": "Parameter.process_value",
+            "strategy": "algorithm",
+            "automatic": false
+          },
+          "indexed": 71
+        },
+        {
+          "round": 1,
+          "version": "quick",
+          "ms": 3912,
+          "output": true,
+          "stdoutChecks": {
+            "profile": true
+          },
+          "top": {
+            "file": "src/click/core.py",
+            "line": 1408,
+            "name": "Command.parse_args",
+            "selfShare": 0.0281
+          },
+          "focus": {
+            "file": "src/click/core.py",
+            "line": 1408,
+            "name": "Command.parse_args",
+            "strategy": "algorithm",
+            "automatic": false
+          },
+          "indexed": 11
+        },
+        {
+          "round": 2,
+          "version": "full",
+          "ms": 9882,
+          "output": true,
+          "stdoutChecks": {
+            "census": true,
+            "profile": true
+          },
+          "top": {
+            "file": "src/click/parser.py",
+            "line": 162,
+            "name": "Option.__init__",
+            "selfShare": 0.0213
+          },
+          "focus": {
+            "file": "src/click/parser.py",
+            "line": 162,
+            "name": "Option.__init__",
+            "strategy": "algorithm",
+            "automatic": false
+          },
+          "indexed": 71
+        },
+        {
+          "round": 2,
+          "version": "quick",
+          "ms": 3307,
+          "output": true,
+          "stdoutChecks": {
+            "profile": true
+          },
+          "top": {
+            "file": "src/click/core.py",
+            "line": 1288,
+            "name": "Command.get_help_option_names",
+            "selfShare": 0.0187
+          },
+          "focus": {
+            "file": "src/click/core.py",
+            "line": 1288,
+            "name": "Command.get_help_option_names",
+            "strategy": "algorithm",
+            "automatic": false
+          },
+          "indexed": 10
+        },
+        {
+          "round": 2,
+          "version": "v1",
+          "ms": 1035,
+          "output": true,
+          "top": {
+            "file": "src/click/core.py",
+            "line": 2395,
+            "name": "handle_parse_result",
+            "selfShare": 0.0495
+          }
+        },
+        {
+          "round": 3,
+          "version": "quick",
+          "ms": 3367,
+          "output": true,
+          "stdoutChecks": {
+            "profile": true
+          },
+          "top": {
+            "file": "src/click/core.py",
+            "line": 2318,
+            "name": "Parameter.type_cast_value.<locals>.convert",
+            "selfShare": 0.0323
+          },
+          "focus": {
+            "file": "src/click/core.py",
+            "line": 2318,
+            "name": "Parameter.type_cast_value.<locals>.convert",
+            "strategy": "algorithm",
+            "automatic": false
+          },
+          "indexed": 10
+        },
+        {
+          "round": 3,
+          "version": "v1",
+          "ms": 958,
+          "output": true,
+          "top": {
+            "file": "src/click/core.py",
+            "line": 2395,
+            "name": "handle_parse_result",
+            "selfShare": 0.0501
+          }
+        },
+        {
+          "round": 3,
+          "version": "full",
+          "ms": 11805,
+          "output": true,
+          "stdoutChecks": {
+            "census": true,
+            "profile": true
+          },
+          "top": {
+            "file": "src/click/core.py",
+            "line": 1408,
+            "name": "Command.parse_args",
+            "selfShare": 0.0243
+          },
+          "focus": {
+            "file": "src/click/core.py",
+            "line": 1408,
+            "name": "Command.parse_args",
+            "strategy": "algorithm",
+            "automatic": false
+          },
+          "indexed": 71
+        }
+      ],
+      "summary": {
+        "v1": {
+          "samples": 3,
+          "completed": 3,
+          "outputs": 3,
+          "attributed": 3,
+          "medianMs": 958
+        },
+        "full": {
+          "samples": 3,
+          "completed": 3,
+          "outputs": 3,
+          "attributed": 3,
+          "medianMs": 11805
+        },
+        "quick": {
+          "samples": 3,
+          "completed": 3,
+          "outputs": 3,
+          "attributed": 3,
+          "medianMs": 3367
+        }
+      }
+    },
+    {
+      "id": "vscode",
+      "repo": "microsoft/vscode",
+      "ref": "1.99.3",
+      "lang": "ts",
+      "hash": "17baf841131aa23349f217ca7c570c76ee87b957",
+      "files": 8177,
+      "sources": 5797,
+      "workload": "Score 16 search terms against 4,367 source paths twice",
+      "argv": [
+        "node",
+        "--import",
+        "tsx",
+        "fa-workload.mjs"
+      ],
+      "workloadSha256": "f4691ba564bd796813c2f176bc52aa88a9b71729edc43ac369a8a4aa2fea049d",
+      "stdoutSha256": "1671a5ffa07154afddc1eafefd8cd9f75d9aec6a03c6aa19ed7a412d8a55379d",
+      "samples": [
+        {
+          "round": 1,
+          "version": "v1",
+          "ms": 666,
+          "output": true,
+          "top": null
+        },
+        {
+          "round": 1,
+          "version": "full",
+          "ms": 45905,
+          "output": true,
+          "stdoutChecks": {
+            "census": true,
+            "profile": true
+          },
+          "top": {
+            "file": "src/vs/base/common/filters.ts",
+            "line": 628,
+            "name": "fuzzyScore",
+            "selfShare": 0.1013
+          },
+          "focus": {
+            "file": "src/vs/base/common/filters.ts",
+            "line": 628,
+            "name": "fuzzyScore",
+            "strategy": "algorithm",
+            "automatic": false
+          },
+          "indexed": 5408
+        },
+        {
+          "round": 1,
+          "version": "quick",
+          "ms": 20365,
+          "output": true,
+          "stdoutChecks": {
+            "profile": true
+          },
+          "top": {
+            "file": "src/vs/base/common/filters.ts",
+            "line": 628,
+            "name": "fuzzyScore",
+            "selfShare": 0.1118
+          },
+          "focus": {
+            "file": "src/vs/base/common/filters.ts",
+            "line": 628,
+            "name": "fuzzyScore",
+            "strategy": "algorithm",
+            "automatic": false
+          },
+          "indexed": 3
+        },
+        {
+          "round": 2,
+          "version": "full",
+          "ms": 41497,
+          "output": true,
+          "stdoutChecks": {
+            "census": true,
+            "profile": true
+          },
+          "top": {
+            "file": "src/vs/base/common/filters.ts",
+            "line": 628,
+            "name": "fuzzyScore",
+            "selfShare": 0.1038
+          },
+          "focus": {
+            "file": "src/vs/base/common/filters.ts",
+            "line": 628,
+            "name": "fuzzyScore",
+            "strategy": "algorithm",
+            "automatic": false
+          },
+          "indexed": 5408
+        },
+        {
+          "round": 2,
+          "version": "quick",
+          "ms": 19687,
+          "output": true,
+          "stdoutChecks": {
+            "profile": true
+          },
+          "top": {
+            "file": "src/vs/base/common/filters.ts",
+            "line": 628,
+            "name": "fuzzyScore",
+            "selfShare": 0.1273
+          },
+          "focus": {
+            "file": "src/vs/base/common/filters.ts",
+            "line": 628,
+            "name": "fuzzyScore",
+            "strategy": "algorithm",
+            "automatic": false
+          },
+          "indexed": 3
+        },
+        {
+          "round": 2,
+          "version": "v1",
+          "ms": 780,
+          "output": true,
+          "top": null
+        },
+        {
+          "round": 3,
+          "version": "quick",
+          "ms": 19725,
+          "output": true,
+          "stdoutChecks": {
+            "profile": true
+          },
+          "top": {
+            "file": "src/vs/base/common/filters.ts",
+            "line": 628,
+            "name": "fuzzyScore",
+            "selfShare": 0.1182
+          },
+          "focus": {
+            "file": "src/vs/base/common/filters.ts",
+            "line": 628,
+            "name": "fuzzyScore",
+            "strategy": "algorithm",
+            "automatic": false
+          },
+          "indexed": 3
+        },
+        {
+          "round": 3,
+          "version": "v1",
+          "ms": 700,
+          "output": true,
+          "top": null
+        },
+        {
+          "round": 3,
+          "version": "full",
+          "ms": 39189,
+          "output": true,
+          "stdoutChecks": {
+            "census": true,
+            "profile": true
+          },
+          "top": {
+            "file": "src/vs/base/common/filters.ts",
+            "line": 628,
+            "name": "fuzzyScore",
+            "selfShare": 0.1109
+          },
+          "focus": {
+            "file": "src/vs/base/common/filters.ts",
+            "line": 628,
+            "name": "fuzzyScore",
+            "strategy": "algorithm",
+            "automatic": false
+          },
+          "indexed": 5408
+        }
+      ],
+      "summary": {
+        "v1": {
+          "samples": 3,
+          "completed": 3,
+          "outputs": 3,
+          "attributed": 0,
+          "medianMs": 700
+        },
+        "full": {
+          "samples": 3,
+          "completed": 3,
+          "outputs": 3,
+          "attributed": 3,
+          "medianMs": 41497
+        },
+        "quick": {
+          "samples": 3,
+          "completed": 3,
+          "outputs": 3,
+          "attributed": 3,
+          "medianMs": 19725
+        }
+      }
+    }
+  ],
+  "completed": "2026-12-12T00:29:47.547Z"
+}

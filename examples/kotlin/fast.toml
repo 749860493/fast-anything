@@ -1,0 +1,6 @@
+[[workload]]
+name = "dedupe"
+run = ["gradle", "-q", "run"]
+timeout = "300s"
+# The first run compiles. Keep it out of the timing.
+warmup = 1

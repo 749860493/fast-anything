@@ -1,0 +1,12 @@
+[[workload]]
+name = "invoices"
+run = ["node", "report.ts"]
+
+[checks]
+test = ["node", "test.ts"]
+
+[proof]
+runs = 5
+fuzz = 8
+planted_bugs = 2
+max_memory_growth = "40%"

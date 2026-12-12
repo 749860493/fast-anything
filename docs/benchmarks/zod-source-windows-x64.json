@@ -1,0 +1,243 @@
+{
+  "schema": 1,
+  "project": "colinhacks/zod",
+  "ref": "v4.1.12",
+  "commit": "3b946107b6c94b2ac8ff9fb451160c34dc4dd794",
+  "driverSha256": "7e55fcaab221f424b6e41b66f2bfc5c9eac8fd2cc769116991054e3602606762",
+  "mode": "quick",
+  "node": "v26.14.0",
+  "focus": {
+    "file": "packages/zod/src/v4/core/util.ts",
+    "line": 206,
+    "name": "getEnumValues"
+  },
+  "change": {
+    "id": "membership",
+    "strategy": "algorithm",
+    "title": "Index repeated searches in numericValues",
+    "reason": "Build a lookup set once. Exclude NaN to preserve indexOf equality.",
+    "line": 207
+  },
+  "patchSha256": "9c7f413f5d0625dc120e476a27f3f491d457bef21e17b601495b187294833022",
+  "verifiedAt": "2026-12-11T22:57:47.755Z",
+  "initial": [
+    {
+      "status": "inconclusive",
+      "timing": {
+        "after": 1.7742973,
+        "before": 2.128501,
+        "high": 2.5330560696800744,
+        "low": 0.5127826155306673,
+        "memoryRatio": 0.9937351308485329,
+        "minGain": 0.03,
+        "noise": 0.9638025286790901,
+        "samples": {
+          "base": [
+            9.1062463,
+            5.1867173,
+            3.5298724,
+            2.128501,
+            1.8725519,
+            1.4533907,
+            1.6378546,
+            2.2348657,
+            1.864482
+          ],
+          "control": [
+            7.4770246,
+            4.8760075,
+            3.5016040999999998,
+            2.5756976,
+            2.0603858,
+            1.3420543999999999,
+            1.4970492,
+            2.8448394,
+            1.7974681000000001
+          ],
+          "trial": [
+            3.8305018,
+            3.6360086000000003,
+            4.0352915,
+            3.4670045,
+            1.7742973,
+            1.1633394,
+            1.3935232,
+            1.5902193,
+            1.3931338
+          ]
+        },
+        "speedup": 1.1996304114310494
+      },
+      "patchSha256": "9c7f413f5d0625dc120e476a27f3f491d457bef21e17b601495b187294833022"
+    }
+  ],
+  "verdict": "keep",
+  "timing": {
+    "after": 0.9484611,
+    "before": 1.2359476,
+    "high": 1.418100855981494,
+    "low": 1.1853586474101008,
+    "memoryRatio": 1.008033189757683,
+    "minGain": 0.03,
+    "noise": 0.08847643916808001,
+    "samples": {
+      "base": [
+        1.2860266,
+        1.1892909,
+        1.0955934,
+        1.1438443,
+        1.1654356,
+        1.1639053,
+        1.0765991,
+        1.1243609,
+        1.0897508,
+        1.2859991,
+        1.4960927,
+        1.5507431999999999,
+        1.4010778,
+        1.2190541,
+        1.2359476,
+        1.2575777000000001,
+        1.1342439,
+        1.2701604,
+        1.438606,
+        1.5720743000000001,
+        1.4780788
+      ],
+      "control": [
+        1.2548708,
+        1.2412439,
+        1.0764759,
+        1.0992566,
+        1.2652513,
+        1.0943483999999999,
+        1.2195737,
+        1.1436893,
+        1.2061304,
+        1.1716534,
+        1.4669704000000001,
+        1.3884706,
+        1.4694254,
+        1.2908795,
+        1.214499,
+        1.2449332,
+        1.2666489,
+        1.1973175,
+        1.6507524999999998,
+        1.6764601,
+        1.4843866000000001
+      ],
+      "trial": [
+        0.9484611,
+        0.8863782,
+        0.8470436,
+        0.9138221,
+        0.9488267,
+        0.8928773,
+        0.9037767,
+        0.860074,
+        0.8808953,
+        0.8881409,
+        0.9613589,
+        1.078028,
+        1.0331844000000001,
+        1.0461014,
+        0.9687101,
+        1.1821798000000001,
+        0.9178087,
+        1.2138598,
+        0.9068654,
+        1.1132494,
+        1.1057512
+      ]
+    },
+    "speedup": 1.3031083720776742
+  },
+  "replay": {
+    "caught": 3,
+    "generated": 8,
+    "heldOut": 6,
+    "mutants": 3,
+    "recorded": 28,
+    "skipped": 0,
+    "targets": [
+      {
+        "counts": {
+          "caught": 3,
+          "generated": 8,
+          "heldOut": 6,
+          "mutants": 3,
+          "recorded": 28,
+          "skipped": 0,
+          "witnesses": 26
+        },
+        "runtime": "packages/zod/src/v4/core/util.ts::getEnumValues",
+        "source": "packages/zod/src/v4/core/util.ts::getEnumValues"
+      }
+    ],
+    "witnesses": 26
+  },
+  "upstream": {
+    "packages": {
+      "@seriousme/openapi-schema-validator": "2.5.0",
+      "@web-std/file": "3.0.3",
+      "recheck": "4.5.0",
+      "jsdom": "25.0.0",
+      "vitest": "2.1.9"
+    },
+    "scope": "src/v4/classic/tests/**/*.test.ts",
+    "original": {
+      "files": 67,
+      "tests": 766,
+      "passed": 766,
+      "failed": 0,
+      "skipped": 0,
+      "testNamesSha256": "9ce75ee80e3361dd137629d513965ae4ade4eae01db08f7ca63b81b6f5178740"
+    },
+    "candidate": {
+      "files": 67,
+      "tests": 766,
+      "passed": 766,
+      "failed": 0,
+      "skipped": 0,
+      "testNamesSha256": "9ce75ee80e3361dd137629d513965ae4ade4eae01db08f7ca63b81b6f5178740"
+    }
+  },
+  "implementation": "builtin",
+  "types": {
+    "compiler": "7.0.2",
+    "entrypoints": [
+      "packages/zod/src/v4/core/util.ts"
+    ],
+    "compilerOptions": {
+      "module": "nodenext",
+      "moduleResolution": "nodenext",
+      "target": "es2020",
+      "lib": [
+        "es2020",
+        "dom"
+      ],
+      "strict": true,
+      "isolatedModules": true,
+      "noUnusedLocals": true,
+      "types": [],
+      "noEmitOnError": true,
+      "declaration": true,
+      "emitDeclarationOnly": true,
+      "skipLibCheck": true,
+      "noImplicitReturns": true,
+      "exactOptionalPropertyTypes": true,
+      "customConditions": [
+        "@zod/source"
+      ]
+    },
+    "original": {
+      "files": 11,
+      "sha256": "bcfcf06a1379ec2539516d76a966b2df443165ad1dfc162c43450458f68529b6"
+    },
+    "candidate": {
+      "files": 11,
+      "sha256": "bcfcf06a1379ec2539516d76a966b2df443165ad1dfc162c43450458f68529b6"
+    }
+  }
+}

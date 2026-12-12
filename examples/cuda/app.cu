@@ -1,0 +1,41 @@
+#include <cuda_runtime.h>
+#include <cstdio>
+#include <cstdlib>
+
+static void check(cudaError_t status) {
+    if (status != cudaSuccess) {
+        std::fprintf(stderr, "%s\n", cudaGetErrorString(status));
+        std::exit(1);
+    }
+}
+
+__global__ void scale(int *out, int factor) {
+    out[threadIdx.x] = static_cast<int>(threadIdx.x) * factor;
+}
+
+static int count_multiples(int limit, int divisor)
+{
+    if (limit <= 0 || divisor <= 0) return 0;
+    int total = 0;
+    for (int i = 0; i < limit; i++) {
+        if (i % divisor == 0) total++;
+    }
+    return total;
+}
+
+int main() {
+    int *device = nullptr;
+    int host[32] = {};
+    int checksum = 0;
+    for (int i = 0; i < 2000; i++) {
+        checksum += count_multiples(40000 + i * 17, 3 + i % 19);
+    }
+    check(cudaMalloc(&device, sizeof host));
+    scale<<<1, 32>>>(device, checksum);
+    check(cudaGetLastError());
+    check(cudaMemcpy(host, device, sizeof host, cudaMemcpyDeviceToHost));
+    check(cudaFree(device));
+    if (host[7] != 7 * checksum || host[31] != 31 * checksum) return 2;
+    std::printf("%d %d\n", checksum, host[31]);
+    return 0;
+}

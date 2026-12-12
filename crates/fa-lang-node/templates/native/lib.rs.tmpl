@@ -1,0 +1,12 @@
+//! Native versions of hot functions of this project.
+//!
+//! Each function keeps the name and the meaning of the JavaScript original, which stays in the
+//! project as the reference. Pass typed arrays and Buffers, not one element at a time.
+
+use napi_derive::napi;
+
+/// Lets the loader check that the addon is there and works.
+#[napi]
+pub fn fast_anything_ready() -> bool {
+    true
+}

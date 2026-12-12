@@ -1,0 +1,3 @@
+[[workload]]
+name = "catalog"
+run = ["java", "Main.java"]

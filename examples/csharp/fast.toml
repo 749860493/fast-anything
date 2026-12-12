@@ -1,0 +1,5 @@
+[[workload]]
+name = "catalog"
+run = ["dotnet", "run", "-c", "Release"]
+timeout = "180s"
+warmup = 1

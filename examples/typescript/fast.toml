@@ -1,0 +1,10 @@
+[[workload]]
+name = "catalog"
+run = ["node", "main.ts"]
+[checks]
+test = ["node","check.ts"]
+[proof]
+runs = 5
+fuzz = 8
+planted_bugs = 2
+max_memory_growth = "40%"

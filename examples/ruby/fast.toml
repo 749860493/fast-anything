@@ -1,0 +1,5 @@
+[[workload]]
+name = "catalog"
+run = ["ruby","main.rb"]
+[proof]
+runs = 5

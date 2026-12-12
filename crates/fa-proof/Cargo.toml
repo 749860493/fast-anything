@@ -1,0 +1,27 @@
+[package]
+name = "fa-proof"
+description = "fast-anything: the referee (checks, replay, fuzzing, A/B timing, verdict)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+fa-core = { workspace = true }
+fa-sys = { workspace = true }
+fa-stats = { workspace = true }
+anyhow = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+fastrand = { workspace = true }
+regex = { workspace = true }
+similar = { workspace = true }
+rusqlite = { workspace = true }
+blake3 = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }

@@ -1,0 +1,134 @@
+[
+  {
+    "id": "zod",
+    "repo": "colinhacks/zod",
+    "ref": "v4.1.12",
+    "lang": "ts",
+    "hash": "3b946107b6c94b2ac8ff9fb451160c34dc4dd794",
+    "files": 535,
+    "sources": 371,
+    "workload": "Construct and validate numeric enums of four sizes",
+    "expected": "{\"schemas\":128,\"checksum\":2999631808}"
+  },
+  {
+    "id": "date-fns",
+    "repo": "date-fns/date-fns",
+    "ref": "v4.1.0",
+    "lang": "ts",
+    "hash": "313b902b9a72c64501074db9bc2b9897d2db5140",
+    "files": 1727,
+    "sources": 1555,
+    "workload": "Format 32,000 dates with localized calendar tokens",
+    "expected": "225595887"
+  },
+  {
+    "id": "immer",
+    "repo": "immerjs/immer",
+    "ref": "v10.1.1",
+    "lang": "ts",
+    "hash": "e2d222bd4fb26abded04075c936290715e9ee335",
+    "files": 154,
+    "sources": 48,
+    "workload": "Update 2,000 rows in an immutable inventory",
+    "expected": "2000 3500"
+  },
+  {
+    "id": "marked",
+    "repo": "markedjs/marked",
+    "ref": "v15.0.12",
+    "lang": "ts",
+    "hash": "b4eb83bbb48107720d95162ccecf829ba16be91e",
+    "files": 386,
+    "sources": 45,
+    "workload": "Render Markdown with tables, lists and inline links",
+    "expected": "f478d638354d9fe4cd964e69137e6ae7a3fcd52412fbcf08bf35ad449610e7cc"
+  },
+  {
+    "id": "vue",
+    "repo": "vuejs/core",
+    "ref": "v3.5.13",
+    "lang": "ts",
+    "hash": "6eb29d345aa73746207f80c89ee8b37ff7b949c9",
+    "files": 700,
+    "sources": 521,
+    "workload": "Normalize and serialize 85,000 class and style bindings",
+    "expected": "2628325256"
+  },
+  {
+    "id": "tailwind",
+    "repo": "tailwindlabs/tailwindcss",
+    "ref": "v4.1.11",
+    "lang": "ts",
+    "hash": "b24457a9f4101f20a3c3ab8df39debe87564fe8a",
+    "files": 520,
+    "sources": 322,
+    "workload": "Parse, print and split 60,000 CSS values",
+    "expected": "2748011616"
+  },
+  {
+    "id": "lodash",
+    "repo": "lodash/lodash",
+    "ref": "4.17.21",
+    "lang": "js",
+    "hash": "f299b52f39486275a9e6483b60a410e06520c538",
+    "files": 148,
+    "sources": 54,
+    "workload": "Order, deduplicate and group 4,400 sales events",
+    "expected": "530526619"
+  },
+  {
+    "id": "moment",
+    "repo": "moment/moment",
+    "ref": "2.30.1",
+    "lang": "js",
+    "hash": "485d9a7d709bd5f3869a7ad24630cf0746d072dc",
+    "files": 794,
+    "sources": 766,
+    "workload": "Parse, offset and format 16,000 UTC dates",
+    "expected": "2185852794"
+  },
+  {
+    "id": "networkx",
+    "repo": "networkx/networkx",
+    "ref": "networkx-3.5",
+    "lang": "py",
+    "hash": "4fa222d2fb157e1b7f8c753c9f92e5907d1ddeb4",
+    "files": 950,
+    "sources": 673,
+    "workload": "Run 52 weighted shortest-path searches on a 42 by 42 grid",
+    "expected": "1764 6031163"
+  },
+  {
+    "id": "pygments",
+    "repo": "pygments/pygments",
+    "ref": "2.19.1",
+    "lang": "py",
+    "hash": "b583de4794e94b4dc4c2da03a7c29f462482293e",
+    "files": 2678,
+    "sources": 408,
+    "workload": "Highlight Python snippets and hash the emitted HTML",
+    "expected": "b31b8b9b71cfd2d2e71f754e469ece9d6db7373170081d78738df647fc4d80b5"
+  },
+  {
+    "id": "click",
+    "repo": "pallets/click",
+    "ref": "8.1.8",
+    "lang": "py",
+    "hash": "934813e4d421071a1b3db3973c02fe2721359a6e",
+    "files": 147,
+    "sources": 70,
+    "workload": "Parse and invoke a command with options 1,800 times",
+    "expected": "197100"
+  },
+  {
+    "id": "vscode",
+    "repo": "microsoft/vscode",
+    "ref": "1.99.3",
+    "lang": "ts",
+    "hash": "17baf841131aa23349f217ca7c570c76ee87b957",
+    "files": 8177,
+    "sources": 5797,
+    "workload": "Score 16 search terms against 4,367 source paths twice",
+    "expected": "{\"files\":4367,\"matched\":34476,\"checksum\":3373943974}"
+  }
+]

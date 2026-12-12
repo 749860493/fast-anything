@@ -1,0 +1,23 @@
+# The one native crate of this project: a Python extension module written in Rust (PyO3, stable ABI).
+# Build it with `python native/build.py`; fast-anything runs that command in every tree it tests.
+[package]
+name = "fast-native"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+# The Python module is `_fast_native`: it must match the #[pymodule] function in src/lib.rs.
+name = "_fast_native"
+crate-type = ["cdylib"]
+
+[dependencies]
+# abi3-py39: one build works on Python 3.9 and every later version.
+pyo3 = { version = "0.30", features = ["abi3-py39"] }
+
+# Keeps this crate out of any Cargo workspace that happens to be above it.
+[workspace]
+
+[profile.release]
+lto = "thin"
+codegen-units = 1

@@ -1,0 +1,39 @@
+// Builds the native addon in release mode and copies it to native/index.node.
+// Usage: node native/build.mjs
+import { spawnSync } from "node:child_process";
+import { copyFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const cargo = process.platform === "win32" ? "cargo.exe" : "cargo";
+const run = spawnSync(cargo, ["build", "--release", "--message-format=json-render-diagnostics"], {
+  cwd: here,
+  encoding: "utf8",
+  maxBuffer: 256 * 1024 * 1024,
+  stdio: ["ignore", "pipe", "inherit"],
+});
+if (run.error) {
+  console.error(`could not run cargo: ${run.error.message}. Install Rust from https://rustup.rs`);
+  process.exit(1);
+}
+if (run.status !== 0) process.exit(run.status ?? 1);
+
+let artifact = null;
+for (const line of run.stdout.split("\n")) {
+  if (!line.startsWith("{")) continue;
+  let message;
+  try {
+    message = JSON.parse(line);
+  } catch {
+    continue;
+  }
+  if (message.reason !== "compiler-artifact" || !message.target?.crate_types?.includes("cdylib")) continue;
+  artifact = (message.filenames ?? []).find((f) => /\.(dll|so|dylib)$/.test(f)) ?? artifact;
+}
+if (!artifact) {
+  console.error("cargo built nothing that can be loaded: is crate-type = [\"cdylib\"] set in native/Cargo.toml?");
+  process.exit(1);
+}
+copyFileSync(artifact, join(here, "index.node"));
+console.log(`native/index.node built from ${artifact}`);

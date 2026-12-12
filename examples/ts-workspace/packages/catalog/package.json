@@ -1,0 +1,7 @@
+{
+  "name": "@store/catalog",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "exports": "./src/orders.ts"
+}

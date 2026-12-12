@@ -1,0 +1,5 @@
+[[workload]]
+name = "catalog"
+run = ["go","run","."]
+[proof]
+runs = 5

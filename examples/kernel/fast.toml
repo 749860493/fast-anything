@@ -1,0 +1,10 @@
+[[workload]]
+name = "squares"
+run = ["python", "main.py"]
+[checks]
+test = ["python","-c","from kernel import sum_squares as f; assert [f(i) for i in (-5,0,1,3,20)] == [0,0,0,5,2470]"]
+[proof]
+runs = 5
+fuzz = 0
+planted_bugs = 2
+max_memory_growth = "60%"

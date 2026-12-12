@@ -1,34 +1,65 @@
-[package]
-name = "fast-anything"
-version = "1.8.2"
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+default-members = ["crates/fa-worker"]
+
+[workspace.package]
+version = "3.0.0"
 edition = "2024"
-rust-version = "1.88"
-description = "Find the slow 5% of your app, have your coding agent rewrite just that in Rust, and prove it still behaves the same."
+rust-version = "1.100"
 license = "MIT OR Apache-2.0"
-readme = "README.md"
 repository = "https://github.com/EL4CTEO/fast-anything"
-keywords = ["performance", "python", "nodejs", "java", "ai-agents"]
-categories = ["command-line-utilities", "development-tools::profiling"]
-exclude = ["examples/*/.fast", "examples/*/bin", "examples/*/obj", ".github", "docs/assets"]
 
-[[bin]]
-name = "fast-anything"
-path = "src/main.rs"
-
-[dependencies]
+[workspace.dependencies]
+# internal
+fa-core = { path = "crates/fa-core" }
+fa-sys = { path = "crates/fa-sys" }
+fa-stats = { path = "crates/fa-stats" }
+fa-graph = { path = "crates/fa-graph" }
+fa-lang-python = { path = "crates/fa-lang-python" }
+fa-lang-node = { path = "crates/fa-lang-node" }
+fa-detect = { path = "crates/fa-detect" }
+fa-measure = { path = "crates/fa-measure" }
+fa-proof = { path = "crates/fa-proof" }
+# external (one version for the whole workspace)
 anyhow = "1.0.105"
-clap = { version = "4.6.10", features = ["derive"] }
-fs2 = "0.4.3"
-libloading = "0.9.1"
-serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.154"
-tree-sitter = "0.26.9"
-tree-sitter-swift = "0.7.4"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+toml = "1.2.3"
+rusqlite = { version = "0.44.0", features = ["bundled"] }
+tree-sitter = "0.27.2"
+tree-sitter-python = "0.25.0"
+tree-sitter-javascript = "0.25.0"
+tree-sitter-typescript = "0.23.2"
+rayon = "1.12.0"
+blake3 = "1.8.9"
+ignore = "0.4.35"
+globset = "0.4.22"
+regex = "1.13.2"
+fs4 = "1.1.1"
+similar = "3.2.1"
+which = "8.0.7"
+fastrand = "2.5.0"
+tempfile = "3.27.0"
+libc = "0.2"
+windows-sys = "0.101.0"
 
-[target.'cfg(unix)'.dependencies]
-libc = "0.2.191"
+[workspace.lints.rust]
+unsafe_code = "deny"
+missing_debug_implementations = "warn"
+
+[workspace.lints.clippy]
+unwrap_used = "warn"
+expect_used = "warn"
+dbg_macro = "deny"
+todo = "warn"
+cast_possible_truncation = "warn"
+fn_params_excessive_bools = "warn"
+
+[profile.dev]
+debug = "line-tables-only"
 
 [profile.release]
-lto = "fat"
+lto = "thin"
 codegen-units = 1
 strip = true

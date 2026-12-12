@@ -1,0 +1,262 @@
+//! fast-anything: the code map (tree-sitter index of symbols, calls, imports and effects).
+//!
+//! The map answers "what is in this repository and how does it connect" for Python, JavaScript and
+//! TypeScript:
+//!
+//! - [`discover`] lists the project's source files;
+//! - [`index_file`] turns one file's text into a [`FileIndex`] (pure: no knowledge of other files);
+//! - [`resolve`] connects imports and calls across files;
+//! - [`build`] does all of that for a project, in parallel, reusing every file whose content hash
+//!   did not change since the previous map;
+//! - [`excerpt`] quotes a symbol's source for a brief;
+//! - [`plant_bugs`] makes small wrong versions of one function, for the referee's control;
+//! - [`diff_trees`] says which functions a candidate changed.
+//!
+//! # Conventions in the data
+//!
+//! The contract in `fa_core::graph` has fixed fields, so a few facts ride in existing ones:
+//!
+//! - The last entry of `FileIndex::imports` is not an import: it carries what the walkers learned
+//!   about base classes, local names, instance types and default exports, plus the extractor version
+//!   (see [`is_fact_import`]). Skip it when listing imports.
+//! - `Import::names` entries read `orig as alias` when a name is renamed, `* as ns` when a module
+//!   is bound to a name (`import numpy as np`, `import * as fs from "fs"`, `const fs = require("fs")`),
+//!   `default as x` for a default import and `*` for a star import.
+//! - A JavaScript re-export (`export { a as b } from "./x"`, `export * from "./y"`) is an `Import`
+//!   whose names start with `export `: `export a as b`, `export *`, `export * as ns`.
+//! - Smells follow the spec's rules, with these precision choices: `IoInLoop` counts every call
+//!   classified as io (print, logging and file writes too); `DeepCopyInLoop` and `SortInLoop` do not
+//!   look at the argument; `RecursionWithoutMemo` wants two calls to the function itself whose
+//!   arguments step a parameter (`n - 1`, `n - 2`); `RepeatedWork` on a function without parameters
+//!   needs a loop, a returned value, no io and no call but pure builtins and methods of its own
+//!   values; `HeavyTopLevelImport` fires for any non-relative, non-type-only module that exactly
+//!   one function uses and nothing runs at load time.
+//! - The evidence strings in `Effects` are source text: a mutated parameter is listed as the
+//!   target was written (`items.append`, `cfg.depth`, `rows[i]`).
+
+mod facts;
+mod heavy;
+mod js;
+mod model;
+mod mutate;
+mod py;
+mod smells;
+mod tables;
+mod text;
+mod treediff;
+
+mod build;
+mod discover;
+mod excerpt;
+mod resolve;
+
+pub use build::{Built, IndexReport, build, build_matching};
+pub use discover::{IndexOptions, discover};
+pub use excerpt::excerpt;
+pub use facts::is_fact_import;
+pub use mutate::{Mutant, plant_bugs};
+pub use resolve::resolve;
+pub use treediff::{ChangeKind, SymbolChange, TreeDiff, diff_trees};
+
+use fa_core::graph::FileIndex;
+use fa_core::lang::Language;
+use std::cell::RefCell;
+use tree_sitter::{Node, Parser, Tree};
+
+/// Trees nested deeper than this are indexed on a thread with a big stack.
+const DEEP_TREE: usize = 90;
+/// Trees nested deeper than this are not analysed (generated code); the file counts one parse error.
+const MAX_TREE_DEPTH: usize = 4000;
+
+#[derive(Default)]
+struct Parsers {
+    python: Option<Parser>,
+    javascript: Option<Parser>,
+    typescript: Option<Parser>,
+    tsx: Option<Parser>,
+}
+
+thread_local! {
+    /// One parser per grammar per thread: creating a parser per file would dominate the run time.
+    static PARSERS: RefCell<Parsers> = RefCell::new(Parsers::default());
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Grammar {
+    Python,
+    JavaScript,
+    TypeScript,
+    Tsx,
+}
+
+fn grammar_for(path: &str, language: Language) -> Grammar {
+    match language {
+        Language::Python => Grammar::Python,
+        Language::JavaScript => Grammar::JavaScript,
+        Language::TypeScript => {
+            if path.to_ascii_lowercase().ends_with(".tsx") {
+                Grammar::Tsx
+            } else {
+                Grammar::TypeScript
+            }
+        }
+    }
+}
+
+fn make_parser(g: Grammar) -> Option<Parser> {
+    let mut p = Parser::new();
+    let lang: tree_sitter::Language = match g {
+        Grammar::Python => tree_sitter_python::LANGUAGE.into(),
+        Grammar::JavaScript => tree_sitter_javascript::LANGUAGE.into(),
+        Grammar::TypeScript => tree_sitter_typescript::LANGUAGE_TYPESCRIPT.into(),
+        Grammar::Tsx => tree_sitter_typescript::LANGUAGE_TSX.into(),
+    };
+    p.set_language(&lang).ok()?;
+    Some(p)
+}
+
+fn parse(text: &str, g: Grammar) -> Option<Tree> {
+    PARSERS.with(|cell| {
+        let mut parsers = cell.borrow_mut();
+        let slot = match g {
+            Grammar::Python => &mut parsers.python,
+            Grammar::JavaScript => &mut parsers.javascript,
+            Grammar::TypeScript => &mut parsers.typescript,
+            Grammar::Tsx => &mut parsers.tsx,
+        };
+        if slot.is_none() {
+            *slot = make_parser(g);
+        }
+        slot.as_mut()?.parse(text, None)
+    })
+}
+
+/// The syntax tree of a file's text (a leading byte-order mark is not part of it), for the callers
+/// that need the tree itself.
+pub(crate) fn parse_tree(path: &str, text: &str, language: Language) -> Option<Tree> {
+    parse(text.strip_prefix('\u{feff}').unwrap_or(text), grammar_for(path, language))
+}
+
+/// ERROR and MISSING nodes, and how deep the tree goes.
+fn tree_stats(root: Node<'_>) -> (u32, usize) {
+    let mut errors = 0u32;
+    let mut max_depth = 0usize;
+    let mut depth = 0usize;
+    let mut cursor = root.walk();
+    loop {
+        let node = cursor.node();
+        if node.is_error() || node.is_missing() {
+            errors += 1;
+        }
+        max_depth = max_depth.max(depth);
+        // Subtrees without errors cannot hold any: only the depth still needs them.
+        if cursor.goto_first_child() {
+            depth += 1;
+            continue;
+        }
+        loop {
+            if cursor.goto_next_sibling() {
+                break;
+            }
+            if !cursor.goto_parent() {
+                return (errors, max_depth);
+            }
+            depth = depth.saturating_sub(1);
+        }
+    }
+}
+
+/// What the walkers return for one file: symbols, imports and where each function sits.
+type Extracted = (Vec<fa_core::graph::Symbol>, Vec<fa_core::graph::Import>, Vec<model::FnSpan>);
+
+fn extract(root: Node<'_>, text: &str, language: Language) -> Extracted {
+    match language {
+        Language::Python => py::extract(root, text),
+        Language::JavaScript | Language::TypeScript => js::extract(root, text),
+    }
+}
+
+/// Runs the extraction on the current thread, or on a thread with a big stack for deep trees.
+fn extract_guarded(tree: &Tree, text: &str, language: Language, depth: usize) -> Option<Extracted> {
+    let run =
+        || std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| extract(tree.root_node(), text, language))).ok();
+    if depth <= DEEP_TREE {
+        return run();
+    }
+    if depth > MAX_TREE_DEPTH {
+        return None;
+    }
+    std::thread::scope(|s| {
+        std::thread::Builder::new()
+            .stack_size(256 * 1024 * 1024)
+            .spawn_scoped(s, run)
+            .ok()
+            .and_then(|h| h.join().ok())
+            .flatten()
+    })
+}
+
+/// A parsed file with the places of its functions, for the code that works on the text itself.
+pub(crate) struct Parsed<'a> {
+    pub tree: Tree,
+    /// The text that was parsed: the file without its byte-order mark. Every byte offset is into it.
+    pub src: &'a str,
+    /// Syntax errors tree-sitter recovered from.
+    pub errors: u32,
+    /// How deep the tree goes.
+    pub depth: usize,
+    pub spans: Vec<model::FnSpan>,
+}
+
+/// Parses a file and finds where each of its functions sits. `None` when the parser gives up or the
+/// tree is too deep to be analysed (generated code).
+pub(crate) fn parse_with_spans<'a>(path: &str, text: &'a str, language: Language) -> Option<Parsed<'a>> {
+    let src = text.strip_prefix('\u{feff}').unwrap_or(text);
+    let tree = parse(src, grammar_for(path, language))?;
+    let (errors, depth) = tree_stats(tree.root_node());
+    let (_, _, spans) = extract_guarded(&tree, src, language, depth)?;
+    Some(Parsed { tree, src, errors, depth, spans })
+}
+
+/// Indexes one file: its symbols, imports, calls, loops, effects and smells.
+///
+/// Pure: it knows nothing about other files, so `Import::resolved` and `CallSite::resolved` stay
+/// empty until [`resolve`] runs. Broken source never panics: the parser recovers, `parse_errors`
+/// counts what it could not read, and the index is best-effort. A leading byte-order mark and CRLF
+/// line ends are fine. `path` is relative to the project root (backslashes are turned into slashes).
+pub fn index_file(path: &str, text: &str, language: Language) -> FileIndex {
+    let path = fa_core::norm_path(path);
+    let hash = text::hash16(text.as_bytes());
+    let body = text.strip_prefix('\u{feff}').unwrap_or(text);
+    let lines = text::u32_of(body.lines().count());
+    let mut index = FileIndex {
+        path: path.clone(),
+        language,
+        hash,
+        lines,
+        parse_errors: 0,
+        symbols: Vec::new(),
+        imports: Vec::new(),
+    };
+    let Some(tree) = parse(body, grammar_for(&path, language)) else {
+        index.parse_errors = 1;
+        index.imports.push(facts::Facts::default().into_import());
+        return index;
+    };
+    let (errors, depth) = tree_stats(tree.root_node());
+    index.parse_errors = errors;
+    match extract_guarded(&tree, body, language, depth) {
+        Some((symbols, imports, _)) => {
+            index.symbols = symbols;
+            index.imports = imports;
+        }
+        None => index.parse_errors = index.parse_errors.max(1),
+    }
+    if !index.imports.iter().any(is_fact_import) {
+        index.imports.push(facts::Facts::default().into_import());
+    }
+    index
+}
+
+#[cfg(test)]
+mod tests;

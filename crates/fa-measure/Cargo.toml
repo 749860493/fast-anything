@@ -1,0 +1,23 @@
+[package]
+name = "fa-measure"
+description = "fast-anything: runs workloads under the probes and builds profiles and captures"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+fa-core = { workspace = true }
+fa-sys = { workspace = true }
+anyhow = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+regex = { workspace = true }
+fastrand = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }

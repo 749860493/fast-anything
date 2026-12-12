@@ -1,0 +1,263 @@
+{
+  "schema": 1,
+  "project": "vuejs/core",
+  "ref": "v3.5.13",
+  "commit": "6eb29d345aa73746207f80c89ee8b37ff7b949c9",
+  "driverSha256": "4108201f871bf07e6fa7432a6c0e42f61a0f743292f73c5ab3e5ff0381be4d79",
+  "mode": "quick",
+  "node": "v26.14.0",
+  "focus": {
+    "file": "packages/shared/src/normalizeProp.ts",
+    "line": 31,
+    "name": "parseStringStyle"
+  },
+  "implementation": "builtin",
+  "change": {
+    "id": "split-remainder",
+    "strategy": "algorithm",
+    "title": "Split at the first \":\"",
+    "line": 38,
+    "reason": "Use a literal search inside the loop. Preserve the captured suffix, missing separators and trailing empty field. Check for callers relying on global RegExp match state."
+  },
+  "patchSha256": "33e4561fc804461ff05767591cb259ec7f0ec014a2bd5736ae6feaaec233ed4b",
+  "verifiedAt": "2026-12-11T23:27:26.383Z",
+  "initial": [
+    {
+      "status": "rejected",
+      "patchSha256": "33e4561fc804461ff05767591cb259ec7f0ec014a2bd5736ae6feaaec233ed4b"
+    },
+    {
+      "status": "inconclusive",
+      "timing": {
+        "after": 0.3691731,
+        "before": 0.4225214,
+        "high": 1.3067544737143633,
+        "low": 0.9959027726756953,
+        "memoryRatio": 0.9951707485339772,
+        "minGain": 0.03,
+        "noise": 0.23623466332488485,
+        "samples": {
+          "base": [
+            0.363691,
+            0.4225214,
+            0.4824186,
+            0.444218,
+            0.4905398,
+            0.4561518,
+            0.411744,
+            0.3699356,
+            0.3903907
+          ],
+          "control": [
+            0.3528113,
+            0.3871533,
+            0.3689848,
+            0.4661236,
+            0.3700395,
+            0.4303692,
+            0.4161094,
+            0.3813854,
+            0.4463839
+          ],
+          "trial": [
+            0.3510696,
+            0.3691731,
+            0.355194,
+            0.4268005,
+            0.4145055,
+            0.3729429,
+            0.3512025,
+            0.3919968,
+            0.345861
+          ]
+        },
+        "speedup": 1.144507549439545
+      },
+      "patchSha256": "33e4561fc804461ff05767591cb259ec7f0ec014a2bd5736ae6feaaec233ed4b"
+    }
+  ],
+  "verdict": "inconclusive",
+  "timing": {
+    "after": 0.3602244,
+    "before": 0.3861615,
+    "high": 1.1792888038994835,
+    "low": 1.0166599017899067,
+    "memoryRatio": 0.9895883610287527,
+    "minGain": 0.03,
+    "noise": 0.09733582640127736,
+    "samples": {
+      "base": [
+        0.4498605,
+        0.3921648,
+        0.3986517,
+        0.3771002,
+        0.3834315,
+        0.3805431,
+        0.5143431,
+        0.3926356,
+        0.4359365,
+        0.3861615,
+        0.4253986,
+        0.4274311,
+        0.4475374,
+        0.3655483,
+        0.3727294,
+        0.3554578,
+        0.3669407,
+        0.4216683,
+        0.3832269,
+        0.3496053,
+        0.3610246
+      ],
+      "control": [
+        0.4096643,
+        0.3633667,
+        0.3806372,
+        0.4411309,
+        0.4027307,
+        0.3724276,
+        0.3944174,
+        0.3968831,
+        0.3714325,
+        0.42582,
+        0.3933621,
+        0.4157589,
+        0.6242725,
+        0.3579565,
+        0.38078,
+        0.3609678,
+        0.3476434,
+        0.3842655,
+        0.3948146,
+        0.350524,
+        0.3820075
+      ],
+      "trial": [
+        0.3658183,
+        0.3516956,
+        0.3560236,
+        0.4314455,
+        0.376947,
+        0.3928646,
+        0.3588576,
+        0.3602244,
+        0.3494893,
+        0.4184201,
+        0.3634919,
+        0.4766832,
+        0.7145115,
+        0.3607247,
+        0.3369025,
+        0.3519649,
+        0.3341279,
+        0.456574,
+        0.3325574,
+        0.350261,
+        0.3353824
+      ]
+    },
+    "speedup": 1.072002618367884
+  },
+  "replay": {
+    "buildFlags": [
+      "__DEV__"
+    ],
+    "caught": 3,
+    "generated": 8,
+    "heldOut": 4,
+    "mutants": 3,
+    "recorded": 22,
+    "skipped": 0,
+    "targets": [
+      {
+        "counts": {
+          "buildFlags": [
+            "__DEV__"
+          ],
+          "caught": 3,
+          "generated": 8,
+          "heldOut": 4,
+          "mutants": 3,
+          "recorded": 22,
+          "skipped": 0,
+          "witnesses": 30
+        },
+        "runtime": "packages/shared/src/normalizeProp.ts::parseStringStyle",
+        "source": "packages/shared/src/normalizeProp.ts::parseStringStyle"
+      }
+    ],
+    "witnesses": 30
+  },
+  "upstream": {
+    "packages": {
+      "@seriousme/openapi-schema-validator": "2.5.0",
+      "@web-std/file": "3.0.3",
+      "recheck": "4.5.0",
+      "jsdom": "25.0.0",
+      "vitest": "2.1.9"
+    },
+    "scope": "__tests__/**/*.spec.ts",
+    "original": {
+      "files": 5,
+      "tests": 57,
+      "passed": 57,
+      "failed": 0,
+      "skipped": 0,
+      "testNamesSha256": "2b66ef767860fbb7ba8f932904d520fb6d5943d747270559b364b1d3953ed7c8"
+    },
+    "candidate": {
+      "files": 5,
+      "tests": 57,
+      "passed": 57,
+      "failed": 0,
+      "skipped": 0,
+      "testNamesSha256": "2b66ef767860fbb7ba8f932904d520fb6d5943d747270559b364b1d3953ed7c8"
+    }
+  },
+  "differential": [
+    {
+      "mode": "production",
+      "count": 25014,
+      "hash": "c747c679c6388ce7fc6f417c421a6739c2ac18f0f6d6aeb38c82874ea0abcbff"
+    },
+    {
+      "mode": "development",
+      "count": 25014,
+      "hash": "c747c679c6388ce7fc6f417c421a6739c2ac18f0f6d6aeb38c82874ea0abcbff"
+    }
+  ],
+  "types": {
+    "compiler": "7.0.2",
+    "entrypoints": [
+      "packages/global.d.ts",
+      "packages/shared/src/normalizeProp.ts"
+    ],
+    "compilerOptions": {
+      "module": "esnext",
+      "moduleResolution": "bundler",
+      "target": "es2016",
+      "lib": [
+        "es2016",
+        "dom"
+      ],
+      "strict": true,
+      "isolatedModules": true,
+      "noUnusedLocals": true,
+      "types": [],
+      "noEmitOnError": true,
+      "declaration": true,
+      "emitDeclarationOnly": true,
+      "skipLibCheck": true,
+      "isolatedDeclarations": true,
+      "useDefineForClassFields": false
+    },
+    "original": {
+      "files": 3,
+      "sha256": "2383cda7889fcbcb4566a394af63aa7aa181b2771ae5e92f6dd0c3e2d1865a1e"
+    },
+    "candidate": {
+      "files": 3,
+      "sha256": "2383cda7889fcbcb4566a394af63aa7aa181b2771ae5e92f6dd0c3e2d1865a1e"
+    }
+  }
+}

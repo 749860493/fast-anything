@@ -1,0 +1,206 @@
+{
+  "schema": 1,
+  "project": "vuejs/core",
+  "ref": "v3.5.13",
+  "commit": "6eb29d345aa73746207f80c89ee8b37ff7b949c9",
+  "driverSha256": "4108201f871bf07e6fa7432a6c0e42f61a0f743292f73c5ab3e5ff0381be4d79",
+  "mode": "quick",
+  "node": "v26.14.0",
+  "focus": {
+    "file": "packages/shared/src/normalizeProp.ts",
+    "line": 31,
+    "name": "parseStringStyle"
+  },
+  "implementation": "custom",
+  "change": {
+    "strategy": "algorithm",
+    "kind": "custom"
+  },
+  "patchSha256": "e85739a900c010e64976985f528cd868f4f8246453fd368adf5fdb878cb1d4ce",
+  "verifiedAt": "2026-12-11T23:32:14.669Z",
+  "initial": [],
+  "verdict": "keep",
+  "timing": {
+    "after": 0.3220008,
+    "before": 0.3633604,
+    "high": 1.1474293022955204,
+    "low": 1.1054088098445907,
+    "memoryRatio": 0.9851474936395517,
+    "minGain": 0.03,
+    "noise": 0.029456628607965607,
+    "samples": {
+      "base": [
+        0.36281,
+        0.4458984,
+        0.4047609,
+        0.3655253,
+        0.359224,
+        0.3536525,
+        0.3744482,
+        0.3512213,
+        0.3528374,
+        0.3564785,
+        0.358219,
+        0.364373,
+        0.3630561,
+        0.3633604,
+        0.4121778,
+        0.3653172,
+        0.3504796,
+        0.3765184,
+        0.371048,
+        0.3687608,
+        0.3552998
+      ],
+      "control": [
+        0.4001474,
+        0.3611744,
+        0.3669692,
+        0.348903,
+        0.3630815,
+        0.3596264,
+        0.3537799,
+        0.3500613,
+        0.3548641,
+        0.3531744,
+        0.3612283,
+        0.4401504,
+        0.4251862,
+        0.3604492,
+        0.3686218,
+        0.3606129,
+        0.3548844,
+        0.3515244,
+        0.3553673,
+        0.3793463,
+        0.3685374
+      ],
+      "trial": [
+        0.3205912,
+        0.3343387,
+        0.311787,
+        0.3186303,
+        0.3164715,
+        0.3302913,
+        0.3191772,
+        0.3141885,
+        0.3194746,
+        0.3219149,
+        0.3260407,
+        0.3220008,
+        0.3407474,
+        0.3372078,
+        0.3240602,
+        0.3284597,
+        0.3155231,
+        0.3218583,
+        0.3235344,
+        0.3233733,
+        0.3441032
+      ]
+    },
+    "speedup": 1.1284456436133077
+  },
+  "replay": {
+    "buildFlags": [
+      "__DEV__"
+    ],
+    "caught": 3,
+    "generated": 8,
+    "heldOut": 4,
+    "mutants": 3,
+    "recorded": 22,
+    "skipped": 0,
+    "targets": [
+      {
+        "counts": {
+          "buildFlags": [
+            "__DEV__"
+          ],
+          "caught": 3,
+          "generated": 8,
+          "heldOut": 4,
+          "mutants": 3,
+          "recorded": 22,
+          "skipped": 0,
+          "witnesses": 30
+        },
+        "runtime": "packages/shared/src/normalizeProp.ts::parseStringStyle",
+        "source": "packages/shared/src/normalizeProp.ts::parseStringStyle"
+      }
+    ],
+    "witnesses": 30
+  },
+  "upstream": {
+    "packages": {
+      "@seriousme/openapi-schema-validator": "2.5.0",
+      "@web-std/file": "3.0.3",
+      "recheck": "4.5.0",
+      "jsdom": "25.0.0",
+      "vitest": "2.1.9"
+    },
+    "scope": "__tests__/**/*.spec.ts",
+    "original": {
+      "files": 5,
+      "tests": 57,
+      "passed": 57,
+      "failed": 0,
+      "skipped": 0,
+      "testNamesSha256": "2b66ef767860fbb7ba8f932904d520fb6d5943d747270559b364b1d3953ed7c8"
+    },
+    "candidate": {
+      "files": 5,
+      "tests": 57,
+      "passed": 57,
+      "failed": 0,
+      "skipped": 0,
+      "testNamesSha256": "2b66ef767860fbb7ba8f932904d520fb6d5943d747270559b364b1d3953ed7c8"
+    }
+  },
+  "differential": [
+    {
+      "mode": "production",
+      "count": 25014,
+      "hash": "c747c679c6388ce7fc6f417c421a6739c2ac18f0f6d6aeb38c82874ea0abcbff"
+    },
+    {
+      "mode": "development",
+      "count": 25014,
+      "hash": "c747c679c6388ce7fc6f417c421a6739c2ac18f0f6d6aeb38c82874ea0abcbff"
+    }
+  ],
+  "types": {
+    "compiler": "7.0.2",
+    "entrypoints": [
+      "packages/global.d.ts",
+      "packages/shared/src/normalizeProp.ts"
+    ],
+    "compilerOptions": {
+      "module": "esnext",
+      "moduleResolution": "bundler",
+      "target": "es2016",
+      "lib": [
+        "es2016",
+        "dom"
+      ],
+      "strict": true,
+      "isolatedModules": true,
+      "noUnusedLocals": true,
+      "types": [],
+      "noEmitOnError": true,
+      "declaration": true,
+      "emitDeclarationOnly": true,
+      "skipLibCheck": true,
+      "isolatedDeclarations": true,
+      "useDefineForClassFields": false
+    },
+    "original": {
+      "files": 3,
+      "sha256": "2383cda7889fcbcb4566a394af63aa7aa181b2771ae5e92f6dd0c3e2d1865a1e"
+    },
+    "candidate": {
+      "files": 3,
+      "sha256": "2383cda7889fcbcb4566a394af63aa7aa181b2771ae5e92f6dd0c3e2d1865a1e"
+    }
+  }
+}

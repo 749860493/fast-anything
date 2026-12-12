@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 585 64" role="img" aria-label="fast-anything">
+  <g transform="matrix(1 0 -0.25 1 14.75 0)" stroke-linejoin="round" stroke-width="2">
+    <path d="M3 5H48V19H3Z" fill="#F3F0E7" stroke="#F3F0E7" fill-rule="evenodd"/>
+    <path d="M3 25H32V39H3Z" fill="#F3F0E7" stroke="#F3F0E7" fill-rule="evenodd"/>
+    <path d="M3 45H17V59H3Z" fill="#FF6A2B" stroke="#FF6A2B" fill-rule="evenodd"/>
+    <path transform="translate(53 0)" d="M0 59V11L6 5H36L42 11V59H28V42H14V59ZM14 17H28V30H14Z" fill="#F3F0E7" stroke="#F3F0E7" fill-rule="evenodd"/>
+    <path transform="translate(102 0)" d="M6 5H38V17H14V26H32L38 32V53L32 59H0V47H24V38H6L0 32V11Z" fill="#F3F0E7" stroke="#F3F0E7" fill-rule="evenodd"/>
+    <path transform="translate(146 0)" d="M0 5H38V17H26V59H12V17H0Z" fill="#F3F0E7" stroke="#F3F0E7" fill-rule="evenodd"/>
+    <path transform="translate(202 0)" d="M0 59V11L6 5H36L42 11V59H28V42H14V59ZM14 17H28V30H14Z" fill="#FF6A2B" stroke="#FF6A2B" fill-rule="evenodd"/>
+    <path transform="translate(252 0)" d="M0 59V5H14L32 33V5H46V59H32L14 31V59Z" fill="#FF6A2B" stroke="#FF6A2B" fill-rule="evenodd"/>
+    <path transform="translate(304 0)" d="M0 5H15L22 21L29 5H44L29 36V59H15V36Z" fill="#FF6A2B" stroke="#FF6A2B" fill-rule="evenodd"/>
+    <path transform="translate(353 0)" d="M0 5H38V17H26V59H12V17H0Z" fill="#FF6A2B" stroke="#FF6A2B" fill-rule="evenodd"/>
+    <path transform="translate(398 0)" d="M0 5H14V26H30V5H44V59H30V38H14V59H0Z" fill="#FF6A2B" stroke="#FF6A2B" fill-rule="evenodd"/>
+    <path transform="translate(450 0)" d="M0 5H14V59H0Z" fill="#FF6A2B" stroke="#FF6A2B" fill-rule="evenodd"/>
+    <path transform="translate(472 0)" d="M0 59V5H14L32 33V5H46V59H32L14 31V59Z" fill="#FF6A2B" stroke="#FF6A2B" fill-rule="evenodd"/>
+    <path transform="translate(526 0)" d="M6 5H42V17H14V47H28V40H22V28H42V53L36 59H6L0 53V11Z" fill="#FF6A2B" stroke="#FF6A2B" fill-rule="evenodd"/>
+  </g>
+</svg>

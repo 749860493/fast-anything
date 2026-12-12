@@ -1,0 +1,150 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-vXrEWrdCSTipTHmeD4qhmYLlS1cxDrXWHnHO9xGpusI='; style-src 'unsafe-inline'">
+<title>kernel · Fast Anything</title><style>
+:root{color-scheme:dark;--text:#f4f1ed;--muted:#a19f9d;--line:#343332;--orange:#ff7448;--green:#73e0b7}
+*{box-sizing:border-box}body{margin:0 auto;padding:32px 5vw 80px;max-width:1260px;background:#141516;color:var(--text);font:15px/1.5 system-ui,sans-serif}
+header,section>div:first-child,.row{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+header{padding-bottom:22px;border-bottom:1px solid var(--line);font-size:18px;font-weight:650;letter-spacing:-.7px}b.logo{color:var(--orange);font-size:23px}
+code,.label,small,th,button,td{font:13px/1.5 ui-monospace,Consolas,monospace}
+code{overflow-wrap:anywhere}small,th,.label,p{color:var(--muted)}small,.label,th{font-size:11px;letter-spacing:1.5px;text-transform:uppercase}
+h1{font-size:clamp(34px,6vw,78px);line-height:1.04;letter-spacing:-.065em;margin:12px 0 20px;overflow-wrap:anywhere}h2{font-weight:550;letter-spacing:-.8px;font-size:23px}
+section{margin-top:42px;border-top:1px solid var(--line);padding-top:6px}
+.hero{margin-top:52px;display:grid;grid-template-columns:2fr 1fr;gap:32px;align-items:end}
+em{display:block;color:var(--green);font:600 clamp(42px,8vw,95px)/1 system-ui;letter-spacing:-.07em}
+.badge{color:var(--green)}.badge:before{content:'●  '}.num{color:var(--orange);margin-right:12px}
+.scroll{overflow:auto}table{width:100%;border-collapse:collapse;white-space:nowrap}th,td{text-align:left;padding:14px 15px 14px 0;border-bottom:1px solid #2a2a2a}td{font-size:14px}.good{color:var(--green)}.bad{color:var(--orange)}
+.track{background:#242628;height:10px;overflow:hidden;flex:1;min-width:110px}.track i{display:block;height:100%;background:var(--orange)}
+.row{margin:14px 0}.row code{width:32%;min-width:180px}.row span{font:13px ui-monospace,monospace;width:80px;text-align:right}
+details{border-bottom:1px solid var(--line);padding:16px 0}summary{cursor:pointer}summary:hover,button:hover{color:white}button{background:transparent;color:var(--muted);border:1px solid #444;border-radius:6px;padding:5px 12px;cursor:pointer}
+html{scroll-padding-top:18px}nav{display:flex;gap:8px 24px;flex-wrap:wrap;margin-top:18px}
+nav a{font-size:14px;color:var(--muted);text-decoration:none;padding:4px 0;border-bottom:1px solid var(--line)}
+nav a:hover,nav a:focus-visible{color:var(--text);border-color:var(--orange)}
+.hero>div{min-width:0}.hero h1{font-size:clamp(32px,5vw,68px)}.hero em{font-size:clamp(38px,6vw,78px)}
+.hero .neutral{color:var(--text)}.hero .tentative,.tentative{color:#f7bd63}.hero .stopped{color:#ff936d}
+.hero p{margin:8px 0 0}.hero .command{display:block;color:#ceccc5}
+code,td,em{font-variant-numeric:tabular-nums}.verdict{font-weight:550}
+#trials{scroll-margin:15px}.raw{word-spacing:3px;font-size:13px}.raw strong{font-family:system-ui;word-spacing:normal;color:var(--text)}
+.result-note{color:var(--text);font-size:15px;margin-top:0}
+[hidden]{display:none!important}
+#stack{display:flex;flex-direction:column-reverse;gap:2px;min-height:42px}.level{position:relative;height:29px}.frame{position:absolute;height:29px;overflow:hidden;white-space:nowrap;padding:5px 7px;border-radius:3px;text-align:left;background:#e26036;color:#1b100b;border:none}.frame:hover,.frame:focus{filter:brightness(1.2);color:#161616}
+footer{margin-top:50px;color:#94918f;font:12px ui-monospace,monospace}p{overflow-wrap:anywhere}
+
+:root{--text:#f3f0e7;--orange:#ff6a2b;--muted:#aaa9a4}
+header svg{width:205px;max-width:60vw;height:auto}
+.results{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:22px;border-block:1px solid var(--line);margin:28px 0;padding:24px 0}
+.results strong{display:block;color:var(--text);font-size:15px;margin-top:8px;font-weight:540;overflow-wrap:anywhere}
+article{margin:18px 0;padding:3px 0 3px 16px;border-left:2px solid var(--orange);overflow-wrap:anywhere}
+article>code{color:var(--text);font-size:14px}article div{color:var(--muted);font-size:14px}
+article p{margin:6px 0;color:var(--text)}article .tested{color:var(--green)}
+:focus-visible{outline:2px solid var(--orange);outline-offset:3px}
+@media(max-width:850px){.results{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:550px){.results{gap:15px;margin:18px 0;padding:16px 0}.results strong{font-size:14px;margin-top:3px}
+nav{gap:6px 16px}.hero p{font-size:14px}section{margin-top:30px}
+header{gap:8px;padding-bottom:15px}.results small{font-size:10px}}
+@media(max-width:320px){.results{grid-template-columns:1fr}}
+@media print{nav{display:none}body{background:white;color:black}header svg{background:#121212;padding:10px}p,small,th,code,.results strong,article>code,article p,article div{color:#222}section{break-inside:avoid}button{display:none}.track{print-color-adjust:exact}}
+
+@media(max-width:700px){.hero{grid-template-columns:1fr;margin-top:28px;gap:22px}.hero h1{font-size:clamp(29px,8vw,42px)}.row code{width:100%}header small{font-size:10px}body{padding-top:16px}}
+
+.timing{--plot:#e7e5df;--result:var(--orange)}
+.timing.verified{--result:var(--green)}
+.dist{display:grid;grid-template-columns:9em 1fr 7.2em;align-items:center;gap:6px 18px;font:14px/1.5 ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums;margin:10px 0 16px}
+.dist>strong{text-align:right;font-weight:600}.dist>.accent{color:var(--result)}
+.axis{display:flex;justify-content:space-between;color:var(--muted);font-size:12px}
+.strip{position:relative;height:39px;background:linear-gradient(90deg,var(--line) 1px,transparent 1px) left center/25% 100%;border-right:1px solid var(--line);color:var(--plot)}
+.strip:before{content:'';position:absolute;inset:50% 0 auto;height:1px;background:var(--line)}
+.strip.control{color:var(--muted)}
+.strip i,.strip b{position:absolute;background:currentColor;left:var(--x);transform:translate(-50%,-50%);top:50%}
+.strip i{top:calc(50% + var(--y));width:6px;height:6px;border-radius:50%;opacity:.65}
+.strip b{height:31px;width:2px;box-shadow:0 0 0 2px #141516}
+.gate{display:flex;flex-wrap:wrap;gap:8px 26px;padding-top:16px;border-top:1px solid var(--line)}
+.gate strong{font-weight:550;margin-right:6px}.gate div{display:flex;flex-direction:column;gap:2px;flex:auto}
+.gate small{font-size:10px}.gate strong{font-size:17px;font-variant-numeric:tabular-nums}
+.timing p{font-size:14px}.timing .conclusion{margin:18px 0 0;color:var(--text);line-height:1.55}.timing .conclusion strong{color:var(--result);font-weight:600}
+@media(max-width:640px){.dist{grid-template-columns:6.7em 1fr 6em;gap:10px;font-size:12px}.axis{font-size:10px}
+.gate{display:grid;grid-template-columns:1fr 1fr;gap:15px}.gate strong{font-size:15px}.strip i{height:5px;width:5px}}
+@media print{.timing,.timing.verified{--plot:#222;--result:#24362d}.strip{print-color-adjust:exact}.strip b{box-shadow:0 0 0 2px white}.timing .conclusion{color:#222}}
+</style>
+<header><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 585 64" role="img" aria-label="fast-anything">
+  <g transform="matrix(1 0 -0.25 1 14.75 0)" stroke-linejoin="round" stroke-width="2">
+    <path d="M3 5H48V19H3Z" fill="#F3F0E7" stroke="#F3F0E7" fill-rule="evenodd"/>
+    <path d="M3 25H32V39H3Z" fill="#F3F0E7" stroke="#F3F0E7" fill-rule="evenodd"/>
+    <path d="M3 45H17V59H3Z" fill="#FF6A2B" stroke="#FF6A2B" fill-rule="evenodd"/>
+    <path transform="translate(53 0)" d="M0 59V11L6 5H36L42 11V59H28V42H14V59ZM14 17H28V30H14Z" fill="#F3F0E7" stroke="#F3F0E7" fill-rule="evenodd"/>
+    <path transform="translate(102 0)" d="M6 5H38V17H14V26H32L38 32V53L32 59H0V47H24V38H6L0 32V11Z" fill="#F3F0E7" stroke="#F3F0E7" fill-rule="evenodd"/>
+    <path transform="translate(146 0)" d="M0 5H38V17H26V59H12V17H0Z" fill="#F3F0E7" stroke="#F3F0E7" fill-rule="evenodd"/>
+    <path transform="translate(202 0)" d="M0 59V11L6 5H36L42 11V59H28V42H14V59ZM14 17H28V30H14Z" fill="#FF6A2B" stroke="#FF6A2B" fill-rule="evenodd"/>
+    <path transform="translate(252 0)" d="M0 59V5H14L32 33V5H46V59H32L14 31V59Z" fill="#FF6A2B" stroke="#FF6A2B" fill-rule="evenodd"/>
+    <path transform="translate(304 0)" d="M0 5H15L22 21L29 5H44L29 36V59H15V36Z" fill="#FF6A2B" stroke="#FF6A2B" fill-rule="evenodd"/>
+    <path transform="translate(353 0)" d="M0 5H38V17H26V59H12V17H0Z" fill="#FF6A2B" stroke="#FF6A2B" fill-rule="evenodd"/>
+    <path transform="translate(398 0)" d="M0 5H14V26H30V5H44V59H30V38H14V59H0Z" fill="#FF6A2B" stroke="#FF6A2B" fill-rule="evenodd"/>
+    <path transform="translate(450 0)" d="M0 5H14V59H0Z" fill="#FF6A2B" stroke="#FF6A2B" fill-rule="evenodd"/>
+    <path transform="translate(472 0)" d="M0 59V5H14L32 33V5H46V59H32L14 31V59Z" fill="#FF6A2B" stroke="#FF6A2B" fill-rule="evenodd"/>
+    <path transform="translate(526 0)" d="M6 5H42V17H14V47H28V40H22V28H42V53L36 59H6L0 53V11Z" fill="#FF6A2B" stroke="#FF6A2B" fill-rule="evenodd"/>
+  </g>
+</svg><small>Performance report  &nbsp; / &nbsp;  2026-12-11</small></header>
+<div class="hero"><div><small>kernel &nbsp; / &nbsp; squares</small><h1>sum_squares</h1><code class="command">python main.py</code></div>
+<div><small class="badge">Verified gain</small>
+<em class="">7.35×</em>
+<p>586.7 ms saved per run</p></div></div>
+<div class="results"><div><small>Status</small><strong>Ready for review</strong></div><div><small>Project checks</small><strong>test</strong></div><div><small>Call replay</small><strong>8 calls checked</strong></div><div><small>Peak memory</small><strong>1.00× original</strong></div></div>
+
+<p>Function replay and whole-workload verification.</p>
+
+<nav aria-label="Report sections"><a href="#runtime">Runtime</a>
+<a href="#change">Change</a>
+<a href="#trials">Trial details</a>
+<a href="#opportunities">Where to look</a>
+<a href="#flames">Flame graph</a>
+<a href="#sources">Self time</a></nav>
+<div id="runtime">
+<section class="timing verified"><div><h2><small class="num">01</small>Elapsed time</h2><small>5 runs per series</small></div>
+ <div class="dist"><small>Run</small><div class="axis"><span>34.2 ms</span><span>961.8 ms</span></div><small style="text-align:right">Median</small><span class="">Original</span><div class="strip " role="img" aria-label="Original, 5 measurements, range 580.8 ms to 798.3 ms"><i title="580.8 ms" style="--x:58.922%;--y:0px"></i><i title="607.8 ms" style="--x:61.835%;--y:0px"></i><i title="679.1 ms" style="--x:69.517%;--y:0px"></i><i title="685.8 ms" style="--x:70.240%;--y:-6px"></i><i title="798.3 ms" style="--x:82.368%;--y:0px"></i><b style="--x:69.517%"></b></div><strong class="">679.1 ms</strong><span class="control">Control</span><div class="strip control" role="img" aria-label="Control, 5 measurements, range 565.0 ms to 912.1 ms"><i title="565.0 ms" style="--x:57.223%;--y:0px"></i><i title="709.3 ms" style="--x:72.772%;--y:0px"></i><i title="754.0 ms" style="--x:77.596%;--y:0px"></i><i title="893.8 ms" style="--x:92.662%;--y:0px"></i><i title="912.1 ms" style="--x:94.643%;--y:0px"></i><b style="--x:77.596%"></b></div><strong class="control">754.0 ms</strong><span class="accent">Candidate</span><div class="strip accent" role="img" aria-label="Candidate, 5 measurements, range 83.9 ms to 115.3 ms"><i title="83.9 ms" style="--x:5.357%;--y:0px"></i><i title="90.6 ms" style="--x:6.083%;--y:-6px"></i><i title="92.4 ms" style="--x:6.269%;--y:6px"></i><i title="101.9 ms" style="--x:7.302%;--y:-12px"></i><i title="115.3 ms" style="--x:8.743%;--y:12px"></i><b style="--x:6.269%"></b></div><strong class="accent">92.4 ms</strong></div>
+ <p>Each dot represents one run. The vertical mark shows the median. The control repeats the original to measure natural variation.</p>
+ <div class="gate">
+ <div><small>95% speedup interval</small><strong>5.697× – 8.642×</strong></div>
+ <div><small>Required lower bound</small><strong>&gt; 1.334×</strong></div>
+ <div><small>Control noise</small><strong>33.4%</strong></div>
+ <div><small>Minimum saving</small><strong>3.0%</strong></div>
+ </div><p class="conclusion">The lower bound of <strong>5.697×</strong> cleared the noise threshold.</p></section>
+</div>
+<section id="change"><h2>algorithm</h2><article><code>kernel.py::sum_squares</code><p>Reduce repeated work using a better data structure or a closed form.</p></article></section>
+<section id="opportunities"><h2>Where to look</h2><p>These observations describe the original code.</p><details open><summary>sum_squares &nbsp; · &nbsp; CPU time</summary>
+    <article><code>kernel.py · line 1</code><div>74.4% self time · 7 calls · ~1 distinct argument sets</div>
+    <p>Trace the work in sum_squares and compare the number of passes on small and large inputs.</p><div>Compare outputs and side effects on empty, repeated and boundary inputs.</div></article></details></section>
+<section id="trials" ><div><h2><small class="num">02</small>Trials</h2><small>3 candidates</small></div>
+<div class="scroll"><table><thead><tr><th>ID</th><th>Strategy</th><th>Verdict</th><th>Before</th><th>After</th><th>Speed</th><th>95% interval</th><th>Noise</th><th>RSS ×</th></tr></thead><tbody><tr><td>a1</td><td>python / algorithm</td><td class="verdict good">winner</td><td>679.1 ms</td><td>92.4 ms</td><td>7.35×</td><td>5.70 – 8.64</td><td>33.4%</td><td>1.00</td></tr><tr><td>a2</td><td>cpp / port-cpp</td><td class="verdict good">verified</td><td>609.2 ms</td><td>119.5 ms</td><td>5.10×</td><td>4.94 – 8.88</td><td>42.4%</td><td>1.36</td></tr><tr><td>a3</td><td>rust / port-rust</td><td class="verdict good">verified</td><td>675.5 ms</td><td>99.1 ms</td><td>6.82×</td><td>5.43 – 8.13</td><td>32.3%</td><td>1.35</td></tr></tbody></table></div><details><summary>a1  /  kernel.py::sum_squares  /  python / algorithm</summary><p>gain clears noise and minimum gain</p> <code>8 recorded (2 held out) · 0 generated · 0 skipped · 2/2 planted bugs caught · 0 observed writes · test</code><p class="raw"><strong>Original</strong> · <code>798.3 ms   685.8 ms   580.8 ms   607.8 ms   679.1 ms</code></p><p class="raw"><strong>Control</strong> · <code>893.8 ms   912.1 ms   754.0 ms   565.0 ms   709.3 ms</code></p><p class="raw"><strong>Candidate</strong> · <code>115.3 ms   101.9 ms   83.9 ms   90.6 ms   92.4 ms</code></p></details><details><summary>a2  /  kernel.py::sum_squares  /  cpp / port-cpp</summary><p>gain clears noise and minimum gain</p> <code>8 recorded (2 held out) · 0 generated · 0 skipped · 2/2 planted bugs caught · 0 observed writes · target build, test</code><p class="raw"><strong>Original</strong> · <code>806.9 ms   594.5 ms   1030.2 ms   591.0 ms   609.2 ms</code></p><p class="raw"><strong>Control</strong> · <code>740.6 ms   620.3 ms   873.0 ms   740.1 ms   566.5 ms</code></p><p class="raw"><strong>Candidate</strong> · <code>110.4 ms   119.6 ms   122.9 ms   119.5 ms   90.8 ms</code></p><article><code>kernel.py::sum_squares</code><p>Numeric loop detected. Contiguous numeric data and a C ABI. Check integer widths, ownership and compiler flags.</p></article></details><details><summary>a3  /  kernel.py::sum_squares  /  rust / port-rust</summary><p>gain clears noise and minimum gain</p> <code>8 recorded (2 held out) · 0 generated · 0 skipped · 2/2 planted bugs caught · 0 observed writes · target build, test</code><p class="raw"><strong>Original</strong> · <code>630.9 ms   538.2 ms   725.3 ms   785.1 ms   675.5 ms</code></p><p class="raw"><strong>Control</strong> · <code>619.3 ms   534.8 ms   596.6 ms   729.7 ms   593.5 ms</code></p><p class="raw"><strong>Candidate</strong> · <code>93.6 ms   89.2 ms   109.3 ms   113.4 ms   99.1 ms</code></p><article><code>kernel.py::sum_squares</code><p>Useful for parsing or parallel CPU loops with explicit ownership. Account for copies at the boundary.</p></article></details></section>
+<section id="flames" ><div><h2><small class="num">03</small>Flame graph</h2><div><button id="up">Up</button> <button id="reset">Reset</button></div></div><p>Click a frame to zoom into its callees. Width shows its share of the displayed samples.</p>
+<div id="stack"></div><p id="detail"></p></section>
+<section id="sources"><div><h2><small class="num">04</small>Self time</h2><small>Profiled run</small></div>
+<div class="row"><code>kernel.py::sum_squares</code><div class="track"><i style="width:74.39759736947094%"></i></div><span>805.8 ms</span></div><div class="row"><code>main.py::&lt;module&gt;</code><div class="track"><i style="width:0%"></i></div><span>0.0 ms</span></div></section>
+<footer>mxjf2h7l-f498ca7500 · Observations apply to this workload and these cases. They cannot establish equivalence for all inputs.</footer>
+<script id="samples" type="application/json">[[["\u003cmodule>","sum_squares"],0.8058099000008951],[["_find_and_load","_find_and_load_unlocked","_load_unlocked","FrozenImporter.exec_module","\u003cmodule>","main","execsitecustomize","_find_and_load","_find_and_load_unlocked","_load_unlocked","_LoaderBasics.exec_module","_call_with_frames_removed","_find_and_load","_find_and_load_unlocked","_load_unlocked","FrozenImporter.exec_module","\u003cmodule>","_find_and_load"],0.00261540000064997],[["\u003cmodule>","_find_and_load","_find_and_load_unlocked","_load_unlocked","_LoaderBasics.exec_module","_call_with_frames_removed"],0.0025926999987859745],[["_find_and_load","_find_and_load_unlocked","_load_unlocked","FrozenImporter.exec_module","\u003cmodule>","main","execsitecustomize","_find_and_load","_find_and_load_unlocked","_load_unlocked","_LoaderBasics.exec_module","_call_with_frames_removed","PathFinder.find_spec","PathFinder._get_spec","FileFinder.find_spec","FileFinder._fill_cache"],0.002411900000879541]]</script><script>
+const root={name:'All samples',time:0,kids:new Map()};
+for(const [frames,t] of JSON.parse(document.getElementById('samples').textContent)){
+ let node=root;node.time+=t;
+ for(const name of frames){
+  if(!node.kids.has(name))node.kids.set(name,{name,time:0,kids:new Map(),parent:node});
+  node=node.kids.get(name);node.time+=t;
+ }
+}
+const canvas=document.getElementById('stack'), detail=document.getElementById('detail');
+let current=root;
+function show(node){detail.textContent=node.name+'    /    '+(node.time*1000).toFixed(2)+' ms    /    '+(100*node.time/root.time).toFixed(1)+'% of displayed samples'}
+function draw(n){
+ current=n;canvas.replaceChildren();if(!root.time){detail.textContent='No stack samples available';return}
+ show(n);
+ function frame(node,left,depth){
+  const w=node.time*100/n.time;if(w<0.18)return;
+  if(!canvas.children[depth]){const layer=document.createElement('div');layer.className='level';canvas.append(layer)}
+  const btn=document.createElement('button');btn.className='frame';btn.style.left=left+'%';btn.style.width='calc('+w+'% - 1px)';
+  btn.style.background='hsl('+(12+depth*4%28)+' 85% '+(58+depth%4*4)+'%)';
+  btn.textContent=node.name;btn.title=node.name;btn.onfocus=btn.onmouseenter=()=>show(node);btn.onmouseleave=()=>show(current);btn.onclick=()=>draw(node);
+  canvas.children[depth].append(btn);
+  for(const child of [...node.kids.values()].sort((a,b)=>b.time-a.time)){frame(child,left,depth+1);left+=child.time*100/n.time}
+ }
+ frame(n,0,0)
+}
+document.getElementById('reset').onclick=()=>draw(root);
+document.getElementById('up').onclick=()=>draw(current.parent||root);
+draw(root)
+</script></html>

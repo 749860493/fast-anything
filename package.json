@@ -1,0 +1,86 @@
+{
+  "name": "@el4cteo/fast-anything",
+  "version": "3.0.0",
+  "description": "Find what is slow in a real command, test a fix in a private copy and ship a verified patch. Keep your language or compare a port.",
+  "keywords": [
+    "performance",
+    "optimization",
+    "profiler",
+    "profiling",
+    "benchmark",
+    "speedup",
+    "typescript",
+    "javascript",
+    "nodejs",
+    "python",
+    "rust",
+    "ai-agents",
+    "claude-code",
+    "codex",
+    "mcp",
+    "cli"
+  ],
+  "homepage": "https://fastanything.com/",
+  "bugs": "https://github.com/EL4CTEO/fast-anything/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/EL4CTEO/fast-anything.git"
+  },
+  "type": "module",
+  "license": "MIT OR Apache-2.0",
+  "bin": {
+    "fast-anything": "dist/cli.js"
+  },
+  "engines": {
+    "node": ">=24.14.0"
+  },
+  "files": [
+    "dist",
+    "bin",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE-*",
+    "docs",
+    "skills",
+    ".codex-plugin",
+    ".claude-plugin",
+    ".mcp.json",
+    "examples",
+    "fast-anything.cmd",
+    "CONTRIBUTORS.md"
+  ],
+  "scripts": {
+    "brand": "node scripts/brand.mjs",
+    "build:worker": "node scripts/worker.mjs",
+    "build:ts": "tsc -p tsconfig.json",
+    "build": "npm run build:worker && npm run build:ts",
+    "dev": "node dist/cli.js",
+    "test": "npm run build:ts && node --test --test-concurrency=1 tests/*.test.mjs",
+    "check": "tsc --noEmit -p tsconfig.json",
+    "benchmark": "node scripts/qa/benchmarks.mjs",
+    "benchmark:repos": "node scripts/qa/corpus/run.mjs",
+    "fmt": "prettier --write src tests scripts",
+    "prepack": "npm run build",
+    "test:rust": "cargo test --locked --workspace -- --test-threads=3",
+    "start": "node dist/cli.js"
+  },
+  "dependencies": {
+    "@babel/parser": "8.1.7",
+    "@babel/traverse": "8.1.7",
+    "@babel/types": "8.1.6",
+    "@clack/prompts": "1.9.0",
+    "@jridgewell/trace-mapping": "0.3.31",
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "get-tsconfig": "4.14.7",
+    "smol-toml": "1.9.1",
+    "yaml": "2.9.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@resvg/resvg-js": "2.6.2",
+    "@types/node": "26.6.12",
+    "prettier": "3.10.2",
+    "tsx": "4.23.15",
+    "typescript": "7.0.2"
+  }
+}

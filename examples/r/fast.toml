@@ -1,0 +1,4 @@
+[[workload]]
+name = "dedupe"
+run = ["Rscript", "app.R"]
+timeout = "120s"

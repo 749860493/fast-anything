@@ -1,0 +1,12 @@
+{
+  "name": "@store/report",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "dependencies": {
+    "@store/catalog": "*"
+  },
+  "scripts": {
+    "bench": "node --import tsx src/report.ts"
+  }
+}

@@ -1,0 +1,12 @@
+[[workload]]
+name = "catalog"
+run = ["python", "app.py"]
+
+[checks]
+test = ["python", "check.py"]
+
+[proof]
+runs = 5
+fuzz = 8
+planted_bugs = 2
+max_memory_growth = "40%"

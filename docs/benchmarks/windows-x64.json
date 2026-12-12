@@ -1,0 +1,447 @@
+{
+  "version": "3.0.0-alpha.2",
+  "date": "2026-12-11",
+  "platform": "win32",
+  "arch": "x64",
+  "osRelease": "10.0.26300",
+  "cpu": "Intel(R) Core(TM) i5-10500 CPU @ 3.10GHz",
+  "node": "v26.14.0",
+  "units": "seconds",
+  "results": [
+    {
+      "example": "zod-4.6.7",
+      "targets": [
+        "src/v4/core/util.ts::getEnumValues"
+      ],
+      "level": "replay",
+      "workload": "node bench.mjs",
+      "sourceHash": "38c7bf9b0a9cfbea660ca4a3afaf14bf4b510116fff1681e1f5aa8b54df2ee45",
+      "checks": [
+        "build",
+        "test",
+        "numeric edge cases"
+      ],
+      "replay": {
+        "caught": 3,
+        "generated": 16,
+        "heldOut": 6,
+        "mutants": 3,
+        "recorded": 28,
+        "skipped": 0,
+        "targets": [
+          {
+            "counts": {
+              "caught": 3,
+              "generated": 16,
+              "heldOut": 6,
+              "mutants": 3,
+              "recorded": 28,
+              "skipped": 0,
+              "witnesses": 33
+            },
+            "runtime": "dist/v4/core/util.js::getEnumValues",
+            "source": "src/v4/core/util.ts::getEnumValues"
+          }
+        ],
+        "witnesses": 33
+      },
+      "status": "keep",
+      "reason": "gain clears noise and minimum gain",
+      "timing": {
+        "after": 0.3960952,
+        "before": 0.6765037,
+        "high": 1.7403187797194748,
+        "low": 1.6764647987792214,
+        "memoryRatio": 0.9914797713280563,
+        "minGain": 0.03,
+        "noise": 0.0286204624913039,
+        "samples": {
+          "base": [
+            0.6773623,
+            0.6929314,
+            0.66356,
+            0.6758776,
+            0.6900805,
+            0.7079789,
+            0.6604179,
+            0.6664972,
+            0.6663795,
+            0.6674553,
+            0.6773726,
+            0.6842159,
+            0.6684015,
+            0.6649904,
+            0.6683607,
+            0.6820077,
+            0.6765037,
+            0.7049825,
+            0.6934788,
+            0.6911689,
+            0.6710254
+          ],
+          "control": [
+            0.6816875,
+            0.6880951,
+            0.6919431,
+            0.779563,
+            0.7038047,
+            0.6692149,
+            0.6784907,
+            0.664211,
+            0.6603202,
+            0.683917,
+            0.6638784,
+            0.666418,
+            0.6644895,
+            0.6649272,
+            0.6679884,
+            0.6770703,
+            0.7575376,
+            0.7226106,
+            0.7214015,
+            0.6702518,
+            0.6959358
+          ],
+          "trial": [
+            0.3994084,
+            0.3986964,
+            0.4006255,
+            0.4120206,
+            0.3858974,
+            0.386983,
+            0.3928989,
+            0.3931555,
+            0.3898977,
+            0.3890093,
+            0.3986231,
+            0.384605,
+            0.4008856,
+            0.3998394,
+            0.3949993,
+            0.3993414,
+            0.3893186,
+            0.4927624,
+            0.4314279,
+            0.3874892,
+            0.3960952
+          ]
+        },
+        "speedup": 1.7079320829941895
+      },
+      "previous": [
+        {
+          "status": "inconclusive",
+          "reason": "gain did not clear noise and minimum gain",
+          "timing": {
+            "after": 0.4255994,
+            "before": 0.7414702,
+            "high": 3.6745237471376107,
+            "low": 0.8459545644162378,
+            "memoryRatio": 1.003683950074229,
+            "minGain": 0.03,
+            "noise": 1.0946180316732796,
+            "samples": {
+              "base": [
+                0.6512023,
+                0.6487024,
+                0.6673538,
+                2.1059402,
+                1.3855235000000001,
+                1.2105424,
+                1.9156402,
+                0.7414702,
+                0.7264141
+              ],
+              "control": [
+                0.6615242,
+                0.6520281,
+                0.6810884,
+                1.944887,
+                1.519951,
+                1.9252392,
+                1.5963368,
+                0.6783003,
+                0.6592969
+              ],
+              "trial": [
+                0.3778291,
+                0.3857119,
+                0.3973847,
+                0.5213302,
+                0.8574715,
+                0.8352271,
+                1.0740271,
+                0.4255994,
+                0.3823867
+              ]
+            },
+            "speedup": 1.7421786778834742
+          }
+        }
+      ]
+    },
+    {
+      "example": "ts-invoices",
+      "targets": [
+        "format.ts::formatTotals",
+        "filter.ts::allowedAccounts"
+      ],
+      "level": "replay",
+      "workload": "node report.ts",
+      "sourceHash": "09f227cf91f2a048b649c522fe70dfe7ab022e8dc5663aa5b1e4b71d48e9f092",
+      "checks": [
+        "test"
+      ],
+      "replay": {
+        "caught": 2,
+        "generated": 16,
+        "heldOut": 24,
+        "mutants": 2,
+        "recorded": 120,
+        "skipped": 0,
+        "targets": [
+          {
+            "counts": {
+              "caught": 2,
+              "generated": 8,
+              "heldOut": 8,
+              "mutants": 2,
+              "recorded": 40,
+              "skipped": 0,
+              "witnesses": 40
+            },
+            "runtime": "format.ts::formatTotals",
+            "source": "format.ts::formatTotals"
+          },
+          {
+            "counts": {
+              "caught": 0,
+              "generated": 8,
+              "heldOut": 16,
+              "mutants": 0,
+              "recorded": 80,
+              "skipped": 0,
+              "witnesses": 40
+            },
+            "runtime": "filter.ts::allowedAccounts",
+            "source": "filter.ts::allowedAccounts"
+          }
+        ],
+        "witnesses": 80
+      },
+      "status": "keep",
+      "reason": "gain clears noise and minimum gain",
+      "timing": {
+        "after": 0.2770437,
+        "before": 1.2990447999999999,
+        "high": 5.995302260791574,
+        "low": 3.7285485090959707,
+        "memoryRatio": 0.7396085159479061,
+        "minGain": 0.03,
+        "noise": 0.3548197476252968,
+        "samples": {
+          "base": [
+            1.2990447999999999,
+            1.4550277999999999,
+            1.1829857,
+            1.2214971000000001,
+            1.6363566,
+            2.7565889,
+            1.6350297999999999,
+            1.1732226,
+            1.2288714
+          ],
+          "control": [
+            1.5248542999999999,
+            1.4651693,
+            1.2068246,
+            1.2387126,
+            1.3722539999999999,
+            1.6761267,
+            1.419424,
+            1.2059972,
+            1.1099896
+          ],
+          "trial": [
+            0.3276066,
+            0.4295182,
+            0.2729398,
+            0.2770437,
+            0.256898,
+            0.3466829,
+            0.2790864,
+            0.2384473,
+            0.228066
+          ]
+        },
+        "speedup": 4.688952681472273
+      }
+    },
+    {
+      "example": "typescript",
+      "targets": [
+        "unique.ts::unique"
+      ],
+      "level": "replay",
+      "workload": "node main.ts",
+      "sourceHash": "b4f7de1ad3268edd4c8d2ea99e8bab6eeebda9c6dce822dffe5bb56be0f5fc3d",
+      "checks": [
+        "test"
+      ],
+      "replay": {
+        "caught": 2,
+        "generated": 8,
+        "heldOut": 3,
+        "mutants": 2,
+        "recorded": 17,
+        "skipped": 0,
+        "targets": [
+          {
+            "counts": {
+              "caught": 2,
+              "generated": 8,
+              "heldOut": 3,
+              "mutants": 2,
+              "recorded": 17,
+              "skipped": 0,
+              "witnesses": 25
+            },
+            "runtime": "unique.ts::unique",
+            "source": "unique.ts::unique"
+          }
+        ],
+        "witnesses": 25
+      },
+      "status": "keep",
+      "reason": "gain clears noise and minimum gain",
+      "timing": {
+        "after": 0.1642058,
+        "before": 0.4753432,
+        "high": 3.174586121108812,
+        "low": 2.307179960197548,
+        "memoryRatio": 1.0021362449560882,
+        "minGain": 0.03,
+        "noise": 0.16650736267047217,
+        "samples": {
+          "base": [
+            0.5108193,
+            0.5288232,
+            0.4896161,
+            0.4864738,
+            0.4222227,
+            0.4680714,
+            0.4753432,
+            0.400869,
+            0.4365306
+          ],
+          "control": [
+            0.5702704,
+            0.5758489,
+            0.5237366,
+            0.4464018,
+            0.4534596,
+            0.4793547,
+            0.3976819,
+            0.4082517,
+            0.4511651
+          ],
+          "trial": [
+            0.2121812,
+            0.1830038,
+            0.1806607,
+            0.2175464,
+            0.1542299,
+            0.1638523,
+            0.1423118,
+            0.1514938,
+            0.1642058
+          ]
+        },
+        "speedup": 2.8948015234541042
+      }
+    },
+    {
+      "example": "python",
+      "targets": [
+        "catalog.py::unique"
+      ],
+      "level": "replay",
+      "workload": "python app.py",
+      "sourceHash": "93c901a44a4ce782c836d52ae0706cd434dfe1a841e46fadc11c80fc3f18d4e7",
+      "checks": [
+        "test"
+      ],
+      "replay": {
+        "caught": 2,
+        "generated": 8,
+        "heldOut": 3,
+        "mutants": 2,
+        "recorded": 15,
+        "skipped": 0,
+        "targets": [
+          {
+            "counts": {
+              "caught": 2,
+              "generated": 8,
+              "heldOut": 3,
+              "mutants": 2,
+              "recorded": 15,
+              "skipped": 0,
+              "witnesses": 23
+            },
+            "runtime": "catalog.py::unique",
+            "source": "catalog.py::unique"
+          }
+        ],
+        "witnesses": 23
+      },
+      "status": "keep",
+      "reason": "gain clears noise and minimum gain",
+      "timing": {
+        "after": 0.0882241,
+        "before": 0.7239867,
+        "high": 8.932241398238022,
+        "low": 7.758378473693152,
+        "memoryRatio": 1.0064935064935066,
+        "minGain": 0.03,
+        "noise": 0.1339992246829248,
+        "samples": {
+          "base": [
+            0.7079087,
+            0.7239867,
+            0.7166437,
+            0.7215773,
+            0.8032035,
+            0.7222703,
+            0.7810995,
+            0.8174181,
+            0.7765096
+          ],
+          "control": [
+            0.7335469,
+            0.7390833,
+            0.7023123,
+            0.7015502,
+            0.7276971,
+            0.7495911,
+            0.9415265,
+            0.8275324,
+            0.9727388
+          ],
+          "trial": [
+            0.0874472,
+            0.0860768,
+            0.0871175,
+            0.0878115,
+            0.0882241,
+            0.0930062,
+            0.0903916,
+            0.0980856,
+            0.0977468
+          ]
+        },
+        "speedup": 8.206223696246264
+      }
+    }
+  ]
+}

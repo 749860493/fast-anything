@@ -7,8 +7,7 @@
     {
       "name": "fast-anything",
       "source": "./",
-      "description": "Port your app's hottest functions to Rust and prove they behave the same."
+      "description": "Find measured hotspots, compare in-language fixes with candidate ports, and verify a reviewable patch."
     }
-  ],
-  "description": "fast-anything: port your app's hottest functions to Rust and prove they behave the same."
+  ]
 }
