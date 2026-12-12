@@ -7,4 +7,5 @@ test = ["python","-c","from kernel import sum_squares as f; assert [f(i) for i i
 runs = 5
 fuzz = 0
 planted_bugs = 2
-max_memory_growth = "60%"
+# The original is a bare interpreter of a few megabytes: loading ctypes and the library is a big share of that.
+max_memory_growth = "150%"

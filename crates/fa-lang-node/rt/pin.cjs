@@ -491,6 +491,8 @@ let nextTimerId = 1;
 let queued = 0; // timers waiting to fire
 let stale = 0; // entries of the heap that no longer count (cancelled or armed again)
 let pumping = false;
+let settle = 0; // turns the pump still gives to immediates before it fires a timer
+let resettled = 0; // how often a new timer put the pump off since the last timer fired
 
 const before = (x, y) => x.due < y.due || (x.due === y.due && x.seq < y.seq);
 
@@ -695,28 +697,45 @@ function installPendingTracking() {
 }
 
 /**
- * Makes sure the queue is being worked through: only while an operation is running and a timer is waiting. The first
- * hop after a timer request allows two turns for nested immediates queued alongside the timer.
- * Recurring timers keep one turn per tick to prevent starvation.
+ * Makes sure the queue is being worked through: only while an operation is running and a timer is waiting. After a
+ * timer request the pump lets two turns pass, for nested immediates queued alongside the timer. That holds when the
+ * pump was already on its way too (left by the call before, or waiting for real work): otherwise the timer could
+ * fire one turn early, before an immediate that real Node always runs first. A program that asks for a timer on
+ * every turn cannot put the pump off for ever: after a few times in a row the timers get their turn.
  */
 function kick(fromPump) {
-  if (pumping || world.busy === 0 || queued === 0) return;
+  if (world.busy === 0 || queued === 0) return;
+  if (!fromPump && resettled < 8) {
+    if (pumping) resettled++;
+    settle = 2;
+  }
+  if (pumping) return;
   pumping = true;
-  if (fromPump) world.hop(pump);
-  else world.hop(() => world.hop(() => world.hop(pump)));
+  world.hop(pump);
 }
 
 function pump() {
   pumping = false;
-  if (world.busy === 0 || queued === 0) return;
+  if (world.busy === 0 || queued === 0) {
+    settle = 0;
+    resettled = 0;
+    return;
+  }
   if (pending.count > 0 && real.dateNow() - pending.changedAt < MAX_REAL_WAIT_MS) {
     // real work is still running: it comes first (a real timer, not a spin of immediates, while it runs)
     pumping = true;
     real.setTimeout(pump, 1);
     return;
   }
+  if (settle > 0) {
+    settle--;
+    pumping = true;
+    world.hop(pump);
+    return;
+  }
   const entry = popValid();
   if (!entry) return;
+  resettled = 0;
   const timer = entry.timer;
   const s = timer[kState];
   if (entry.due > world.clock) world.clock = entry.due;

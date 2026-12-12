@@ -137,22 +137,27 @@ fn shares_follow_the_real_cost_on_short_runs_and_long_ones() {
         (total, report.wall_s, share("a"), share("b"), share("c"))
     };
 
-    let (total, wall, a, b, c) = shares("60");
-    assert!(total > 0.5 * wall, "rounds 60: {total} of {wall} seen");
-    assert!(a > b && b > c, "rounds 60: the order is a, b, c: {a:.2} {b:.2} {c:.2}");
-    assert!((0.40..0.85).contains(&a), "rounds 60: a is about 60%: {a:.2}");
-    assert!(b > 0.10, "rounds 60: b is about 30%: {b:.2}");
+    // The sampler's thread gets its turns from the system: on a busy or throttled machine (a macOS CI
+    // runner) they come every few tens of milliseconds, not every two. So the runs are sized by time,
+    // not by rounds, and each has three tries: a handful of samples can land badly once.
+    let (_, wall6, ..) = shares("6");
+    let per_round = wall6.max(0.0005) / 6.0;
+    let rounds = |secs: f64, least: u32, most: u32| ((secs / per_round).ceil() as u32).clamp(least, most).to_string();
+    let tries = |rounds: &str, holds: &dyn Fn(f64, f64, f64) -> bool| {
+        let mut seen = Vec::new();
+        let held = (0..3).any(|_| {
+            let (total, wall, a, b, c) = shares(rounds);
+            seen.push(format!("{a:.2} {b:.2} {c:.2} ({total:.3} of {wall:.3} s)"));
+            total > 0.5 * wall && holds(a, b, c)
+        });
+        assert!(held, "rounds {rounds}, three tries: {seen:?}");
+    };
 
-    // A run of a few tens of milliseconds has only a few samples: the biggest is still biggest, and c
-    // (10% of it) can fall between two samples. On a busy machine the sampler's thread may get its
-    // first turn after the run is nearly over, so the short run has three tries.
-    let mut seen = Vec::new();
-    let held = (0..3).any(|_| {
-        let (total, wall, a, b, c) = shares("6");
-        seen.push(format!("{a:.2} {b:.2} {c:.2} ({total:.3} of {wall:.3} s)"));
-        total > 0.5 * wall && a > c && a + b > 0.6
-    });
-    assert!(held, "rounds 6, three tries: {seen:?}");
+    // About a second: the order is a, b, c, with a near 60% and b near 30%.
+    tries(&rounds(1.0, 60, 600), &|a, b, c| a > b && b > c && (0.40..0.85).contains(&a) && b > 0.10);
+    // Under a tenth of a second there are only a few samples: the biggest is still biggest, and c (10%
+    // of the run) can fall between two samples.
+    tries(&rounds(0.08, 6, 60), &|a, b, c| a > c && a + b > 0.6);
 }
 
 #[test]

@@ -99,7 +99,8 @@ export function mountDependencies(root: string, tree: string, folders: readonly 
       dest = join(tree, folder);
     if (existsSync(dest) || !existsSync(src))
       throw new Error('Dependency layout changed since scan: ' + folder);
-    if (!belongs(relative(tree, realpathSync(dirname(dest)))))
+    // Both resolved: the session store may sit behind a link (/var is /private/var on macOS).
+    if (!belongs(relative(realpathSync(tree), realpathSync(dirname(dest)))))
       throw new Error('Dependency folder escapes the checkout');
     mkdirSync(dest);
     for (const entry of readdirSync(src, { withFileTypes: true })) {

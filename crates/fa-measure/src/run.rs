@@ -366,7 +366,8 @@ impl Flood {
 /// Waits for a running program, stopping it (and everything it started) when one of the files
 /// being watched grows past the cap. The stop is told in `problems`.
 fn supervise(mut running: Running, flood: &Flood, what: &str, problems: &mut Vec<String>) -> fa_sys::proc::Completed {
-    while let Ok(None) = running.wait_timeout(Duration::from_millis(200)) {
+    // A fast disk takes a gigabyte a second: a short look-again time keeps the overshoot small.
+    while let Ok(None) = running.wait_timeout(Duration::from_millis(50)) {
         if let Some(file) = flood.over() {
             let name = file.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
             problems.push(format!(
