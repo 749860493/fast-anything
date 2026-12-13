@@ -25,7 +25,7 @@ Give Fast Anything the command that feels slow. It profiles the run, tests chang
 
 You or your coding agent can optimize in the current language, explore a port or compare both on the same workload.
 
-[CLI guide](docs/cli.md) · [AI agents](docs/agents.md) · [Languages](docs/languages.md) · [Benchmarks](docs/benchmarks.md) · [Coming from V1](docs/migrating-from-v1.md) · [Italiano](docs/inizia.md)
+[CLI guide](docs/cli.md) · [AI agents](docs/agents.md) · [Languages](docs/languages.md) · [Benchmarks](docs/benchmarks.md) · [Coming from V1](docs/migrating-from-v1.md)
 
 ![Fast Anything running a two-file TypeScript optimization in Windows Terminal](docs/demo.gif)
 
