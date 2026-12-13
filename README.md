@@ -33,9 +33,6 @@ In this demo, `--bundle` indexes allowed accounts in one TypeScript file and reu
 
 ## Install
 
-> [!IMPORTANT]
-> The official site is [fastanything.com](https://fastanything.com/). `fast-anything[.]com` (with a hyphen) is not affiliated with this project. Do not download or run files from that site.
-
 ```sh
 npm i -g @el4cteo/fast-anything
 fast-anything doctor
