@@ -141,9 +141,25 @@ jobs:
           version="${GITHUB_REF_NAME#v}"
           tr -d '\r' < CHANGELOG.md | awk -v v="## $version" '$0==v{on=1;next} /^## /{on=0} on' > notes.md
           test -s notes.md || { echo "::error::CHANGELOG.md has no notes under '## $version'"; exit 1; }
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: bin-*
+          path: release-bin
+      - name: one archive of the prebuilt programs for each system
+        run: |
+          mkdir out
+          for dir in release-bin/bin-*; do
+            target="${dir#release-bin/bin-}"
+            case "$target" in
+              *windows*) (cd "$dir" && zip -q "$GITHUB_WORKSPACE/out/fast-anything-$target.zip" fa-worker.exe fa-profiler.exe) ;;
+              *) tar --mode=755 --owner=0 --group=0 --numeric-owner -C "$dir" -czf "out/fast-anything-$target.tar.gz" fa-worker fa-profiler ;;
+            esac
+          done
+          (cd out && sha256sum fast-anything-* > SHA256SUMS.txt)
       - uses: softprops/action-gh-release@v2
         with:
           body_path: notes.md
+          files: out/*
 
   npm:
     if: startsWith(github.ref, 'refs/tags/')
