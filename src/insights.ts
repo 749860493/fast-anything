@@ -92,6 +92,13 @@ function locatedShare(scan: Scan, h: Hot) {
   }
   return share;
 }
+// Time sampled in code that is no function of the map: a module's own top-level lines, an anonymous
+// frame. When a runtime inlines the functions called from there, their time is counted here.
+function unplacedShare(scan: Scan) {
+  let share = 0;
+  for (const h of scan.hot) if (!h.known && /^[<(]/.test(h.symbol.name)) share += h.share;
+  return share;
+}
 export function builtIn(scan: Scan, ranked: Hot[], o: Options = {}) {
   const lead = ranked[0];
   if (!lead || o.focus || o.mode === 'port' || o.target || (o.agent && !o.bundle)) return;
@@ -103,8 +110,13 @@ export function builtIn(scan: Scan, ranked: Hot[], o: Options = {}) {
   // explicit selections available regardless of estimated impact.
   const goal = o.gain ?? scan.gain ?? 0.03;
   const share = locatedShare(scan, local);
-  if (share < goal || share * 2 < shareOf(scan, lead)) return;
-  return local;
+  if (share >= goal && share * 2 >= shareOf(scan, lead)) return local;
+  // More of the run sits in unplaced code than in any function: the ranking cannot tell which function
+  // costs the most. A function that ran and has a concrete edit is then the better thing to try, and
+  // the trial's own timing decides.
+  const unplaced = unplacedShare(scan);
+  if (unplaced >= goal && unplaced > shareOf(scan, lead) && (local.self > 0 || local.calls)) return local;
+  return;
 }
 
 export function costName(kind: string) {
