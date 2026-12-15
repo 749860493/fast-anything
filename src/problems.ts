@@ -27,6 +27,11 @@ export function problem(error: unknown) {
       'Run fast-anything inspect or pass a command, e.g. fast-anything scan -- node bench.mjs.',
     ],
     [
+      /excluded by \.gitignore|excluded from isolated snapshots/i,
+      'excluded_artifact',
+      'Configure [checks].build in fast.toml or invoke the build launcher (e.g. cargo run --release --bin <name> -- <args>).',
+    ],
+    [
       /Cannot find (?:package|module)|ERR_MODULE_NOT_FOUND|Cannot resolve|ModuleNotFoundError/i,
       'dependency_missing',
       'Check installed dependencies and the selected workspace. Run the command once in the project.',

@@ -197,6 +197,78 @@ function projectFiles(root: string) {
   }
   return list;
 }
+export function diagnoseExcludedProgram(
+  root: string,
+  base: string,
+  message: string,
+  hasBuild: boolean,
+): string | undefined {
+  const match = /cannot find the program\s+([^\r\n]+)/i.exec(message);
+  const raw = match?.[1]?.trim().replace(/^['"`]|['"`.,:;]+$/g, '');
+  if (!raw || isAbsolute(raw) || (!raw.includes('/') && !raw.includes('\\'))) return;
+  const rel = raw.replaceAll('\\', '/').replace(/^\.\//, '');
+  if (!rel || rel.split('/').some((part) => !part || part === '..')) return;
+  const srcPath = resolve(root, rel);
+  const snapPath = resolve(base, rel);
+  if (!inside(root, srcPath) || !existsSync(srcPath) || existsSync(snapPath)) return;
+
+  const ignoredBySnapshot = ignored.some((rule) => {
+    const cleanRule = rule.replace(/\/$/, '');
+    return rel.split('/').includes(cleanRule);
+  });
+  let ignoredByGit = false;
+  let gitIgnoreRule: string | undefined;
+  if (
+    existsSync(join(root, '.git')) ||
+    spawnSync('git', [...settings, 'rev-parse', '--git-dir'], {
+      cwd: root,
+      env: environment,
+      windowsHide: true,
+    }).status === 0
+  ) {
+    const check = spawnSync('git', [...settings, 'check-ignore', '-v', '--', rel], {
+      cwd: root,
+      env: environment,
+      encoding: 'utf8',
+      windowsHide: true,
+    });
+    ignoredByGit = check.status === 0;
+    if (ignoredByGit) {
+      const firstLine = (check.stdout ?? '').split(/\r?\n/).find(Boolean);
+      const rule = firstLine?.split('\t')[0]?.trim();
+      if (rule) gitIgnoreRule = rule;
+    }
+  }
+  if (!ignoredByGit && !ignoredBySnapshot) return;
+
+  const reason = ignoredByGit
+    ? gitIgnoreRule
+      ? `excluded by .gitignore (${gitIgnoreRule} matching ${rel})`
+      : `excluded by .gitignore (${rel})`
+    : `excluded from isolated snapshots (${rel})`;
+  if (hasBuild) {
+    return (
+      `Cannot find ${raw} in the isolated snapshot after running [checks].build: ` +
+      `it exists in your workspace, but was ${reason} and the build step did not recreate it inside the snapshot.`
+    );
+  }
+  const cargoMatch = /^target\/(?:[^/]+\/)?(release|debug)\/([^/]+?)(?:\.exe)?$/i.exec(rel);
+  if (cargoMatch && existsSync(join(root, 'Cargo.toml'))) {
+    const profileFlag = cargoMatch[1] === 'release' ? ' --release' : '';
+    const binName = cargoMatch[2]!;
+    return (
+      `Cannot find ${raw} in the isolated snapshot: it exists in your workspace, but ${rel} is ${reason}. ` +
+      `Run via Cargo so Fast Anything builds inside the isolated copy ` +
+      `(e.g. fast-anything scan -- cargo run${profileFlag} --bin ${binName} -- <args>), ` +
+      `or configure [checks].build in fast.toml.`
+    );
+  }
+  return (
+    `Cannot find ${raw} in the isolated snapshot: it exists in your workspace, but ${rel} is ${reason}. ` +
+    `Configure [checks].build in fast.toml so Fast Anything builds it inside the isolated copy, ` +
+    `or run it through its build/runtime launcher.`
+  );
+}
 export function commit(dir: string, message: string) {
   git(dir, ['commit', '--no-verify', '--allow-empty', '-qm', message]);
   return git(dir, ['rev-parse', 'HEAD']).trim();

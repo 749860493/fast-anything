@@ -45,6 +45,20 @@ export const read = <T>(path: string): T => JSON.parse(readFileSync(path, 'utf8'
 export const clean = (str: string) =>
   str.replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/g, '');
 export const errorText = (e: unknown) => clean(e instanceof Error ? e.message : String(e));
+export function toolVersionArgs(name: string): string[] {
+  if (name === 'go' || name === 'zig') return ['version'];
+  if (name === 'lua') return ['-v'];
+  if (name === 'kotlinc') return ['-version'];
+  return ['--version'];
+}
+export function probeTool(name: string): string | null {
+  const p = spawnSync(name, toolVersionArgs(name), {
+    encoding: 'utf8',
+    timeout: 4500,
+    windowsHide: true,
+  });
+  return p.status === 0 ? clean((p.stdout || p.stderr).split('\n')[0] ?? '').trim() || 'available' : null;
+}
 export function tools(full = false) {
   const found: Record<string, string | null> = { node: process.version };
   for (const name of [
@@ -76,12 +90,7 @@ export function tools(full = false) {
         ]
       : []),
   ]) {
-    const p = spawnSync(name, [name === 'go' ? 'version' : name === 'lua' ? '-v' : '--version'], {
-      encoding: 'utf8',
-      timeout: 4500,
-      windowsHide: true,
-    });
-    found[name] = p.status === 0 ? clean((p.stdout || p.stderr).split('\n')[0] ?? '').trim() : null;
+    found[name] = probeTool(name);
   }
   return found;
 }

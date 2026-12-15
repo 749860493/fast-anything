@@ -17,7 +17,7 @@ import {
 import { atomic, bin, errorText, hash, launchEditor, tools, worker } from './system.js';
 import { coverage, integrate, protectedSource } from './languages.js';
 import { snapshot, copy } from './checkout.js';
-import { Vault, commit, git, safe } from './workspace.js';
+import { Vault, commit, diagnoseExcludedProgram, git, safe } from './workspace.js';
 import { plan, brief, targets } from './planner.js';
 import { recipe } from './recipes.js';
 import { question, advise } from './advisor.js';
@@ -239,6 +239,8 @@ export class Engine {
           throw new Error('Only the winning attempt can be applied or undone');
         const a = select(s, id);
         v.deliver(s, a, undo);
+        if (existsSync(join(state, 'PROOF.md')) || existsSync(join(state, 'report.html')))
+          report(s, state, best(s)?.id);
         return reply({
           attempt: a,
           message:
@@ -441,7 +443,15 @@ export class Engine {
       v.save(s);
       return s;
     } catch (error) {
+      let hasBuild = !!selected.build?.length;
+      if (!hasBuild && existsSync(join(base, 'fast.toml'))) {
+        try {
+          hasBuild = /^\s*build\s*=/m.test(readFileSync(join(base, 'fast.toml'), 'utf8'));
+        } catch {}
+      }
+      const diagnosed = diagnoseExcludedProgram(v.root, base, errorText(error), hasBuild);
       if (this.signal?.aborted) await v.discardPending(id);
+      if (diagnosed) throw new Error(diagnosed);
       throw error;
     }
   }
@@ -544,6 +554,7 @@ export class Engine {
           reason: 'Verification cancelled. The edited copy is available for another check.',
         };
         v.save(s);
+        report(s, state, best(s)?.id);
         throw new Error(
           'Verification cancelled. Resume with fast-anything verify --session ' +
             s.id +
@@ -559,5 +570,6 @@ export class Engine {
     a.verifiedAt = new Date().toISOString();
     this.progress(a.id + ' · ' + a.result.status + ' · ' + a.result.reason.split('\n')[0]);
     v.save(s);
+    report(s, state, best(s)?.id);
   }
 }
