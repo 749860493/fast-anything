@@ -393,18 +393,21 @@ pub(crate) fn classify_js(written: &str, aliases: &Aliases, is_new: bool, no_arg
     let recv = receiver(written);
     let mut v = Verdict::default();
 
+    // The global object spellings all name the same Web Crypto entry points.
+    let crypto = ["globalThis.", "self.", "window."].iter().find_map(|p| c.strip_prefix(p)).unwrap_or(c);
+    let crypto = crypto.strip_prefix("crypto.webcrypto.").map_or(crypto.to_owned(), |m| format!("crypto.{m}"));
+
     // Nondeterministic.
     if c == "Date.now"
         || (c == "Date" && no_args)
         || c == "Math.random"
-        || c.starts_with("crypto.random")
-        || c == "crypto.getRandomValues"
+        || crypto.starts_with("crypto.random")
+        || crypto == "crypto.getRandomValues"
         || c.ends_with("performance.now")
         || c.starts_with("process.hrtime")
         || matches!(c, "process.uptime" | "process.cpuUsage" | "process.memoryUsage")
         || (c.starts_with("uuid.") && matches!(last_segment(c), "v1" | "v4" | "v6" | "v7"))
         || c.starts_with("nanoid.")
-        || c == "window.crypto.getRandomValues"
     {
         v.nondeterministic = true;
     }
@@ -582,6 +585,17 @@ mod tests {
         assert!(classify_js("Date.now", &a, false, false).nondeterministic);
         assert!(classify_js("Date", &a, true, true).nondeterministic);
         assert!(!classify_js("Date", &a, true, false).nondeterministic);
+        for call in [
+            "crypto.randomUUID",
+            "window.crypto.randomUUID",
+            "globalThis.crypto.randomUUID",
+            "globalThis.crypto.getRandomValues",
+            "self.crypto.getRandomValues",
+            "crypto.webcrypto.getRandomValues",
+        ] {
+            assert!(classify_js(call, &a, false, false).nondeterministic, "{call}");
+        }
+        assert!(!classify_js("crypto.createHash", &a, false, false).nondeterministic);
         assert_eq!(classify_js("db.prepare", &a, false, false).io, Some(IoKind::Heavy));
         assert_eq!(classify_js("map.get", &a, false, false).io, None);
     }
