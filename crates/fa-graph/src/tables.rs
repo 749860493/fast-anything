@@ -243,8 +243,19 @@ pub(crate) fn classify_py(written: &str, aliases: &Aliases, file_vars: &HashSet<
     } else if matches!(c, "shelve.open" | "dbm.open" | "webbrowser.open" | "sqlite3.connect") {
         Some(IoKind::Heavy)
     } else if c.starts_with("socket.") || c.starts_with("websockets.") || c.starts_with("paramiko.") {
-        (!matches!(last_segment(c), "gethostname" | "htons" | "ntohs" | "inet_aton" | "inet_ntoa"))
-            .then_some(IoKind::Heavy)
+        (!matches!(
+            last_segment(c),
+            "gethostname"
+                | "htons"
+                | "ntohs"
+                | "htonl"
+                | "ntohl"
+                | "inet_aton"
+                | "inet_ntoa"
+                | "inet_pton"
+                | "inet_ntop"
+        ))
+        .then_some(IoKind::Heavy)
     } else if c.starts_with("requests.")
         || c.starts_with("httpx.")
         || c.starts_with("aiohttp.")
@@ -558,10 +569,14 @@ mod tests {
 
     #[test]
     fn python_calls_are_classified() {
-        let a = py_aliases(&[("time", &[]), ("requests", &[]), ("os", &[]), ("random", &["choice"])]);
+        let a = py_aliases(&[("time", &[]), ("requests", &[]), ("os", &[]), ("socket", &[]), ("random", &["choice"])]);
         let none = HashSet::new();
         assert_eq!(classify_py("open", &a, &none, false).io, Some(IoKind::Read));
         assert_eq!(classify_py("requests.post", &a, &none, false).io, Some(IoKind::Heavy));
+        for pure in ["htons", "ntohs", "htonl", "ntohl", "inet_aton", "inet_ntoa", "inet_pton", "inet_ntop"] {
+            assert_eq!(classify_py(&format!("socket.{pure}"), &a, &none, false).io, None, "{pure}");
+        }
+        assert_eq!(classify_py("socket.create_connection", &a, &none, false).io, Some(IoKind::Heavy));
         assert!(classify_py("time.time", &a, &none, false).nondeterministic);
         assert!(classify_py("choice", &a, &none, false).nondeterministic);
         assert_eq!(classify_py("os.path.join", &a, &none, false).io, None);
