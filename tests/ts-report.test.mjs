@@ -229,7 +229,9 @@ test('the Markdown proof preserves command syntax and keeps multiline evidence i
   );
 
   const proof = readFileSync(join(root, 'PROOF.md'), 'utf8');
-  assert.ok(proof.includes('Workload  rg &quot;&#95;before&#95;&quot; &#39;src&#92;&#91;sample&#93;.ts&#39;'));
+  assert.ok(
+    proof.includes('Workload  rg &quot;&#95;before&#95;&quot; &#39;src&#92;&#91;sample&#93;.ts&#39;'),
+  );
   assert.equal(
     proof.split('\n').find((line) => line.startsWith('| a1 |')),
     '| a1 | algorithm | rejected | Expected &#96;value&#96; &amp; &#42; got &#92;&#124; retry last line |',
