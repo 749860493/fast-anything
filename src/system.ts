@@ -1,8 +1,16 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { chmodSync, existsSync, readFileSync, mkdirSync, renameSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  readFileSync,
+  mkdirSync,
+  renameSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
+import { dirname, extname, join } from 'node:path';
 import { createHash, randomBytes } from 'node:crypto';
 import { createInterface } from 'node:readline';
 import type { Progress } from './model.js';
@@ -45,6 +53,56 @@ export const read = <T>(path: string): T => JSON.parse(readFileSync(path, 'utf8'
 export const clean = (str: string) =>
   str.replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/g, '');
 export const errorText = (e: unknown) => clean(e instanceof Error ? e.message : String(e));
+const toolName = /^[A-Za-z0-9_][A-Za-z0-9_+.-]*$/;
+const winExts = ['.com', '.exe', '.bat', '.cmd'];
+export const toolVersionArgs = (name: string) =>
+  name === 'go' ? ['version'] : name === 'lua' ? ['-v'] : ['--version'];
+const envVal = (env: NodeJS.ProcessEnv, key: string) =>
+  env[key] ?? Object.entries(env).find(([k, v]) => k.toLowerCase() === key.toLowerCase() && v)?.[1];
+function resolveWindowsTool(name: string, env: NodeJS.ProcessEnv): string | null {
+  const split = (s = '') => s.split(';').flatMap((x) => ((x = x.trim().replace(/^"|"$/g, '')) ? [x] : []));
+  const pe = split(envVal(env, 'PATHEXT')).map((e) => e.toLowerCase());
+  const exts = winExts.some((e) => name.toLowerCase().endsWith(e))
+    ? ['']
+    : [...new Set([...pe.filter((e) => winExts.includes(e)), ...winExts])];
+  for (const dir of split(envVal(env, 'PATH')))
+    for (const ext of exts)
+      try {
+        const file = join(dir, name + ext);
+        if (statSync(file, { throwIfNoEntry: false })?.isFile()) return file;
+      } catch {}
+  return null;
+}
+export function probeTool(
+  name: string,
+  options?: { platform?: NodeJS.Platform; env?: NodeJS.ProcessEnv; spawn?: typeof spawnSync },
+): string | null {
+  if (!toolName.test(name) || name.includes('..') || name.endsWith('.')) return null;
+  const args = toolVersionArgs(name);
+  const env = options?.env ?? process.env;
+  const run = options?.spawn ?? spawnSync;
+  const opts = {
+    encoding: 'utf8' as const,
+    timeout: 4500,
+    windowsHide: true,
+    ...(options?.env ? { env } : {}),
+  };
+  const resolved =
+    (options?.platform ?? process.platform) === 'win32' ? resolveWindowsTool(name, env) : null;
+  let p;
+  if (resolved && /\.(cmd|bat)$/i.test(extname(resolved))) {
+    if (/[%"\r\n\0]/.test(resolved)) return null;
+    const cs = envVal(env, 'ComSpec');
+    const cmd = cs && /^(?:.*[\\/])?cmd(?:\.exe)?$/i.test(cs) ? cs : 'cmd.exe';
+    p = run(cmd, ['/d', '/v:off', '/s', '/c', `""${resolved}" ${args.join(' ')}"`], {
+      ...opts,
+      windowsVerbatimArguments: true,
+    });
+  } else p = run(resolved ?? name, args, opts);
+  if (p.error || p.status !== 0) return null;
+  const line = (s?: string | Buffer | null) => clean(String(s ?? '').split('\n')[0] ?? '').trim();
+  return line(p.stdout) || line(p.stderr) || 'available';
+}
 export function tools(full = false) {
   const found: Record<string, string | null> = { node: process.version };
   for (const name of [
@@ -76,12 +134,7 @@ export function tools(full = false) {
         ]
       : []),
   ]) {
-    const p = spawnSync(name, [name === 'go' ? 'version' : name === 'lua' ? '-v' : '--version'], {
-      encoding: 'utf8',
-      timeout: 4500,
-      windowsHide: true,
-    });
-    found[name] = p.status === 0 ? clean((p.stdout || p.stderr).split('\n')[0] ?? '').trim() : null;
+    found[name] = probeTool(name);
   }
   return found;
 }
