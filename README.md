@@ -22,6 +22,8 @@
 
 # Fast Anything
 
+> **V4 is in preview, with 10 new commands.** It reviews pull requests for slowdowns, memory growth and changed output. It finds memory leaks, traces a regression to the commit that caused it, and enforces limits on time, RAM, CPU and GPU. In our tests it made a VS Code search 2.34× faster and cut NetworkX memory by 57%. [Join the Insiders waitlist](https://fastanything.com/) to get it first.
+
 Give Fast Anything the command that feels slow. It profiles the run, tests changes in a private copy and shows you the diff, the time saved and the memory cost.
 
 You or your coding agent can optimize in the current language, explore a port or compare both on the same workload.
