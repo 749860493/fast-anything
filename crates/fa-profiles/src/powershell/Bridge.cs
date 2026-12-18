@@ -370,33 +370,28 @@ namespace FastAnything
         {
             string head;
             List<ParameterAst> ps = Parameters(f, out head);
-            StringBuilder named = new StringBuilder();
             List<string> values = new List<string>();
-            foreach (ParameterAst p in ps)
-            {
-                named.Append(" -").Append(p.Name.VariablePath.UserPath).Append(':').Append(p.Name.Extent.Text);
-                values.Add(p.Name.Extent.Text);
-            }
+            foreach (ParameterAst p in ps) values.Add(p.Name.Extent.Text);
             string list = values.Count == 0 ? "@()" : values.Count == 1 ? "(," + values[0] + ")" : "(" + string.Join(", ", values.ToArray()) + ")";
             string nl = "\n";
             if (mode == "profile")
             {
                 return head + nl + "[FastAnything.Prof]::Enter(" + n + ")" + nl
-                    + "try { & ([FastAnything.Prof]::F[" + n + "])" + named + " } finally { [FastAnything.Prof]::Leave() }" + nl;
+                    + "try { & ([FastAnything.Prof]::F[" + n + "]) @PSBoundParameters } finally { [FastAnything.Prof]::Leave() }" + nl;
             }
             if (mode == "record")
             {
                 return head + nl
-                    + "if ([FastAnything.Rec]::Inside) { & ([FastAnything.Rec]::F)" + named + "; return }" + nl
+                    + "if ([FastAnything.Rec]::Inside) { & ([FastAnything.Rec]::F) @PSBoundParameters; return }" + nl
                     + "$__fa_slot = [FastAnything.Rec]::Begin(" + list + ")" + nl
-                    + "try { $__fa_out = @(& ([FastAnything.Rec]::F)" + named + ") } catch { [FastAnything.Rec]::Raised($__fa_slot, $_); throw }" + nl
+                    + "try { $__fa_out = @(& ([FastAnything.Rec]::F) @PSBoundParameters) } catch { [FastAnything.Rec]::Raised($__fa_slot, $_); throw }" + nl
                     + "[FastAnything.Rec]::End($__fa_slot, $__fa_out, " + list + ")" + nl
                     + "foreach ($__fa_item in $__fa_out) { ,$__fa_item }" + nl;
             }
             // the port; a value it can't take (see Json) goes to the original instead
             return head + nl
                 + "$__fa_out = [FastAnything.Port]::Call(" + n + ", " + list + ")" + nl
-                + "if ([object]::ReferenceEquals($__fa_out, [FastAnything.Port]::Original)) { & ([FastAnything.Port]::F[" + n + "])" + named + " }" + nl
+                + "if ([object]::ReferenceEquals($__fa_out, [FastAnything.Port]::Original)) { & ([FastAnything.Port]::F[" + n + "]) @PSBoundParameters }" + nl
                 + "elseif ($null -ne $__fa_out) { if ($__fa_out -is [array] -and $__fa_out.Count -gt 1) { $__fa_out } else { ,$__fa_out } }" + nl;
         }
 
