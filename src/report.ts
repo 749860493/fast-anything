@@ -327,7 +327,9 @@ ${s.scan.hot
       2,
     ),
   );
-  const md = (str: string) => esc(str).replaceAll('|', '\\|').replaceAll('\n', ' ');
+  // Entities keep punctuation literal without exposing delimiters to the table parser.
+  const md = (str: string) =>
+    esc(str.replace(/\r\n?|\n/g, ' ')).replace(/[\\|`*_~[\]]/g, (ch) => '&#' + ch.charCodeAt(0) + ';');
   atomic(
     join(dir, 'PROOF.md'),
     [

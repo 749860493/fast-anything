@@ -204,3 +204,39 @@ test('an inconclusive trial retains its evidence, ratio and threshold without cl
   const empty = readFileSync(report(session, root), 'utf8');
   assert.doesNotMatch(empty, /href="#trials"|href="#change"|<i title=|Patch withheld/);
 });
+
+test('the Markdown proof preserves command syntax and keeps multiline evidence in one row', (ctx) => {
+  const root = mkdtempSync(join(tmpdir(), 'markdown-report '));
+  ctx.after(() => rmSync(root, { recursive: true, force: true }));
+  const command = 'rg "_before_" \'src\\[sample].ts\'';
+  const reason = 'Expected `value` & * got \\|\rretry\nlast line';
+  report(
+    {
+      id: 's',
+      root,
+      created: '2026',
+      scan: { level: 'workload', command, seconds: 1, hot: [], issues: [], flame: [] },
+      attempts: [
+        {
+          id: 'a1',
+          focus: { file: 'src/sample.ts', name: 'run', line: 1 },
+          choice: { strategy: 'algorithm' },
+          result: { status: 'rejected', reason },
+        },
+      ],
+    },
+    root,
+  );
+
+  const proof = readFileSync(join(root, 'PROOF.md'), 'utf8');
+  assert.ok(
+    proof.includes('Workload  rg &quot;&#95;before&#95;&quot; &#39;src&#92;&#91;sample&#93;.ts&#39;'),
+  );
+  assert.equal(
+    proof.split('\n').find((line) => line.startsWith('| a1 |')),
+    '| a1 | algorithm | rejected | Expected &#96;value&#96; &amp; &#42; got &#92;&#124; retry last line |',
+  );
+  const exported = JSON.parse(readFileSync(join(root, 'report.json'), 'utf8'));
+  assert.equal(exported.workload, command);
+  assert.equal(exported.attempts[0].result.reason, reason);
+});
