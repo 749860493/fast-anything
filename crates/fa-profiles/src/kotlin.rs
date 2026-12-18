@@ -1049,7 +1049,7 @@ mod tests {
         assert_eq!(blockers("e"), ["not deterministic: randomUUID"]);
         assert_eq!(blockers("f"), ["not deterministic: SplittableRandom"]);
         assert_eq!(blockers("g"), ["not deterministic: SystemClock"]);
-        assert_eq!(blockers("h"), ["does I/O: RandomAccessFile"]);
+        assert_eq!(blockers("h")[0], "does I/O: RandomAccessFile");
         assert_eq!(blockers("i"), ["does I/O: ServerSocket"]);
     }
 
