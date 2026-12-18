@@ -1,5 +1,5 @@
 import type { Attempt, Result, SymbolRef, Timing } from './model.js';
-export const version = '3.0.0';
+export const version = '3.1.0';
 export const modes = ['auto', 'native', 'port'] as const;
 export const commands = [
   'doctor',

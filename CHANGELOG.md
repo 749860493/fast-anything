@@ -1,5 +1,17 @@
 # Changelog
 
+## 3.1.0
+
+### Fixed
+
+- PowerShell: profiling and recording pass on only the parameters the caller gave, so `[ValidateSet]` and similar no longer break the run. (#227, @graviton711)
+- Windows: `doctor` and `plan` find tools installed as `.cmd` or `.bat`. (#238, @brixtonpham)
+- `PROOF.md` and the HTML and JSON reports are refreshed after `verify`, `apply` and `undo`. (#228, @gkgy)
+- A port target counts as available only when its tool really runs, not when a stub is on `PATH`. (#228, @gkgy)
+- A program left out of the private copy by `.gitignore` is now explained, with the rule that matched. (#228, @gkgy)
+- `PROOF.md` shows commands and messages as written. (#240, @rudycelekli)
+- Better detection of I/O, clock and random calls in PHP, C and C++, Kotlin, Python and JavaScript. (#233 to #237, @tannn86)
+
 ## 3.0.0
 
 V3 is a rewrite. It measures a real command, tries changes in private copies and delivers a verified patch. Coming from 1.x? Read [Moving from V1 to V3](docs/migrating-from-v1.md) first: the commands and the install have changed.

@@ -270,6 +270,8 @@ const IO: &[&str] = &[
     "readLine(",
     "readln(",
     "File(",
+    "RandomAccessFile(",
+    "createTempFile(",
     "java.io.",
     "kotlin.io.",
     "Files.",
@@ -278,6 +280,9 @@ const IO: &[&str] = &[
     "Paths.",
     "URL(",
     "Socket(",
+    "ServerSocket(",
+    "DatagramSocket(",
+    "MulticastSocket(",
     "ProcessBuilder(",
     "Runtime.getRuntime",
 ];
@@ -1032,7 +1037,9 @@ mod tests {
              fun d(x: Int): Int { print(x); return x }\n\
              fun e(): String { return randomUUID().toString() }\n\
              fun f(): Double { return SplittableRandom(1).nextDouble() }\n\
-             fun g(): Long { return SystemClock.elapsedRealtime() }\n",
+             fun g(): Long { return SystemClock.elapsedRealtime() }\n\
+             fun h(p: String): Long { return RandomAccessFile(p, p).length() }\n\
+             fun i(x: Int): Int { return ServerSocket(x).localPort }\n",
         );
         let blockers = |n: &str| ms.iter().find(|m| m.name == n).unwrap().blockers.clone();
         assert!(blockers("a").is_empty(), "{:?}", blockers("a"));
@@ -1042,6 +1049,8 @@ mod tests {
         assert_eq!(blockers("e"), ["not deterministic: randomUUID"]);
         assert_eq!(blockers("f"), ["not deterministic: SplittableRandom"]);
         assert_eq!(blockers("g"), ["not deterministic: SystemClock"]);
+        assert_eq!(blockers("h"), ["does I/O: RandomAccessFile"]);
+        assert_eq!(blockers("i"), ["does I/O: ServerSocket"]);
     }
 
     #[test]
