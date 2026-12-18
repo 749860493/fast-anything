@@ -46,7 +46,7 @@ test('verify, apply, and undo immediately refresh PROOF.md, report.html, and rep
 }
 let total = 0;
 for (let r = 0; r < 24; r++) {
-  const arr = Array.from({ length: 1200 + (r % 5) }, (_, i) => (i + r) % 7);
+  const arr = Array.from({ length: 4000 + (r % 5) }, (_, i) => (i + r) % 7);
   total += pairSum(arr);
 }
 console.log('total=' + total);
