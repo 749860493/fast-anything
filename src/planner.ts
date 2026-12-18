@@ -21,7 +21,7 @@ import {
   outputWarnings,
   priorities,
 } from './insights.js';
-import { read } from './system.js';
+import { probeTool, read } from './system.js';
 
 const targetSchema = z.strictObject({
   language: z.string().regex(/^[a-z][a-z0-9+-]*$/),
@@ -99,7 +99,9 @@ const advice: Record<string, string> = {
   'swap-dependency': 'Prefer an existing optimized library with equivalent semantics.',
   'test-speed': 'Share immutable setup while preserving test isolation.',
 };
-// Ranking needs presence only. Executing every compiler belongs to doctor.
+// Filter missing executables via PATH first, then verify runnable binaries with
+// the same version probe used by doctor so macOS/Windows stub shims (such as
+// /usr/bin/javac without an installed JDK) are not reported as available.
 function executableLookup(installed?: Record<string, string | null>) {
   const cache = new Map<string, boolean>();
   const paths = (process.env.PATH ?? '').split(process.platform === 'win32' ? ';' : ':').filter(Boolean);
@@ -107,7 +109,7 @@ function executableLookup(installed?: Record<string, string | null>) {
   return (name: string) => {
     if (installed) return Object.hasOwn(installed, name) && !!installed[name];
     if (!cache.has(name)) {
-      const found = paths.some((dir) =>
+      const onPath = paths.some((dir) =>
         suffix.some((ext) => {
           const path = join(dir.replace(/^"|"$/g, ''), name + ext);
           try {
@@ -119,7 +121,7 @@ function executableLookup(installed?: Record<string, string | null>) {
           }
         }),
       );
-      cache.set(name, found);
+      cache.set(name, onPath && probeTool(name) !== null);
     }
     return cache.get(name) ?? false;
   };

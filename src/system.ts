@@ -56,7 +56,13 @@ export const errorText = (e: unknown) => clean(e instanceof Error ? e.message : 
 const toolName = /^[A-Za-z0-9_][A-Za-z0-9_+.-]*$/;
 const winExts = ['.com', '.exe', '.bat', '.cmd'];
 export const toolVersionArgs = (name: string) =>
-  name === 'go' ? ['version'] : name === 'lua' ? ['-v'] : ['--version'];
+  name === 'go' || name === 'zig'
+    ? ['version']
+    : name === 'lua'
+      ? ['-v']
+      : name === 'kotlinc'
+        ? ['-version']
+        : ['--version'];
 const envVal = (env: NodeJS.ProcessEnv, key: string) =>
   env[key] ?? Object.entries(env).find(([k, v]) => k.toLowerCase() === key.toLowerCase() && v)?.[1];
 function resolveWindowsTool(name: string, env: NodeJS.ProcessEnv): string | null {
