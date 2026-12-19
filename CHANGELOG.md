@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.1.1
+
+### Changed
+
+- A shorter README, with a link to the V4 preview. No change to the tool.
+
 ## 3.1.0
 
 ### Fixed

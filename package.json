@@ -1,6 +1,6 @@
 {
   "name": "@el4cteo/fast-anything",
-  "version": "3.1.0",
+  "version": "3.1.1",
   "description": "Find what is slow in a real command, test a fix in a private copy and ship a verified patch. Keep your language or compare a port.",
   "keywords": [
     "performance",
