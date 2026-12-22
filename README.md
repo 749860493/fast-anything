@@ -1,16 +1,3 @@
-<p align="center">Sponsored by</p>
-
-<p align="center">
-  <a href="https://neon.com">
-    <picture>
-      <source media="(prefers-color-scheme: light)" srcset="docs/assets/neon-light.svg">
-      <img src="docs/assets/neon-dark.svg" alt="Neon" width="150">
-    </picture>
-  </a>
-</p>
-
-<br>
-
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: light)" srcset="docs/assets/wordmark-gap-on-light.svg">
@@ -26,10 +13,23 @@
 </p>
 
 <p align="center">
-  <a href="https://fastanything.com/"><img src="docs/assets/v4-banner.png" alt="Fast Anything V4 is in preview. Catch performance regressions before they ship. Join the PRO waitlist at fastanything.com." width="100%"></a>
+  <a href="https://fastanything.com/"><img src="docs/assets/v4-banner.png" alt="Fast Anything PRO, powered by V4. Catch performance regressions before they ship. Get PRO for $19 a month at fastanything.com." width="100%"></a>
 </p>
 
-<p align="center"><b>V4 is in preview.</b> <a href="https://fastanything.com/">Join the PRO waitlist →</a></p>
+<p align="center"><b>Fast Anything PRO is here.</b> $19 a month, cancel any time. <a href="https://fastanything.com/">Get PRO →</a></p>
+
+<br>
+
+<p align="center">Sponsored by</p>
+
+<p align="center">
+  <a href="https://neon.com">
+    <picture>
+      <source media="(prefers-color-scheme: light)" srcset="docs/assets/neon-light.svg">
+      <img src="docs/assets/neon-dark.svg" alt="Neon" width="150">
+    </picture>
+  </a>
+</p>
 
 # Fast Anything
 
@@ -68,6 +68,25 @@ fast-anything plan --auto
 `go` tries the built-in edits. For your own change, run `prepare`, edit the copy and run `verify`. Review the `diff`, then `apply`. `undo` restores the original files.
 
 > Workloads and checks run with your permissions. Use trusted projects and disposable data.
+
+## Free and PRO
+
+This repository is V3: free, open source and here to stay. PRO runs on V4 and also reviews the pull requests you open.
+
+| | Free (V3) | PRO (V4) |
+|---|:---:|:---:|
+| Find the slow function | ✓ | ✓ |
+| Test a fix in a private copy | One function | Across functions |
+| Languages covered end to end | 3 | 22 |
+| Pull request reviews: time, memory and output | | ✓ |
+| Trace a slowdown to the commit that caused it | | ✓ |
+| Memory leaks in Node, Python and local services | | ✓ |
+| Limits on time, RAM, CPU, GPU and disk | | ✓ |
+| Local HTTP services and build size | | ✓ |
+
+In tests on past pull requests, V4 flagged [Zod #6519](https://github.com/colinhacks/zod/pull/6519) (+412% peak memory), [debug #440](https://github.com/debug-js/debug/pull/440) (+307% peak memory) and [Next.js #68743](https://github.com/vercel/next.js/pull/68743) (+165% time). All three gave the same output as before.
+
+PRO costs $19 a month for up to 5 computers. Cancel any time. Pull request reviews work on personal repositories for now. [Get PRO →](https://fastanything.com/)
 
 ## What counts as a win
 
