@@ -6,12 +6,29 @@ export function indexedCollection(text: string, attempt: Attempt): string | unde
   const file = attempt.focus.file;
   const normalized = text.replaceAll('\r\n', '\n');
   const transform = (pattern: RegExp, render: (...parts: string[]) => string) => {
-    const m = pattern.exec(normalized);
-    if (!m) return;
-    const line = normalized.slice(0, m.index).split('\n').length;
-    if (attempt.focus.name !== '[workload]' && Math.abs(line - attempt.focus.line) > 6) return;
-    const out = normalized.slice(0, m.index) + render(...m) + normalized.slice(m.index + m[0].length);
-    return text.includes('\r\n') ? out.replaceAll('\n', '\r\n') : out;
+    const apply = (m: RegExpExecArray) => {
+      const out = normalized.slice(0, m.index) + render(...m) + normalized.slice(m.index + m[0].length);
+      return text.includes('\r\n') ? out.replaceAll('\n', '\r\n') : out;
+    };
+    const matches = new RegExp(pattern.source, pattern.flags.replace('g', '') + 'g');
+    const focus = attempt.focus.name;
+    if (focus === '[workload]') {
+      const m = matches.exec(normalized);
+      return m ? apply(m) : undefined;
+    }
+    const name = focus.split(/::|\./).pop();
+    let best: RegExpExecArray | undefined;
+    let closest = Infinity;
+    for (let m = matches.exec(normalized); m; m = matches.exec(normalized)) {
+      if (m[1] !== name) continue;
+      const line = normalized.slice(0, m.index).split('\n').length;
+      const distance = Math.abs(line - attempt.focus.line);
+      if (distance <= 6 && distance < closest) {
+        best = m;
+        closest = distance;
+      }
+    }
+    return best ? apply(best) : undefined;
   };
   if (file.endsWith('.rb'))
     return transform(

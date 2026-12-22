@@ -81,6 +81,59 @@ test('source recognition, editable languages and bounded local edits', () => {
       1000,
   );
 });
+test('indexedCollection edits the focused function when an earlier function has the same loop', () => {
+  const source = `def earlier(values)
+  seen = []
+  values.each do |value|
+    seen << value unless seen.include?(value)
+  end
+  seen
+end
+
+def focused(values)
+  seen = []
+  values.each do |value|
+    seen << value unless seen.include?(value)
+  end
+  seen
+end
+`;
+  const a = { focus: { name: 'focused', line: 9, file: 'main.rb' } };
+  const result = indexedCollection(source, a);
+  assert.ok(result);
+  const split = result.indexOf('def focused');
+  assert.match(result.slice(0, split), /def earlier\(values\)\n  seen = \[\]/);
+  assert.match(result.slice(split), /return values\.uniq/);
+});
+test('qualified focus names match the last segment and the nearest repeated loop', () => {
+  const swift = `func uniqueCount(_ ids: [Int]) -> Int { var seen = [Int]() for x in ids where !seen.contains(x) { seen.append(x) } return seen.count }\n`;
+  const swiftResult = indexedCollection(swift, {
+    focus: { name: 'A.uniqueCount', line: 1, file: 'main.swift' },
+  });
+  assert.ok(swiftResult);
+  assert.match(swiftResult, /return Set\(ids\)\.count/);
+
+  const cppFn = `int unique_count(const std::vector<int>& ids) { std::vector<int> seen; for (int id : ids) { bool found = false; for (int prior : seen) if (prior == id) { found = true; break; } if (!found) seen.push_back(id); } return static_cast<int>(seen.size()); }`;
+  const cpp = `${cppFn}\n${cppFn}\n`;
+  const cppResult = indexedCollection(cpp, {
+    focus: { name: 'fast.unique_count', line: 2, file: 'main.cpp' },
+  });
+  assert.ok(cppResult);
+  const cppBody = cppResult.replace(/^#include <unordered_set>\n/, '');
+  const cppSplit = cppBody.indexOf('\n');
+  assert.match(cppBody.slice(0, cppSplit), /std::vector<int> seen/);
+  assert.match(cppBody.slice(cppSplit), /std::unordered_set<int>/);
+
+  const rustFn = `fn unique_count(ids: &[i32]) -> usize { let mut seen = Vec::new(); for x in ids { if !seen.contains(x) { seen.push(*x); } } seen.len() }`;
+  const rust = `${rustFn}\n${rustFn}\n`;
+  const rustResult = indexedCollection(rust, {
+    focus: { name: 'fast::unique_count', line: 2, file: 'main.rs' },
+  });
+  assert.ok(rustResult);
+  const rustSplit = rustResult.indexOf('\n');
+  assert.match(rustResult.slice(0, rustSplit), /Vec::new/);
+  assert.match(rustResult.slice(rustSplit), /HashSet/);
+});
 test('an arbitrary runtime needs observable results, and a wrong answer never reaches timing', async () => {
   const root = join(home, 'foreign');
   mkdirSync(root);
