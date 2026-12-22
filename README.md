@@ -16,7 +16,6 @@
   <a href="https://fastanything.com/"><img src="docs/assets/v4-banner.png" alt="Fast Anything PRO, powered by V4. Catch performance regressions before they ship. Get PRO for $19 a month at fastanything.com." width="100%"></a>
 </p>
 
-<p align="center"><b>Fast Anything PRO is here.</b> $19 a month, cancel any time. <a href="https://fastanything.com/">Get PRO →</a></p>
 
 <br>
 
