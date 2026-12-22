@@ -69,25 +69,6 @@ fast-anything plan --auto
 
 > Workloads and checks run with your permissions. Use trusted projects and disposable data.
 
-## Free and PRO
-
-This repository is V3: free, open source and here to stay. PRO runs on V4 and also reviews the pull requests you open.
-
-| | Free (V3) | PRO (V4) |
-|---|:---:|:---:|
-| Find the slow function | ✓ | ✓ |
-| Test a fix in a private copy | One function | Across functions |
-| Languages covered end to end | 3 | 22 |
-| Pull request reviews: time, memory and output | | ✓ |
-| Trace a slowdown to the commit that caused it | | ✓ |
-| Memory leaks in Node, Python and local services | | ✓ |
-| Limits on time, RAM, CPU, GPU and disk | | ✓ |
-| Local HTTP services and build size | | ✓ |
-
-In tests on past pull requests, V4 flagged [Zod #6519](https://github.com/colinhacks/zod/pull/6519) (+412% peak memory), [debug #440](https://github.com/debug-js/debug/pull/440) (+307% peak memory) and [Next.js #68743](https://github.com/vercel/next.js/pull/68743) (+165% time). All three gave the same output as before.
-
-PRO costs $19 a month for up to 5 computers. Cancel any time. Pull request reviews work on personal repositories for now. [Get PRO →](https://fastanything.com/)
-
 ## What counts as a win
 
 A change wins only if the project's checks pass, the output is the same and the timing gain is clear of the noise. If the gain is too uncertain, the result stays **inconclusive** and the patch cannot be applied.
