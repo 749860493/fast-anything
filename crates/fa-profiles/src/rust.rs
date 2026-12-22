@@ -70,6 +70,8 @@ struct Found {
     insert: usize,
     /// A top-level `fn main`: where the profile is written from.
     main: bool,
+    /// Takes a timer. An `async fn main` (`#[tokio::main]`) only writes the profile.
+    timer: bool,
 }
 
 fn text_at<'a>(node: Node<'_>, source: &'a str) -> &'a str {
@@ -117,13 +119,15 @@ fn collect(node: Node<'_>, source: &str, scope: &[String], top: bool, out: &mut 
                     .filter(|n| n.kind() == "function_modifiers")
                     .map(|n| text_at(n, source))
                     .collect();
-                let skipped = modifiers.split_whitespace().any(|m| m == "const" || m == "async")
+                let main = top && scope.is_empty() && name == "main";
+                let is_async = modifiers.split_whitespace().any(|m| m == "async");
+                let skipped = modifiers.split_whitespace().any(|m| m == "const")
+                    || (is_async && !main)
                     || attributes.contains("inline(always)")
                     || attributes.contains("naked")
                     || attributes.contains("proc_macro")
                     || attributes.contains("panic_handler")
                     || attributes.contains("global_allocator");
-                let main = top && scope.is_empty() && name == "main";
                 let mut inner = scope.to_vec();
                 inner.push(name.clone());
                 if !skipped && (main || !small(text_at(body, source))) {
@@ -142,6 +146,7 @@ fn collect(node: Node<'_>, source: &str, scope: &[String], top: bool, out: &mut 
                         name,
                         insert,
                         main,
+                        timer: !is_async,
                     });
                 }
                 if !skipped {
@@ -182,7 +187,9 @@ fn instrument(source: &str, found: &[Found], first: usize, entry: bool) -> Strin
         .enumerate()
         .map(|(i, f)| {
             let main = if f.main && entry { " let _fa_prof_main = ::fa_prof_rt::main();" } else { "" };
-            (f.insert, format!("{main} let _fa_prof = ::fa_prof_rt::enter({});", first + i))
+            let timer =
+                if f.timer { format!(" let _fa_prof = ::fa_prof_rt::enter({});", first + i) } else { String::new() };
+            (f.insert, format!("{main}{timer}"))
         })
         .collect();
     at.sort_by_key(|(offset, _)| *offset);
@@ -447,7 +454,8 @@ pub fn measure(root: &Path, argv: &[String]) -> Result<Value> {
         edits.push((path.clone(), instrument(&source, &found, timed.len(), *entry)));
         timed.extend(found.into_iter().map(|found| Timed { path: path.clone(), found }));
     }
-    ensure!(!timed.is_empty(), "no Rust function to time was found");
+    let timers = timed.iter().filter(|t| t.found.timer).count();
+    ensure!(timers > 0, "no Rust function to time was found");
 
     fs::write(scratch.0.join("rt/src/lib.rs"), format!("{RUNTIME}\nconst COUNT: usize = {};\n", timed.len()))?;
     fs::write(
@@ -533,7 +541,7 @@ pub fn measure(root: &Path, argv: &[String]) -> Result<Value> {
         .context("the program wrote no profile: does `main` return normally (not through process::exit)?")?;
     let profile: Value = serde_json::from_str(&text).context("the profile is not valid JSON")?;
     let (wall, functions) = stats(&profile, &timed, &root);
-    let by_file: BTreeMap<&Path, usize> = timed.iter().fold(BTreeMap::new(), |mut m, t| {
+    let by_file: BTreeMap<&Path, usize> = timed.iter().filter(|t| t.found.timer).fold(BTreeMap::new(), |mut m, t| {
         *m.entry(t.path.as_path()).or_default() += 1;
         m
     });
@@ -541,7 +549,7 @@ pub fn measure(root: &Path, argv: &[String]) -> Result<Value> {
         0,
         format!(
             "Timed {} Rust functions in {} files with timers in a private build; times exclude the cost of the timers. A function of up to {SMALL_LINES} lines without a loop counts inside its callers.",
-            timed.len(),
+            timers,
             by_file.len()
         ),
     );
@@ -631,6 +639,18 @@ fn main() {
     }
 
     #[test]
+    fn an_async_main_writes_the_profile_without_a_timer() {
+        let source = "#[tokio::main]\nasync fn main() {\n    work().await;\n}\n\nasync fn work() {\n    for _ in 0..3 {}\n}\n\nfn kernel() {\n    for _ in 0..3 {}\n}\n";
+        let found = functions(source).unwrap();
+        let names: Vec<&str> = found.iter().map(|f| f.name.as_str()).collect();
+        assert_eq!(names, ["main", "kernel"]);
+        let out = instrument(source, &found, 0, true);
+        assert!(out.contains("async fn main() { let _fa_prof_main = ::fa_prof_rt::main();\n"), "{out}");
+        assert!(out.contains("async fn work() {\n"), "{out}");
+        assert!(out.contains("fn kernel() { let _fa_prof = ::fa_prof_rt::enter(1);"), "{out}");
+    }
+
+    #[test]
     fn commands_map_to_a_build_and_a_program() {
         assert!(handles(&s(&["cargo", "run", "--release"])));
         assert!(handles(&s(&["cargo", "+nightly", "-q", "run"])));
@@ -672,7 +692,8 @@ fn main() {
 
     #[test]
     fn timer_cost_is_taken_out_of_own_and_total_time() {
-        let found = Found { line: 3, name: "hot".into(), qualname: "Mesh::hot".into(), insert: 0, main: false };
+        let found =
+            Found { line: 3, name: "hot".into(), qualname: "Mesh::hot".into(), insert: 0, main: false, timer: true };
         let root = Path::new("/p");
         let timed = [
             Timed { path: PathBuf::from("/p/src/lib.rs"), found: found.clone() },
