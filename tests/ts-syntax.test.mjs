@@ -247,6 +247,101 @@ test('a first-match join preserves duplicates, missing keys, NaN and signed zero
   ]);
   assert.equal(executable(alt, 'select')([{ key: 'a' }], [first, second])[0], first);
 });
+test('first-match joins leave custom arrays, null outer rows and getters on their original path', () => {
+  const source =
+    'const select=(users:readonly {id:number}[], posts:readonly {user:number,title?:string}[])=>users.map(u=>posts.find(p=>p.user===u.id)?.title ?? "missing")';
+  const patched = rewrite(source);
+  assert.equal(patched?.rule.id, 'lookup-join');
+  const result = executable(patched.source, 'select');
+  assert.deepEqual(result([{ id: 1 }], [{ user: 1 }]), ['missing']);
+  assert.deepEqual(result([null], []), ['missing']);
+
+  let reads = 0;
+  const parent = {
+    get id() {
+      reads++;
+      return reads;
+    },
+  };
+  assert.deepEqual(
+    result(
+      [parent],
+      [
+        { user: 2, title: 'two' },
+        { user: 1, title: 'one' },
+      ],
+    ),
+    ['missing'],
+  );
+  assert.equal(reads, 2);
+
+  let times = 0;
+  const data = [];
+  Object.defineProperty(data, 0, {
+    get() {
+      times++;
+      return { user: 1, title: 'one' };
+    },
+  });
+  assert.deepEqual(result([{ id: 1 }, { id: 1 }], data), ['one', 'one']);
+  assert.equal(times, 2);
+
+  const lazy = [{ user: 1, title: 'ok' }];
+  Object.defineProperty(lazy, 1, {
+    get() {
+      throw new Error('should not be evaluated');
+    },
+  });
+  assert.deepEqual(result([{ id: 1 }], lazy), ['ok']);
+
+  const latePosts = [];
+  const mutatingUsers = [];
+  Object.defineProperty(mutatingUsers, 0, {
+    get() {
+      latePosts.push({ user: 9, title: 'late' });
+      return { id: 9 };
+    },
+  });
+  assert.deepEqual(result(mutatingUsers, latePosts), ['late']);
+
+  const shifting = [
+    {
+      user: 1,
+      get title() {
+        shifting[0].user = 2;
+        return 'first';
+      },
+    },
+  ];
+  assert.deepEqual(result([{ id: 1 }, { id: 1 }], shifting), ['first', 'missing']);
+
+  const inherited = Object.assign(
+    Object.create({
+      get title() {
+        inherited.user = 2;
+        return 'proto';
+      },
+    }),
+    { user: 1 },
+  );
+  assert.deepEqual(result([{ id: 1 }, { id: 1 }], [inherited]), ['proto', 'missing']);
+
+  class Users extends Array {}
+  let customReads = 0;
+  const derivedPosts = [{ user: 1, title: 'ok' }];
+  class MutatingUsers extends Array {
+    map(cb) {
+      derivedPosts.push({ user: 2, title: 'added' });
+      customReads++;
+      return super.map(cb);
+    }
+  }
+  const derived = result(new MutatingUsers({ id: 2 }), derivedPosts);
+  assert.ok(derived instanceof MutatingUsers);
+  assert.deepEqual([...derived], ['added']);
+  assert.equal(customReads, 1);
+  assert.ok(result(new Users({ id: 1 }), [{ user: 1, title: 'ok' }]) instanceof Users);
+});
 test('joins reject non-strict comparison, shadowing, side effects and partial predicates', () => {
   for (const item of [
     'x => x.id == k',
@@ -255,6 +350,7 @@ test('joins reject non-strict comparison, shadowing, side effects and partial pr
     'x => x.id === next(k)',
     '(x,i) => x.id === i',
     'x=>x["id"]===k',
+    '(x): x is Special => x.id === k',
   ]) {
     assert.equal(
       rewrite(
@@ -266,6 +362,12 @@ test('joins reject non-strict comparison, shadowing, side effects and partial pr
       item,
     );
   }
+  assert.equal(
+    rewrite(
+      'function select(ids: readonly number[], items: readonly Item[]){const undefined = 0; return ids.map(k=>items.find(x=>x.id===k))}',
+    ),
+    undefined,
+  );
   assert.equal(
     rewrite(
       'function select(ids:number[],items:readonly Item[]){return ids.map(k=>items.find(x=>x.id===k))}',
