@@ -12,9 +12,6 @@
   <a href="#license"><img src="https://img.shields.io/badge/license-MIT%20%7C%20Apache--2.0-555" alt="MIT or Apache-2.0"></a>
 </p>
 
-<p align="center">
-  <a href="https://fastanything.com/"><img src="docs/assets/v4-banner.png" alt="Fast Anything PRO, powered by V4. Catch performance regressions before they ship. Get PRO for $19 a month at fastanything.com." width="100%"></a>
-</p>
 
 
 <br>
