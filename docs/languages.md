@@ -46,6 +46,7 @@ It puts a timer at the top of each function in the private copy, builds that cop
 
 - A function of up to three lines without a loop is counted inside its callers. `const fn`, `async fn`, `#[inline(always)]` functions and functions written inside a macro are not timed.
 - Procedural macro crates, and crates that are `no_std` or `no_main`, are left out and the scan says so.
+- An `async fn main`, such as one under `#[tokio::main]`, is not timed itself, but the functions it reaches are.
 - `main` has to return normally. The profile is written when it ends, so `std::process::exit` leaves no profile and the scan falls back to the whole workload.
 - Only `cargo run` is profiled. Other Cargo commands, such as `cargo test`, run as a whole workload.
 - Functions are listed as `Type::method` and `module::function`. To pick one with `--focus`, write `src/lib.rs::Mesh::area`.
