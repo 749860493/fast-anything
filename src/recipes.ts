@@ -64,19 +64,24 @@ export async function recipe(tree: string, a: Attempt): Promise<boolean> {
     }
   }
   const loop =
-    /^def (\w+)\(n\):\r?\n    total = 0\r?\n    for i in range\(n\):\r?\n        total \+= i \* i\r?\n    return total(?=\r?\n|$)/m;
-  const match = loop.exec(text);
-  if (!a.focus.file.endsWith('.py') || !match || match[1] !== a.focus.name) return false;
+    /^def (\w+)\(n\):\r?\n    total = 0\r?\n    for i in range\(n\):\r?\n        total \+= i \* i\r?\n    return total(?=\r?\n|$)/gm;
+  const match = [...text.matchAll(loop)]
+    .filter((m) => m[1] === a.focus.name)
+    .toSorted(
+      (x, y) =>
+        Math.abs(text.slice(0, x.index).split('\n').length - a.focus.line) -
+        Math.abs(text.slice(0, y.index).split('\n').length - a.focus.line),
+    )[0];
+  if (!a.focus.file.endsWith('.py') || !match) return false;
+  const edit = (body: string) =>
+    text.slice(0, match.index) + body + text.slice(match.index + match[0].length);
   if (c.strategy === 'algorithm') {
     writeFileSync(
       path,
-      text.replace(
-        loop,
-        `def ${a.focus.name}(n):
+      edit(`def ${a.focus.name}(n):
     if type(n) is int:
         return n * (n - 1) * (2 * n - 1) // 6 if n > 0 else 0
-    return sum(i * i for i in range(n))`,
-      ),
+    return sum(i * i for i in range(n))`),
     );
     return true;
   }
@@ -140,9 +145,7 @@ subprocess.run(cmd, check=True)
   );
   writeFileSync(
     path,
-    text.replace(
-      loop,
-      `def ${a.focus.name}(n):
+    edit(`def ${a.focus.name}(n):
     if type(n) is int and 0 <= n <= 3000000:
         import ctypes
         import sys
@@ -156,8 +159,7 @@ subprocess.run(cmd, check=True)
             fn.argtypes = [ctypes.c_int64]
             fn.restype = ctypes.c_int64
             return fn(n)
-${match[0].split('\n').slice(1).join('\n')}`,
-    ),
+${match[0].split('\n').slice(1).join('\n')}`),
   );
   a.artifacts = ['native/squares' + (process.platform === 'win32' ? '.dll' : '.so')];
   a.build = ['python', 'native/build.py'];
