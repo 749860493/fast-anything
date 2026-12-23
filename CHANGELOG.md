@@ -31,6 +31,7 @@
 - Node: queries through `pg`, `better-sqlite3` and `mysql2` are timed when the program imports them from an ES module. (#243, #244, @gabogoses, @tannn86)
 - Package scripts: `npm run -w`, `pnpm --dir`, `yarn workspace`, `bun --cwd` and arguments after `--` are read correctly from a raw command. (#241, @brixtonpham)
 - Ruby: a function that calls `shuffle` or `sample` without a seed is marked as not deterministic. (#245, @tannn86)
+
 ## 3.1.1
 
 ### Changed

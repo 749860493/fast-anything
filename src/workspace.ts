@@ -338,7 +338,8 @@ export class Vault {
         const pid = Number(readFileSync(lock, 'utf8'));
         if (!pid) {
           // Left empty by a run that stopped between creating and writing it.
-          if (Date.now() - statSync(lock).mtimeMs < 30_000) throw new Error('Another comparison is starting');
+          if (Date.now() - statSync(lock).mtimeMs < 30_000)
+            throw new Error('Another comparison is starting');
           unlinkSync(lock);
           continue;
         }
