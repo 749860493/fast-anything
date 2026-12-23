@@ -1244,8 +1244,16 @@ def _read_rss():
             return None
         import resource
 
-        peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
-        return int(peak) if sys.platform == "darwin" else int(peak) * 1024
+                def _peak_rss_bytes(who):
+            peak = resource.getrusage(who).ru_maxrss
+            return int(peak) if sys.platform == "darwin" else int(peak) * 1024
+
+        peaks = [_peak_rss_bytes(resource.RUSAGE_SELF)]
+        try:
+            peaks.append(_peak_rss_bytes(resource.RUSAGE_CHILDREN))
+        except Exception:
+            pass
+        return max(peaks)
     except Exception:
         return None
 
