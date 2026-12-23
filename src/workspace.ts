@@ -17,7 +17,7 @@ import {
   unlinkSync,
   rmSync,
 } from 'node:fs';
-import { atomic, hash, nonce, read, errorText } from './system.js';
+import { atomic, hash, nonce, read, errorText, programPath } from './system.js';
 import { idSchema, type Attempt, type Session } from './model.js';
 
 const settings = [
@@ -50,7 +50,7 @@ for (const key of Object.keys(environment))
     Reflect.deleteProperty(environment, key);
 export function git(cwd: string, args: string[], input?: Buffer, env: NodeJS.ProcessEnv = {}) {
   try {
-    return execFileSync('git', [...settings, ...args], {
+    return execFileSync(programPath('git'), [...settings, ...args], {
       cwd,
       input,
       encoding: 'utf8',
@@ -72,7 +72,7 @@ export function git(cwd: string, args: string[], input?: Buffer, env: NodeJS.Pro
   }
 }
 async function importSnapshot(base: string, data: AsyncIterable<Buffer>) {
-  const child = spawn('git', [...settings, 'fast-import', '--quiet', '--done'], {
+  const child = spawn(programPath('git'), [...settings, 'fast-import', '--quiet', '--done'], {
     cwd: base,
     env: environment,
     windowsHide: true,
@@ -188,7 +188,7 @@ function projectFiles(root: string) {
   if (!list && dir !== root) {
     // A standalone project explicitly selected under an ignored parent
     // (e.g. a scratch checkout under target/) still owns its local ignore file.
-    const ignored = spawnSync('git', [...settings, 'check-ignore', '-q', '--', '.'], {
+    const ignored = spawnSync(programPath('git'), [...settings, 'check-ignore', '-q', '--', '.'], {
       cwd: root,
       env: environment,
       windowsHide: true,
@@ -220,13 +220,13 @@ export function diagnoseExcludedProgram(
   let gitIgnoreRule: string | undefined;
   if (
     existsSync(join(root, '.git')) ||
-    spawnSync('git', [...settings, 'rev-parse', '--git-dir'], {
+    spawnSync(programPath('git'), [...settings, 'rev-parse', '--git-dir'], {
       cwd: root,
       env: environment,
       windowsHide: true,
     }).status === 0
   ) {
-    const check = spawnSync('git', [...settings, 'check-ignore', '-v', '--', rel], {
+    const check = spawnSync(programPath('git'), [...settings, 'check-ignore', '-v', '--', rel], {
       cwd: root,
       env: environment,
       encoding: 'utf8',

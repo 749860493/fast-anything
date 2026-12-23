@@ -7,10 +7,11 @@ import {
   mkdirSync,
   renameSync,
   statSync,
+  lstatSync,
   writeFileSync,
 } from 'node:fs';
 import { createRequire } from 'node:module';
-import { dirname, extname, join } from 'node:path';
+import { dirname, extname, join, isAbsolute } from 'node:path';
 import { createHash, randomBytes } from 'node:crypto';
 import { createInterface } from 'node:readline';
 import type { Progress } from './model.js';
@@ -71,13 +72,34 @@ function resolveWindowsTool(name: string, env: NodeJS.ProcessEnv): string | null
   const exts = winExts.some((e) => name.toLowerCase().endsWith(e))
     ? ['']
     : [...new Set([...pe.filter((e) => winExts.includes(e)), ...winExts])];
-  for (const dir of split(envVal(env, 'PATH')))
-    for (const ext of exts)
+  // A relative PATH entry such as "." would point into the project being measured.
+  for (const dir of split(envVal(env, 'PATH')).filter((d) => isAbsolute(d)))
+    for (const ext of exts) {
+      const file = join(dir, name + ext);
       try {
-        const file = join(dir, name + ext);
         if (statSync(file, { throwIfNoEntry: false })?.isFile()) return file;
-      } catch {}
+      } catch {
+        // Store aliases (python.exe in WindowsApps) cannot be stat'ed, only lstat'ed.
+        try {
+          if (lstatSync(file).isSymbolicLink()) return file;
+        } catch {}
+      }
+    }
   return null;
+}
+const programs = new Map<string, string>();
+// Windows looks in the current folder before PATH, so a git.exe committed to a project would run.
+// Start outside programs by their full path from PATH instead.
+export function programPath(name: string) {
+  if (process.platform !== 'win32' || /[\\/]/.test(name)) return name;
+  const key = name + '\0' + envVal(process.env, 'PATH');
+  let found = programs.get(key);
+  if (!found) {
+    const resolved = resolveWindowsTool(name, process.env);
+    if (!resolved) throw new Error('Cannot find ' + name + ' on PATH.');
+    programs.set(key, (found = resolved));
+  }
+  return found;
 }
 export function probeTool(
   name: string,
@@ -104,7 +126,8 @@ export function probeTool(
       ...opts,
       windowsVerbatimArguments: true,
     });
-  } else p = run(resolved ?? name, args, opts);
+  } else if (!resolved && (options?.platform ?? process.platform) === 'win32') return null;
+  else p = run(resolved ?? name, args, opts);
   if (p.error || p.status !== 0) return null;
   const line = (s?: string | Buffer | null) => clean(String(s ?? '').split('\n')[0] ?? '').trim();
   return line(p.stdout) || line(p.stderr) || 'available';
@@ -225,6 +248,8 @@ export function launchEditor(
   return new Promise((resolve, reject) => {
     const child = spawn(shim ? 'cmd.exe' : exe!, shim ? ['/d', '/c', program, ...args] : args, {
       cwd,
+      // cmd.exe would otherwise run a codex.cmd or claude.cmd found in the project.
+      ...(shim ? { env: { ...process.env, NoDefaultCurrentDirectoryInExePath: '1' } } : {}),
       windowsHide: true,
       stdio: 'pipe',
       timeout: 900000,

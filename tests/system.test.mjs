@@ -1,9 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chmodSync, mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { probeTool, tools } from '../dist/system.js';
+import { git } from '../dist/workspace.js';
 
 const temp = mkdtempSync(join(tmpdir(), 'FA v3 system-'));
 test.after(() => rmSync(temp, { recursive: true, force: true, maxRetries: 4 }));
@@ -26,6 +27,7 @@ test('Windows probeTool runs .cmd/.bat shims via cmd.exe and respects PATH/PATHE
   };
   const cmd = 'C:\\Windows\\cmd.exe';
   const env = { Path: `"${shims}";;${later}`, PATHEXT: '.COM;.EXE;.BAT;.CMD', ComSpec: cmd };
+  // a tool that is not on PATH is never started by name: Windows would look in the project first
   const got = ['julia', 'lua', 'go', 'ruby', 'nvcc'].map((t) => win(t, env, spawn));
   assert.deepEqual(got, ['ok 1.0', 'Lua 5.4.7', 'ok 1.0', 'ok 1.0', null]);
   const cArgs = (p, f) => ['/d', '/v:off', '/s', '/c', `""${p}" ${f}"`];
@@ -34,7 +36,6 @@ test('Windows probeTool runs .cmd/.bat shims via cmd.exe and respects PATH/PATHE
     [cmd, cArgs(luaBat, '-v'), true, undefined],
     [cmd, cArgs(goCmd, 'version'), true, undefined],
     [rubyExe, ['--version'], undefined, undefined],
-    ['nvcc', ['--version'], undefined, undefined],
   ]);
 });
 
@@ -76,3 +77,19 @@ test('tools(true) detects a real tool placed on PATH on the current platform', (
     else process.env.PATH = prev;
   }
 });
+
+test(
+  'a git.exe inside the project is never the git that runs',
+  { skip: process.platform !== 'win32' },
+  () => {
+    const project = dir('planted');
+    copyFileSync(process.execPath, join(project, 'git.exe'));
+    const before = process.env.NoDefaultCurrentDirectoryInExePath;
+    delete process.env.NoDefaultCurrentDirectoryInExePath;
+    try {
+      assert.match(git(project, ['--version']), /^git version/);
+    } finally {
+      if (before !== undefined) process.env.NoDefaultCurrentDirectoryInExePath = before;
+    }
+  },
+);
