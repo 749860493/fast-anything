@@ -2,6 +2,8 @@ import { z } from 'zod';
 import { basename, extname, relative, isAbsolute } from 'node:path';
 import { readFileSync, statSync } from 'node:fs';
 import { git, safe } from './workspace.js';
+import { protectedSource } from './meta.js';
+export { protectedSource };
 import type { Hot, Scan } from './model.js';
 
 const extensions: Record<string, string> = {
@@ -138,14 +140,6 @@ export const coverage = {
 export function language(file: string) {
   const ext = extname(file).toLowerCase().slice(1);
   return registry.get(ext) ?? (ext || 'source');
-}
-export function protectedSource(file: string) {
-  return (
-    /(?:Test|Tests|Spec)\.\w+$/.test(file) ||
-    /(^|\/)(?:__tests__|tests?|specs?|fixtures?|\.github|\.git|vendor|node_modules|\.venv|target|dist|build)(?:\/|$)|(^|[\/._-])(?:test|spec)(?:[._-]|$)|(?:^|\/)(?:fast\.toml|fast-targets\.json|Cargo\.toml|package\.json|go\.mod|Makefile|CMakeLists\.txt|.*lock(?:\.json)?)$/i.test(
-      file,
-    )
-  );
 }
 const profileSchema = z
   .array(

@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, relative, matchesGlob, sep } from 'node:path';
 import { parse as parseToml, stringify } from 'smol-toml';
-import { parse as parseYaml } from 'yaml';
+import { createRequire } from 'node:module';
 import { parseTsconfig } from 'get-tsconfig';
 import { z } from 'zod';
 import type { Options } from '../model.js';
@@ -167,7 +167,9 @@ export function inspectProject(root: string): Inspection {
   let patterns = Array.isArray(pkg.workspaces) ? pkg.workspaces : (pkg.workspaces?.packages ?? []);
   const pnpm = join(root, 'pnpm-workspace.yaml');
   if (pm === 'pnpm' && existsSync(pnpm)) {
-    const file = parseYaml(text(pnpm), { maxAliasCount: 50 });
+    // only pnpm workspaces need YAML: load it here, not on every command
+    const { parse } = createRequire(import.meta.url)('yaml') as typeof import('yaml');
+    const file = parse(text(pnpm), { maxAliasCount: 50 });
     if (Array.isArray(file?.packages)) patterns = z.array(z.string()).parse(file.packages);
   }
   const packages = [

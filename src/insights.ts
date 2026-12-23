@@ -1,5 +1,4 @@
 import {
-  symbolId,
   type Hot,
   type Scan,
   type Opportunity,
@@ -7,7 +6,7 @@ import {
   type Options,
   type SymbolRef,
 } from './model.js';
-import { protectedSource } from './languages.js';
+import { symbolId, protectedSource } from './meta.js';
 
 const waits = new Set(['n-plus-one', 'sequential-waits', 'repeated-io']);
 const pct = (n: number) => (n * 100).toFixed(1) + '%';

@@ -55,3 +55,11 @@ export function uncertainTiming(r?: Result) {
 }
 
 export const symbolId = (t: SymbolRef) => t.file + '::' + t.name;
+export function protectedSource(file: string) {
+  return (
+    /(?:Test|Tests|Spec)\.\w+$/.test(file) ||
+    /(^|\/)(?:__tests__|tests?|specs?|fixtures?|\.github|\.git|vendor|node_modules|\.venv|target|dist|build)(?:\/|$)|(^|[\/._-])(?:test|spec)(?:[._-]|$)|(?:^|\/)(?:fast\.toml|fast-targets\.json|Cargo\.toml|package\.json|go\.mod|Makefile|CMakeLists\.txt|.*lock(?:\.json)?)$/i.test(
+      file,
+    )
+  );
+}
