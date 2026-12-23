@@ -1,5 +1,25 @@
 # Changelog
 
+## 3.5.0
+
+### Security
+
+- Windows: a `git.exe` or another tool inside the project is no longer run in place of the one on `PATH`, read-only commands included. If you use Fast Anything on Windows with repositories you did not write, update.
+- Private copies also leave out `.netrc`, `.git-credentials`, `.envrc`, `id_rsa` and `id_ed25519`.
+
+### Faster
+
+- Commands start without loading `zod` and `yaml`: in our measurement on Windows `--help` went from 472 ms to 157 ms and `inspect` from 281 ms to 197 ms.
+
+### Fixed
+
+- Rust: a program with an `async main`, such as one under `#[tokio::main]`, now gets a function profile. (#254, @noegng)
+- TypeScript: the first-match lookup rewrite leaves custom arrays, getters and type predicates alone. (#253, @brixtonpham)
+- Built-in edits change the focused function when an earlier one has the same code. (#249, #250, @ZeroTrustZein)
+- Lengths and sizes too large to hold are refused instead of crashing or saturating. (#251, @baimocn)
+- Python: the reported peak memory includes child processes the run waited for. (#247, @KTakahiro-muse)
+- A session lock left empty by an interrupted run no longer blocks the project.
+
 ## 3.2.0
 
 ### Added

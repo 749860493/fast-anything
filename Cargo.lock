@@ -231,7 +231,7 @@ dependencies = [
 
 [[package]]
 name = "fa-core"
-version = "3.2.0"
+version = "3.5.0"
 dependencies = [
  "anyhow",
  "serde",
@@ -242,14 +242,14 @@ dependencies = [
 
 [[package]]
 name = "fa-detect"
-version = "3.2.0"
+version = "3.5.0"
 dependencies = [
  "fa-core",
 ]
 
 [[package]]
 name = "fa-graph"
-version = "3.2.0"
+version = "3.5.0"
 dependencies = [
  "anyhow",
  "blake3",
@@ -268,7 +268,7 @@ dependencies = [
 
 [[package]]
 name = "fa-lang-node"
-version = "3.2.0"
+version = "3.5.0"
 dependencies = [
  "anyhow",
  "fa-core",
@@ -280,7 +280,7 @@ dependencies = [
 
 [[package]]
 name = "fa-lang-python"
-version = "3.2.0"
+version = "3.5.0"
 dependencies = [
  "anyhow",
  "fa-core",
@@ -293,7 +293,7 @@ dependencies = [
 
 [[package]]
 name = "fa-measure"
-version = "3.2.0"
+version = "3.5.0"
 dependencies = [
  "anyhow",
  "fa-core",
@@ -307,7 +307,7 @@ dependencies = [
 
 [[package]]
 name = "fa-profiles"
-version = "3.2.0"
+version = "3.5.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -323,7 +323,7 @@ dependencies = [
 
 [[package]]
 name = "fa-proof"
-version = "3.2.0"
+version = "3.5.0"
 dependencies = [
  "anyhow",
  "blake3",
@@ -341,7 +341,7 @@ dependencies = [
 
 [[package]]
 name = "fa-stats"
-version = "3.2.0"
+version = "3.5.0"
 dependencies = [
  "fa-core",
  "fastrand",
@@ -350,7 +350,7 @@ dependencies = [
 
 [[package]]
 name = "fa-sys"
-version = "3.2.0"
+version = "3.5.0"
 dependencies = [
  "anyhow",
  "blake3",
@@ -364,7 +364,7 @@ dependencies = [
 
 [[package]]
 name = "fa-worker"
-version = "3.2.0"
+version = "3.5.0"
 dependencies = [
  "anyhow",
  "fa-core",
