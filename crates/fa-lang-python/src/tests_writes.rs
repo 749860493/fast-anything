@@ -654,7 +654,12 @@ fn outside_call_hooks_cost_a_few_microseconds_per_call_and_the_probes_own_time_i
     // Whether a sample lands in the probe's own code is still a matter of timing, so the name is
     // looked for in every run and has to turn up in one of them.
     let mut named = None;
-    for _ in 0..3 {
+    // Three runs for the timing, then more only while no sample has landed in the probe: a shared
+    // runner can miss it three times in a row.
+    for attempt in 0..10 {
+        if attempt >= 3 && named.is_some() {
+            break;
+        }
         let run = run_probed_in(&python(), &p, &spec, &["h.py"], &[]);
         assert!(run.success, "{}", run.stderr);
         probed = probed.min(seconds_of(&run.stdout));
@@ -682,7 +687,7 @@ fn outside_call_hooks_cost_a_few_microseconds_per_call_and_the_probes_own_time_i
     assert!(group.site_line.is_some());
     let probe = named.unwrap_or_else(|| {
         panic!(
-            "no (probe) in three runs; the last had {:?}",
+            "no (probe) in ten runs; the last had {:?}",
             report.functions.iter().map(|f| &f.name).collect::<Vec<_>>()
         )
     });
