@@ -135,6 +135,11 @@ const ignored = [
   '*.pem',
   '*.key',
   '.npmrc',
+  '.netrc',
+  '.git-credentials',
+  '.envrc',
+  'id_rsa',
+  'id_ed25519',
   'target/',
   '.DS_Store',
 ];
@@ -154,6 +159,11 @@ const privateNames = [
   '.env.*',
   '.npmrc',
   '.pypirc',
+  '.netrc',
+  '.git-credentials',
+  '.envrc',
+  'id_rsa',
+  'id_ed25519',
   '*.pem',
   '*.key',
   '*.p12',
@@ -326,7 +336,12 @@ export class Vault {
       } catch (e) {
         if ((e as NodeJS.ErrnoException).code !== 'EEXIST' || i > 0) throw e;
         const pid = Number(readFileSync(lock, 'utf8'));
-        if (!pid) throw new Error('Another comparison is starting');
+        if (!pid) {
+          // Left empty by a run that stopped between creating and writing it.
+          if (Date.now() - statSync(lock).mtimeMs < 30_000) throw new Error('Another comparison is starting');
+          unlinkSync(lock);
+          continue;
+        }
         try {
           process.kill(pid, 0);
         } catch (e) {
