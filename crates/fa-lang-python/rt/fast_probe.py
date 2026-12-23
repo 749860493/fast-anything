@@ -1244,7 +1244,7 @@ def _read_rss():
             return None
         import resource
 
-                def _peak_rss_bytes(who):
+        def _peak_rss_bytes(who):
             peak = resource.getrusage(who).ru_maxrss
             return int(peak) if sys.platform == "darwin" else int(peak) * 1024
 
