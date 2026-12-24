@@ -27,7 +27,7 @@
   </a>
 </p>
 
-# Fast Anything 4.0.1
+# Fast Anything V4
 
 Give Fast Anything a command that feels slow. It profiles the run, tries a change in a private copy and shows you the diff, the time saved and the memory cost.
 
@@ -95,7 +95,7 @@ This prints the connection settings for your client. The CLI and the MCP server 
 
 ## Docs
 
-[V4 overview](docs/v4.md) · [CLI guide](docs/cli.md) · [AI agents](docs/agents.md) · [Languages](docs/languages.md) · [TypeScript projects](docs/typescript.md) · [Benchmarks](docs/benchmarks.md) · [Coming from V1](docs/migrating-from-v1.md) · [Changelog](CHANGELOG.md)
+[V4 overview](docs/v4.md) · [CLI guide](docs/cli.md) · [AI agents](docs/agents.md) · [Languages](docs/languages.md) · [TypeScript projects](docs/typescript.md) · [Benchmarks](docs/benchmarks.md) · [Coming from V3](docs/v4.md#what-changed-since-v3) · [Changelog](CHANGELOG.md)
 
 ## Build from source
 
