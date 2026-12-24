@@ -197,6 +197,22 @@ test('CLI makes machine-safe responses and no silent overwrite on init', () => {
     version,
   );
 });
+test('CLI help starts without loading the runtime validation library', () => {
+  const source = `
+    import { registerHooks } from 'node:module';
+    registerHooks({ resolve(id, context, next) {
+      if (id === 'zod') throw new Error('Unexpected schema import in CLI help');
+      return next(id, context);
+    } });
+    process.argv = [process.execPath, 'cli.js', '--help'];
+    await import('./dist/cli.js');
+  `;
+  const opts = { encoding: 'utf8', windowsHide: true };
+  assert.equal(
+    execFileSync(process.execPath, ['--input-type=module', '-e', source], opts),
+    execFileSync(process.execPath, [cli, '--help'], opts),
+  );
+});
 test('MCP stdio negotiates, lists tools and returns structured errors', async (t) => {
   const root = fixture('protocol');
   const transport = new StdioClientTransport({

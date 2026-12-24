@@ -1,12 +1,4 @@
-import {
-  type Hot,
-  type Scan,
-  type Opportunity,
-  type FocusContext,
-  type Options,
-  type Rewrite,
-  type SymbolRef,
-} from './model.js';
+import type { Hot, Scan, Opportunity, FocusContext, Options, Rewrite, SymbolRef } from './model.js';
 import { symbolId, protectedSource } from './meta.js';
 
 const waits = new Set(['n-plus-one', 'sequential-waits', 'repeated-io']);
