@@ -2265,12 +2265,16 @@ mod tests {
             .output()
             .unwrap();
         assert!(built.status.success(), "{}", String::from_utf8_lossy(&built.stderr));
+        // The deadline covers the recording itself. Compiling the C++ fixture
+        // can take longer than the entire run on a shared macOS host.
+        let started = std::time::Instant::now();
         let ran = Command::new(dir.join("app"))
             .current_dir(&dir)
             .env("FAST_ANYTHING_RECORD_OUT", dir.join("rec.jsonl"))
             .env("FAST_ANYTHING_RECORD_META", dir.join("meta.json"))
             .output()
             .unwrap();
+        assert!(started.elapsed().as_secs() < 30, "recording {name} took at least 30 seconds");
         let text = fs::read_to_string(dir.join("rec.jsonl")).unwrap_or_default();
         let _ = fs::remove_dir_all(&dir);
         assert!(ran.status.success(), "{}", String::from_utf8_lossy(&ran.stderr));
@@ -2283,12 +2287,10 @@ mod tests {
         use serde_json::json;
         // never returns for 0 or -1
         let spin = "long spin(long n) {\n    long steps = 0;\n    while (n != 1) {\n        n = n % 2 ? 3 * n + 1 : n / 2;\n        steps++;\n    }\n    return steps;\n}\nint main() {\n    long t = 0;\n    for (long k = 2; k < 30; k++) t += spin(k);\n    return t > 0 ? 0 : 1;\n}\n";
-        let started = std::time::Instant::now();
         let Some(cases) = record_cpp(spin, "spin") else {
             eprintln!("no C++ compiler on PATH, skipping");
             return;
         };
-        assert!(started.elapsed().as_secs() < 30, "the recording finished");
         let edges: Vec<&Value> = cases.iter().filter(|c| c["derived"] == "edge").collect();
         assert!(edges.iter().any(|c| c["args"] == json!([1]) && c["result"] == json!(0)), "{edges:?}");
         assert!(edges.iter().all(|c| c["args"] != json!([0]) && c["args"] != json!([-1])), "{edges:?}");

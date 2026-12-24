@@ -75,6 +75,14 @@ fn_params_excessive_bools = "warn"
 [profile.dev]
 debug = "line-tables-only"
 
+# Exercise the actual parser and indexer with optimizations in the 2,000-file
+# timing test. Keep test assertions, overflow checks and the same time budget.
+[profile.test.package.fa-graph]
+opt-level = 2
+
+[profile.test.package.tree-sitter]
+opt-level = 2
+
 [profile.release]
 lto = "thin"
 codegen-units = 1

@@ -274,7 +274,8 @@ async function verifiedWinner(engine, write) {
   const start = await engine.execute('optimize', { ...workload, autonomous: true });
   const request = { session: start.session, attempt: start.attempt.id };
   writeFileSync(join(start.workspace, 'app.mjs'), correct);
-  const ok = await engine.execute('verify', request);
+  // Measure enough pairs that a single slow process launch cannot dominate the setup.
+  const ok = await engine.execute('verify', { ...request, runs: 9 });
   assert.equal(ok.winner, request.attempt, JSON.stringify(ok.attempt.result));
   return request;
 }
