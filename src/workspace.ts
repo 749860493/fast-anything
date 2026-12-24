@@ -1,3 +1,4 @@
+import { privateNames } from './private-files.js';
 import { hasWriter, locked } from './session-lock.js';
 import { projectRoot } from './project-root.js';
 import { packedSnapshot } from './snapshot.js';
@@ -164,25 +165,7 @@ export function safe(dir: string, file: string) {
   }
   return dest;
 }
-const ignored = [
-  '.fast',
-  'node_modules',
-  '.venv',
-  '__pycache__/',
-  '*.pyc',
-  '.env',
-  '.env.*',
-  '*.pem',
-  '*.key',
-  '.npmrc',
-  '.netrc',
-  '.git-credentials',
-  '.envrc',
-  'id_rsa',
-  'id_ed25519',
-  'target/',
-  '.DS_Store',
-];
+const ignored = [...privateNames, '__pycache__/', '*.pyc', 'target/', '.DS_Store'];
 function configure(tree: string) {
   const info = join(tree, '.git', 'info');
   mkdirSync(info, { recursive: true });
@@ -191,24 +174,6 @@ function configure(tree: string) {
   // Never run clean/smudge filters when snapshotting the user's working tree.
   writeFileSync(join(info, 'attributes'), '* -text -crlf -filter -ident !working-tree-encoding\n');
 }
-const privateNames = [
-  'node_modules',
-  '.venv',
-  '.fast',
-  '.env',
-  '.env.*',
-  '.npmrc',
-  '.pypirc',
-  '.netrc',
-  '.git-credentials',
-  '.envrc',
-  'id_rsa',
-  'id_ed25519',
-  '*.pem',
-  '*.key',
-  '*.p12',
-  '*.pfx',
-];
 const exclusions = privateNames.flatMap((name) => [
   ':(exclude,icase,glob)**/' + name,
   ':(exclude,icase,glob)**/' + name + '/**',

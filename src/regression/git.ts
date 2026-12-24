@@ -1,3 +1,4 @@
+import { privateComponent } from '../private-files.js';
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
@@ -6,14 +7,12 @@ import { clean } from '../system.js';
 import { dependencyFolders, mountDependencies } from '../ts/dependencies.js';
 
 const sha = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/;
-const privateFile =
-  /^(?:node_modules|\.venv|\.fast|\.env(?:\..*)?|\.npmrc|\.pypirc|.*\.(?:pem|key|p12|pfx))$/i;
 
 function visible(path: string) {
   const parts = path.split('/');
   if (/[\\:\x00-\x1f]/.test(path) || parts.some((p) => ['', '.', '..', '.git'].includes(p.toLowerCase())))
     throw new Error('Invalid path in Git revision.');
-  return !parts.some((p) => privateFile.test(p));
+  return !parts.some(privateComponent);
 }
 
 // Only local object reads against the source repository. Disable lazy fetching

@@ -1,3 +1,4 @@
+import { privateComponent } from '../private-files.js';
 import { z } from 'zod';
 import { parse } from 'smol-toml';
 import { posix } from 'node:path';
@@ -14,7 +15,8 @@ export const relative = z
         (part) =>
           /^[a-zA-Z0-9._@+-][a-zA-Z0-9._@+ -]*$/.test(part) &&
           !/[. ]$/.test(part) &&
-          !/^(?:\.git|node_modules|\.venv|\.fast|\.env(?:\..*)?)$/i.test(part),
+          part.toLowerCase() !== '.git' &&
+          !privateComponent(part),
       ),
   );
 const command = z

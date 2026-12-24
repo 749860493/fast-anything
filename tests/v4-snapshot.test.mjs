@@ -15,6 +15,8 @@ import {
 import { dirname, join, resolve } from 'node:path';
 import { Vault, git } from '../dist/workspace.js';
 import { packedSnapshot } from '../dist/snapshot.js';
+import { snapshotFiles } from '../dist/regression/git.js';
+import { relative as policyPath } from '../dist/pr/policy.js';
 import { snapshot } from '../dist/checkout.js';
 
 function fixture(t) {
@@ -37,6 +39,34 @@ function fixture(t) {
   };
   return { root, put, vault: new Vault(root) };
 }
+
+test('local comparisons and snapshots share credential exclusions, including tracked files', async (t) => {
+  const { root, put, vault } = fixture(t);
+  git(root, ['init', '-q', '--template=']);
+  const names = [
+    '.NETRC',
+    '.git-credentials',
+    '.envrc',
+    'id_ed25519',
+    'id_ecdsa',
+    'id_rsa',
+    '.pypirc',
+    'cert.PFX',
+  ];
+  for (const name of names) put('app/' + name, 'fixture');
+  put('app/id_rsa.pub', 'public');
+  git(root, ['add', '-f', '--', '.']);
+  const files = await snapshotFiles(root);
+  const snap = await vault.snapshot();
+  for (const name of names) {
+    const file = 'app/' + name;
+    assert.equal(files.has(file), false, file);
+    assert.equal(policyPath.safeParse(file).success, false, file);
+    assert.equal(existsSync(join(snap.base, file)), false, file);
+  }
+  assert.ok(files.has('app/id_rsa.pub'));
+  assert.ok(existsSync(join(snap.base, 'app/id_rsa.pub')));
+});
 
 test('small Git snapshots match a fresh private index and notice same-size edits with identical times', async (t) => {
   const { root, put, vault } = fixture(t);
