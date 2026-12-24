@@ -308,7 +308,7 @@ export function plan(
             definitions.map((t) => t.language).join(', ') +
             ' or add fast-targets.json',
         );
-      const availableTool = executableLookup(installed);
+      const availableTool = executableLookup(installed, o.mode === 'port' || !!forced);
       const ports = definitions
         .filter(
           (t) => t.language !== source && (!t.manual || !!forced) && (!forced || t.language === forced),

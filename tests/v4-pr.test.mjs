@@ -361,7 +361,7 @@ test('local editable Python installs and Node links outside a nested project can
   symlinkSync(sibling, join(dest, 'shared'), process.platform === 'win32' ? 'junction' : 'dir');
   assert.throws(check, /dependency/);
 });
-test('bad flags, stale patch destinations, missing commits and invalid event types fail before execution', async (t) => {
+test('bad flags, stale patch destinations and missing commits fail before execution', async (t) => {
   const f = fixture(t);
   const stale = join(f.dir, 'saved.patch');
   writeFileSync(stale, 'do not replace');

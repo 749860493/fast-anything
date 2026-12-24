@@ -5,11 +5,35 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { probeTool, tools } from '../dist/system.js';
 import { git } from '../dist/workspace.js';
+import { executableLookup } from '../dist/toolchains.js';
 
 const temp = mkdtempSync(join(tmpdir(), 'FA v3 system-'));
 test.after(() => rmSync(temp, { recursive: true, force: true, maxRetries: 4 }));
 const dir = (name) => (mkdirSync(join(temp, name), { recursive: true }), join(temp, name));
 const win = (name, env, spawn) => probeTool(name, { platform: 'win32', env, spawn });
+
+test('port plans check built-in compilers and only look up project-defined tools', () => {
+  const folder = dir('port-tools');
+  const prev = process.env.PATH;
+  const windows = process.platform === 'win32';
+  for (const name of ['javac', 'custom-compiler']) {
+    const file = join(folder, name + (windows ? '.cmd' : ''));
+    writeFileSync(file, windows ? '@exit /b 1\r\n' : '#!/bin/sh\nexit 1\n');
+    chmodSync(file, 0o755);
+  }
+  try {
+    process.env.PATH = folder;
+    assert.equal(executableLookup()('javac'), true);
+    const checked = executableLookup(undefined, true);
+    assert.equal(checked('javac'), false);
+    assert.equal(checked('custom-compiler'), true);
+    process.env.PATH = '.';
+    assert.equal(executableLookup()('javac'), false);
+  } finally {
+    if (prev === undefined) delete process.env.PATH;
+    else process.env.PATH = prev;
+  }
+});
 
 test('Windows probeTool runs .cmd/.bat shims via cmd.exe and respects PATH/PATHEXT order', () => {
   const [shims, later] = [dir('shims (x86) & FA v3 è'), dir('later')];

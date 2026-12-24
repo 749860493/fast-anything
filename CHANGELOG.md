@@ -11,6 +11,10 @@ Fast Anything 4 is free and open source. Run `fast-anything` to open the guided 
 
 ### Fixes
 
+- Start CLI help without loading the runtime validation library.
+- Keep credentials out of local revision comparisons using the same exclusions as project snapshots.
+- Preserve the original TypeScript filter when a lookup could change how getters or custom arrays behave.
+- Verify built-in compilers before recommending them in an explicit port plan.
 - Remove the project copy a failed scan left in the session store.
 - Report a `timeout` too long to represent as an error instead of stopping the worker.
 - Let `doctor` and `languages` run when the saved data sits inside the current folder.
