@@ -1,8 +1,8 @@
 //! Unix process trees: one process group per command, killed with signals, measured with `wait4`.
 //!
-//! Limit: CPU time and peak memory come from `wait4` on the group leader, so they cover the leader
-//! and every descendant it waited for. A descendant that was orphaned (its parent exited first)
-//! is reaped by init and is not counted.
+//! CPU time, peak memory and Linux block I/O come from `wait4` on the group leader. Orphaned
+//! descendants are excluded. Linux peak RSS is the largest individual peak in the group of
+//! waited-for processes. A separate bounded observation can positively identify child work.
 #![allow(unsafe_code)]
 
 use std::io;
@@ -26,6 +26,9 @@ pub(super) struct Exit {
 pub(super) struct Usage {
     pub cpu_s: Option<f64>,
     pub peak_rss_bytes: Option<u64>,
+    pub peak_resident_bytes: Option<u64>,
+    pub io: Option<super::Io>,
+    pub processes: Option<u32>,
 }
 
 /// The pipes of a freshly started program.
@@ -48,6 +51,38 @@ pub(super) struct Tree {
     pid: u32,
     reaped: Receiver<io::Result<Reaped>>,
     done: Option<Reaped>,
+    #[cfg(target_os = "linux")]
+    children: ChildWatch,
+}
+
+// Piggyback on the existing wait timeouts, including for callers that poll rapidly.
+// Avoid another watcher thread, scanning all system PIDs or reading a large child list.
+#[cfg(target_os = "linux")]
+#[derive(Debug)]
+struct ChildWatch {
+    checked: Instant,
+    seen: bool,
+}
+
+#[cfg(target_os = "linux")]
+impl ChildWatch {
+    fn poll(&mut self, pid: u32) {
+        use std::io::Read;
+
+        if self.seen || self.checked.elapsed() < Duration::from_millis(100) {
+            return;
+        }
+        self.checked = Instant::now();
+        let Ok(tasks) = std::fs::read_dir(format!("/proc/{pid}/task")) else { return };
+        // A child is listed under the thread that spawned it. Bound work even on
+        // machines with hundreds of threads. Missing children files or short-lived
+        // processes leave the count unknown; a negative poll never proves solitude.
+        self.seen = tasks.take(16).flatten().any(|task| {
+            let mut first = [0];
+            std::fs::File::open(task.path().join("children")).and_then(|mut file| file.read_exact(&mut first)).is_ok()
+                && first[0].is_ascii_digit()
+        });
+    }
 }
 
 impl Tree {
@@ -62,10 +97,26 @@ impl Tree {
         // program and of the descendants it waited for.
         drop(child);
         let (send, reaped) = mpsc::channel();
-        thread::Builder::new().name("fa-sys-reaper".into()).spawn(move || {
+        if let Err(error) = thread::Builder::new().name("fa-sys-reaper".into()).spawn(move || {
             let _ = send.send(reap(pid));
-        })?;
-        Ok((Tree { pid, reaped, done: None }, pipes))
+        }) {
+            // A thread limit must not leave the command running unsupervised.
+            if let Ok(group) = i32::try_from(pid)
+                && group > 1
+            {
+                signal_group(group, libc::SIGKILL);
+            }
+            let _ = reap(pid);
+            return Err(error);
+        }
+        let tree = Tree {
+            pid,
+            reaped,
+            done: None,
+            #[cfg(target_os = "linux")]
+            children: ChildWatch { checked: Instant::now(), seen: false },
+        };
+        Ok((tree, pipes))
     }
 
     pub fn pid(&self) -> u32 {
@@ -80,7 +131,11 @@ impl Tree {
         let received = match limit {
             Some(limit) => match self.reaped.recv_timeout(limit) {
                 Ok(message) => message,
-                Err(RecvTimeoutError::Timeout) => return Ok(None),
+                Err(RecvTimeoutError::Timeout) => {
+                    #[cfg(target_os = "linux")]
+                    self.children.poll(self.pid);
+                    return Ok(None);
+                }
                 Err(RecvTimeoutError::Disconnected) => return Err(io::Error::other("the process reaper stopped")),
             },
             None => self.reaped.recv().map_err(|_| io::Error::other("the process reaper stopped"))?,
@@ -97,7 +152,12 @@ impl Tree {
 
     /// What the program cost; empty until it has exited.
     pub fn usage(&self) -> Usage {
-        self.done.map(|d| d.usage).unwrap_or_default()
+        let usage = self.done.map(|d| d.usage).unwrap_or_default();
+        #[cfg(target_os = "linux")]
+        if self.children.seen {
+            return Usage { processes: Some(2), ..usage };
+        }
+        usage
     }
 
     /// Kills the whole group. With a grace period the group is asked to stop first (SIGTERM) and
@@ -144,8 +204,37 @@ fn group_alive(group: i32) -> bool {
     result == 0 || io::Error::last_os_error().raw_os_error() == Some(libc::EPERM)
 }
 
+/// A helper can start and finish between all live polls. Wait for the
+/// leader's exit without releasing its PID, then check for accounting left
+/// by reaped children. Always fall back to wait4 if this is unavailable.
+#[cfg(target_os = "linux")]
+fn exit_snapshot(pid: u32) -> Option<(Instant, bool)> {
+    use std::io::Read;
+    let mut info = std::mem::MaybeUninit::<libc::siginfo_t>::uninit();
+    loop {
+        // SAFETY: this is our own child. waitid writes to a valid buffer,
+        // WNOWAIT keeps it waitable, and its status is collected by wait4.
+        if unsafe { libc::waitid(libc::P_PID, pid, info.as_mut_ptr(), libc::WEXITED | libc::WNOWAIT) } == 0 {
+            break;
+        }
+        if io::Error::last_os_error().kind() != io::ErrorKind::Interrupted {
+            return None;
+        }
+    }
+    let at = Instant::now();
+    let mut stat = [0; 4096];
+    let children = std::fs::File::open(format!("/proc/{pid}/stat"))
+        .and_then(|mut file| file.read(&mut stat))
+        .is_ok_and(|n| super::waited_for_children(&stat[..n]));
+    Some((at, children))
+}
+
 /// Blocks until the child `pid` ends, and reports how and what it cost.
 fn reap(pid: u32) -> io::Result<Reaped> {
+    #[cfg(target_os = "linux")]
+    let snapshot = exit_snapshot(pid);
+    #[cfg(not(target_os = "linux"))]
+    let snapshot: Option<(Instant, bool)> = None;
     let pid = libc::pid_t::try_from(pid).map_err(io::Error::other)?;
     let mut status: libc::c_int = 0;
     // SAFETY: an all-zero `rusage` is a valid value (plain integers).
@@ -162,7 +251,7 @@ fn reap(pid: u32) -> io::Result<Reaped> {
         }
         return Err(error);
     }
-    let at = Instant::now();
+    let (at, children) = snapshot.unwrap_or_else(|| (Instant::now(), false));
     let (code, signal) = if libc::WIFEXITED(status) {
         (Some(libc::WEXITSTATUS(status)), None)
     } else if libc::WIFSIGNALED(status) {
@@ -175,5 +264,34 @@ fn reap(pid: u32) -> io::Result<Reaped> {
     // `ru_maxrss` is in bytes on macOS and in kibibytes everywhere else.
     let unit: u64 = if cfg!(any(target_os = "macos", target_os = "ios")) { 1 } else { 1024 };
     let peak = u64::try_from(usage.ru_maxrss).unwrap_or(0).saturating_mul(unit);
-    Ok(Reaped { exit: Exit { code, signal, at }, usage: Usage { cpu_s: Some(cpu_s), peak_rss_bytes: Some(peak) } })
+    #[cfg(target_os = "linux")]
+    let io = linux_io(&usage);
+    #[cfg(not(target_os = "linux"))]
+    let io = None;
+    Ok(Reaped {
+        exit: Exit { code, signal, at },
+        usage: Usage {
+            cpu_s: Some(cpu_s),
+            peak_rss_bytes: (peak > 0).then_some(peak),
+            // wait4 may include waited descendants. Live RSS polling can
+            // miss the last peak, so no leader-only counter is available.
+            peak_resident_bytes: None,
+            io,
+            processes: children.then_some(2),
+        },
+    })
+}
+
+#[cfg(target_os = "linux")]
+fn linux_io(usage: &libc::rusage) -> Option<super::Io> {
+    // Kernels built without CONFIG_TASK_IO_ACCOUNTING always return two zeroes. The same
+    // option exposes /proc/self/io. Check for it once if we ever see an ambiguous zero.
+    static ACCOUNTING: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    if usage.ru_inblock == 0
+        && usage.ru_oublock == 0
+        && !ACCOUNTING.get_or_init(|| std::path::Path::new("/proc/self/io").is_file())
+    {
+        return None;
+    }
+    super::Io::from_linux_blocks(usage.ru_inblock, usage.ru_oublock)
 }

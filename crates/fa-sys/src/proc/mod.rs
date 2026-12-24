@@ -1,4 +1,4 @@
-//! Running programs: a builder, bounded output, timeouts, whole-tree kills, CPU and memory.
+//! Running programs: a builder, bounded output, timeouts, whole-tree kills, CPU, memory and I/O.
 //!
 //! Every command runs in its own process tree (a Job Object on Windows, a process group on Unix),
 //! so a timeout or a drop takes down the child and everything it started. Output is drained on
@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use std::process::{ChildStdin, ChildStdout};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -23,6 +23,25 @@ use fa_core::profile::RunSample;
 mod unix;
 #[cfg(unix)]
 use unix as sys;
+
+// Linux /proc/<pid>/stat fields 11, 13, 16 and 17 count faults and CPU
+// ticks of waited-for children. The name in parentheses can contain spaces,
+// ')' and non-UTF-8 bytes. Parse only the numeric suffix of a zombie record.
+#[cfg(any(target_os = "linux", test))]
+fn waited_for_children(stat: &[u8]) -> bool {
+    let Some(end) = stat.iter().rposition(|&b| b == b')') else { return false };
+    let Ok(tail) = std::str::from_utf8(&stat[end + 1..]) else { return false };
+    let mut fields = tail.split_ascii_whitespace();
+    if fields.next() != Some("Z") {
+        return false;
+    }
+    let mut seen = false;
+    for field in 4..=17 {
+        let Some(value) = fields.next().and_then(|v| v.parse::<i128>().ok()) else { return false };
+        seen |= matches!(field, 11 | 13 | 16 | 17) && value > 0;
+    }
+    seen
+}
 
 #[cfg(windows)]
 mod windows;
@@ -97,6 +116,7 @@ pub struct Command {
     stdout_file: Option<PathBuf>,
     stderr_file: Option<PathBuf>,
     keep_tail: usize,
+    output_guard: Option<OutputGuard>,
 }
 
 impl Command {
@@ -117,6 +137,7 @@ impl Command {
             stdout_file: None,
             stderr_file: None,
             keep_tail: DEFAULT_TAIL,
+            output_guard: None,
         }
     }
 
@@ -238,6 +259,14 @@ impl Command {
         self
     }
 
+    /// Limit each captured stream, including streams without log files. The
+    /// caller checks the shared guard after waiting, even for a zero exit.
+    #[must_use]
+    pub fn watch_output(mut self, guard: &OutputGuard) -> Command {
+        self.output_guard = Some(guard.clone());
+        self
+    }
+
     /// How many bytes of each output stream to keep in memory. It is always the end of the output
     /// that is kept. The default is 1 MiB.
     #[must_use]
@@ -324,9 +353,10 @@ impl Command {
             late_out_file = out_file;
             None
         } else {
-            stdout.take().map(|pipe| Drain::start(pipe, self.keep_tail, out_file))
+            stdout.take().map(|pipe| Drain::start(pipe, self.keep_tail, out_file, self.output_guard.clone(), "stdout"))
         };
-        let err = pipes.stderr.map(|pipe| Drain::start(pipe, self.keep_tail, err_file));
+        let err =
+            pipes.stderr.map(|pipe| Drain::start(pipe, self.keep_tail, err_file, self.output_guard.clone(), "stderr"));
 
         Ok(Running {
             tree,
@@ -337,6 +367,7 @@ impl Command {
             out,
             err,
             keep_tail: self.keep_tail,
+            output_guard: self.output_guard.clone(),
             late_out_file,
             cause: Cause::Natural,
             exit: None,
@@ -380,6 +411,28 @@ pub enum End {
     Killed,
 }
 
+/// I/O charged to a run by the operating system. On Windows this includes file, pipe, network
+/// and device transfers across the job. Linux counts block I/O for the leader and the descendants
+/// it waited for. Compare only runs with the same accounting scope.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Io {
+    /// Bytes charged to reads.
+    pub read_bytes: u64,
+    /// Bytes charged to writes.
+    pub write_bytes: u64,
+}
+
+#[cfg(any(target_os = "linux", test))]
+impl Io {
+    /// Linux's `task_io_get_inblock` and `task_io_get_oublock` use fixed 512-byte units.
+    fn from_linux_blocks(input: impl TryInto<u64>, output: impl TryInto<u64>) -> Option<Self> {
+        Some(Self {
+            read_bytes: input.try_into().ok()?.checked_mul(512)?,
+            write_bytes: output.try_into().ok()?.checked_mul(512)?,
+        })
+    }
+}
+
 /// A finished run: how it ended, the end of its output, and what it cost.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Completed {
@@ -394,10 +447,18 @@ pub struct Completed {
     /// Whether the start of standard error was dropped to stay within the tail size.
     pub stderr_truncated: bool,
     /// Wall time (from start to the real exit, even if `wait` is called later), CPU time and peak
-    /// memory. On Windows CPU and memory cover every process the job held. On Unix they come from
-    /// `wait4` on the program, so they cover it and the descendants it waited for; a descendant
-    /// orphaned before the program exited is not counted.
+    /// memory. Windows reports peak concurrent committed memory across the job. Unix uses
+    /// `wait4` on the program and descendants it waited for. Linux reports the largest
+    /// individual peak RSS within that set, which can miss overlapping child allocations.
     pub sample: RunSample,
+    /// Peak resident bytes for the directly launched process alone, when
+    /// available. Independent of the workload memory counter in `sample`.
+    pub peak_resident_bytes: Option<u64>,
+    /// Operating system I/O accounting, when available. See [`Io`] for platform differences.
+    pub io: Option<Io>,
+    /// Process count including the program itself. Windows counts all processes assigned to
+    /// the job. Linux reports a lower bound when a child was seen. None means unknown.
+    pub processes: Option<u32>,
 }
 
 impl Completed {
@@ -445,6 +506,7 @@ pub struct Running {
     err: Option<Drain>,
     /// What [`Running::wait`] needs to drain a piped standard output nobody took.
     keep_tail: usize,
+    output_guard: Option<OutputGuard>,
     late_out_file: Option<std::fs::File>,
     cause: Cause,
     exit: Option<sys::Exit>,
@@ -493,7 +555,7 @@ impl Running {
                 }
             }
             match self.tree.wait(Some(slice)).context("could not wait for the program")? {
-                Some(exit) => self.exit = Some(exit),
+                Some(exit) => self.record_exit(exit),
                 None if expired => self.time_out(),
                 None if Instant::now() < until => continue,
                 None => return Ok(None),
@@ -507,7 +569,7 @@ impl Running {
     pub fn kill_tree(&mut self) {
         if self.exit.is_none() {
             match self.tree.wait(Some(Duration::ZERO)) {
-                Ok(Some(exit)) => self.exit = Some(exit),
+                Ok(Some(exit)) => self.record_exit(exit),
                 _ => self.cause = Cause::Killed,
             }
         }
@@ -523,7 +585,13 @@ impl Running {
     pub fn wait(mut self) -> Completed {
         self.stdin = None;
         if let Some(pipe) = self.stdout.take() {
-            self.out = Some(Drain::start(pipe, self.keep_tail, self.late_out_file.take()));
+            self.out = Some(Drain::start(
+                pipe,
+                self.keep_tail,
+                self.late_out_file.take(),
+                self.output_guard.clone(),
+                "stdout",
+            ));
         }
         let exit = loop {
             match self.wait_timeout(Duration::from_secs(3600)) {
@@ -538,14 +606,15 @@ impl Running {
         };
         let end = self.end_of(&exit);
         let wall_s = exit.at.saturating_duration_since(self.started).as_secs_f64();
-        let usage = self.tree.usage();
-
         // The program is gone. Give the pipes a moment to drain; if a descendant still holds them
         // open, take the tree down and keep what has arrived.
         let readers = [self.out.as_ref(), self.err.as_ref()];
         let until = Instant::now() + PIPE_GRACE;
         let drained = readers.iter().flatten().all(|reader| reader.wait_until(until));
         if !drained {
+            if let Some(guard) = &self.output_guard {
+                guard.fail(OutputIssue::Unclosed);
+            }
             self.tree.kill(None);
             let until = Instant::now() + PIPE_GRACE_AFTER_KILL;
             for reader in readers.iter().flatten() {
@@ -553,6 +622,9 @@ impl Running {
             }
         }
         self.tree.kill(None);
+        // Descendants may keep working after the leader exits. Read the job's cumulative
+        // counters after draining the pipes, while we still hold the job handle.
+        let usage = self.tree.usage();
         self.cleaned = true;
 
         let (stdout, stdout_truncated) = self.out.take().map(Drain::take).unwrap_or_default();
@@ -574,7 +646,20 @@ impl Running {
                 exit_code,
                 timed_out: end == End::TimedOut,
             },
+            peak_resident_bytes: usage.peak_resident_bytes,
+            io: usage.io,
+            processes: usage.processes,
         }
+    }
+
+    fn record_exit(&mut self, exit: sys::Exit) {
+        // A slow poll (e.g. GPU setup or a server readiness check) can see a
+        // successful exit already queued even though it missed the deadline.
+        if self.cause == Cause::Natural && self.deadline.is_some_and(|until| exit.at > until) {
+            self.cause = Cause::TimedOut;
+            self.tree.kill(None);
+        }
+        self.exit = Some(exit);
     }
 
     fn time_out(&mut self) {
@@ -666,6 +751,36 @@ impl Tail {
     }
 }
 
+/// The first reason the full output of a guarded run could not be collected.
+#[derive(Debug)]
+pub enum OutputIssue {
+    Limit { stream: &'static str, cap: u64 },
+    Io { stream: &'static str, error: std::io::Error },
+    Unclosed,
+}
+
+/// One guard per measurement. Its streams each get the full byte budget.
+/// A server and its driver can share the same first failure.
+#[derive(Debug, Clone)]
+pub struct OutputGuard {
+    cap: u64,
+    issue: Arc<OnceLock<OutputIssue>>,
+}
+
+impl OutputGuard {
+    pub fn new(cap: u64) -> Self {
+        Self { cap, issue: Arc::default() }
+    }
+
+    pub fn issue(&self) -> Option<&OutputIssue> {
+        self.issue.get()
+    }
+
+    fn fail(&self, issue: OutputIssue) {
+        let _ = self.issue.set(issue);
+    }
+}
+
 /// A thread that reads one stream to its end into a [`Tail`] (and a file, when asked).
 #[derive(Debug)]
 struct Drain {
@@ -675,7 +790,13 @@ struct Drain {
 }
 
 impl Drain {
-    fn start<R: Read + Send + 'static>(mut pipe: R, keep: usize, mut file: Option<std::fs::File>) -> Drain {
+    fn start<R: Read + Send + 'static>(
+        mut pipe: R,
+        keep: usize,
+        mut file: Option<std::fs::File>,
+        guard: Option<OutputGuard>,
+        stream: &'static str,
+    ) -> Drain {
         let tail = Arc::new(Mutex::new(Tail::new(keep)));
         let (alive, ended) = mpsc::channel::<()>();
         let shared = Arc::clone(&tail);
@@ -684,24 +805,46 @@ impl Drain {
         drop(thread::spawn(move || {
             let _alive = alive;
             let mut chunk = vec![0_u8; 64 * 1024];
+            let mut left = guard.as_ref().map_or(u64::MAX, |g| g.cap);
             loop {
                 match pipe.read(&mut chunk) {
                     Ok(0) => break,
                     Ok(n) => {
-                        let data = &chunk[..n];
+                        // Enforce the budget before writing. A child can fill a
+                        // log and exit entirely between two supervisor polls.
+                        let keep = n.min(usize::try_from(left).unwrap_or(usize::MAX));
+                        left -= keep as u64;
+                        let data = &chunk[..keep];
                         if let Some(f) = file.as_mut()
-                            && f.write_all(data).is_err()
+                            && let Err(error) = f.write_all(data)
                         {
+                            if let Some(guard) = &guard {
+                                guard.fail(OutputIssue::Io { stream, error });
+                                break;
+                            }
                             file = None;
                         }
                         if let Ok(mut tail) = shared.lock() {
                             tail.push(data);
                         }
+                        if keep < n
+                            && let Some(guard) = &guard
+                        {
+                            guard.fail(OutputIssue::Limit { stream, cap: guard.cap });
+                            break;
+                        }
                     }
                     Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
-                    Err(_) => break,
+                    Err(error) => {
+                        if let Some(guard) = &guard {
+                            guard.fail(OutputIssue::Io { stream, error });
+                        }
+                        break;
+                    }
                 }
             }
+            // A waiter may read or hash the log as soon as the channel closes.
+            drop(file);
         }));
         Drain { tail, ended }
     }

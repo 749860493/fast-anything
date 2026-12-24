@@ -60,13 +60,13 @@ export function checkWorkload(project, task) {
     throw Error('Clean workload failed for ' + task.id + ' · ' + r.error.slice(-300));
   return hash(r.out.trim());
 }
-function validate(version, root, home, data, expected) {
+function validate(version, root, home, data, expected, generation) {
   if (version === 'v1') {
     const path = join(root, '.fast', 'app.log');
     return resolve(data.app_output) === resolve(path) && read(path) === expected;
   }
   if (!/^[a-z0-9-]+$/.test(data.session)) throw Error('Missing session');
-  const current = join(home, 'v3', hash(root).slice(0, 16), data.session, '.fast', 'runs');
+  const current = join(home, generation, hash(root).slice(0, 16), data.session, '.fast', 'runs');
   const runs = readdirSync(current);
   if (runs.length !== 1) throw Error('Unexpected runs in private session');
   const work = join(current, runs[0]);
@@ -81,10 +81,20 @@ function validate(version, root, home, data, expected) {
     stages.every((name) => read(join(work, name, 'stdout.txt')) === expected)
   );
 }
-export function sample({ version, project, task, v1, home, tracked, round }) {
+export function sample({
+  version,
+  project,
+  task,
+  v1,
+  home,
+  tracked,
+  round,
+  scanner = repo,
+  generation = 'v4',
+}) {
   const { root, argv } = project;
   const legacy = version === 'v1';
-  const cli = join(repo, 'dist', 'cli.js');
+  const cli = join(scanner, 'dist', 'cli.js');
   const args = [
     ...(legacy ? [] : [cli]),
     'scan',
@@ -102,7 +112,7 @@ export function sample({ version, project, task, v1, home, tracked, round }) {
   }
   try {
     const data = JSON.parse(r.out);
-    const output = validate(version, root, home, data, task.expected);
+    const output = validate(version, root, home, data, task.expected, generation);
     const top = attribution(version, data, tracked);
     if (legacy) return { ...base, output, top };
     if (!!data.scan.quick !== (version === 'quick')) throw Error('Incorrect scan mode');
@@ -123,7 +133,25 @@ export function sample({ version, project, task, v1, home, tracked, round }) {
             rule: strategy?.rewrite?.id,
           }
         : null;
-    return { ...base, output, stdoutChecks: data.scan.stdoutChecks, top, focus, indexed: data.scan.files };
+    const rules = [
+      ...new Set(
+        data.scan.hot
+          .filter((h) => tracked.has(h.symbol.file))
+          .flatMap((h) => (h.rewrites ?? []).map((r) => r.id)),
+      ),
+    ].sort();
+    return {
+      ...base,
+      output,
+      stdoutChecks: data.scan.stdoutChecks,
+      top,
+      focus,
+      indexed: data.scan.files,
+      phases: data.scan.phases,
+      index: data.scan.index,
+      planOk: plan.ok,
+      rules,
+    };
   } catch (e) {
     console.error(task.id, version, e.message.slice(0, 220));
     return { ...base, failed: 'unreadable-evidence' };

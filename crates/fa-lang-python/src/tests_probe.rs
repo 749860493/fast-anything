@@ -142,7 +142,9 @@ fn shares_follow_the_real_cost_on_short_runs_and_long_ones() {
     // not by rounds, and each has three tries: a handful of samples can land badly once.
     let (_, wall6, ..) = shares("6");
     let per_round = wall6.max(0.0005) / 6.0;
-    let rounds = |secs: f64, least: u32, most: u32| ((secs / per_round).ceil() as u32).clamp(least, most).to_string();
+    let rounds = |secs: f64, least: u32, most: u32| {
+        (secs / per_round).ceil().clamp(f64::from(least), f64::from(most)).to_string()
+    };
     let tries = |rounds: &str, holds: &dyn Fn(f64, f64, f64) -> bool| {
         let mut seen = Vec::new();
         let held = (0..3).any(|_| {
@@ -253,7 +255,7 @@ import threading, time, queue
 
 def spin():
     t = 0
-    for i in range(3000000):
+    for i in range(12000000):
         t += i
     return t
 
@@ -1072,6 +1074,30 @@ fn a_database_call_records_the_statements_and_their_rows() {
     assert_eq!(select.response["rows"], json!([{"$t": "tuple", "v": [5]}]), "the rows that came back");
     assert_eq!(select.response["description"], json!(["a"]), "and the column names");
     assert_eq!(cases[0].result, Some(json!([{"$t": "tuple", "v": [5]}])));
+}
+
+#[test]
+fn project_databases_remain_observable_in_a_temporary_checkout() {
+    let source = r#"
+import sqlite3
+
+def store(n):
+    c = sqlite3.connect("orders.db")
+    c.execute("create table if not exists orders(id integer)")
+    c.execute("insert into orders values (?)", (n,))
+    c.commit()
+    c.close()
+    return n
+
+store(4)
+"#;
+    let project = Project::new(&[("app.py", source)]);
+    let mut spec = project.spec(ProbeMode::Capture);
+    spec.targets = vec![SymbolRef::new("app.py", "store", 0)];
+    let run = run_probed(&project, &spec, &["app.py"]);
+    assert!(run.success, "{}", run.stderr);
+    let case = run.cases.iter().find(|c| c.target == "app.py::store").unwrap();
+    assert!(case.effects.iter().any(|e| e.kind == "sql" && e.key.starts_with("insert")), "{:?}", case.effects);
 }
 
 #[test]

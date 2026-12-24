@@ -18,13 +18,13 @@
 //! never deleted (they may be the project's own new source files or a warmed-up cache); a run
 //! reports them in [`Run::problems`] so they can be declared in `outputs`.
 
-use crate::{exec, outputs};
+use crate::{exec, outputs, testcount};
 use anyhow::Context as _;
 use fa_core::config::{Cmd, Workload, WorkloadKind};
 use fa_core::profile::RunSample;
 use fa_core::protocol::{ProbeReport, ProbeSpec};
 use fa_core::{Fault, Progress, Project};
-use fa_sys::proc::{Command, End, Running};
+use fa_sys::proc::{Command, End, OutputGuard, OutputIssue, Running};
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 use std::io::{Read, Seek, SeekFrom, Write};
@@ -97,6 +97,8 @@ pub struct RunSpec<'a> {
     pub save_outputs: bool,
     /// Run the workload's `state` commands after it.
     pub run_state: bool,
+    /// Sample only the direct process on hosts with per-process GPU counters.
+    pub monitor_gpu: bool,
 }
 
 impl<'a> RunSpec<'a> {
@@ -111,6 +113,7 @@ impl<'a> RunSpec<'a> {
             probe: None,
             save_outputs: false,
             run_state: false,
+            monitor_gpu: false,
         }
     }
 }
@@ -156,6 +159,15 @@ pub struct StateDump {
 /// What one run produced.
 #[derive(Debug, Clone)]
 pub struct Run {
+    /// Windows job count or a Linux lower bound when child work was observed.
+    pub processes: Option<u32>,
+    /// Exact peak working set of the directly launched program or server,
+    /// when the OS can provide it separately from descendant accounting.
+    pub peak_resident_bytes: Option<u64>,
+    /// OS-specific I/O counters for this workload, if available.
+    pub io: Option<fa_sys::proc::Io>,
+    /// Process-specific hardware counters, absent on unsupported platforms.
+    pub gpu: Option<fa_sys::gpu::Metrics>,
     /// Wall time, CPU time, peak memory, exit code. For a server: the drive's wall time and the
     /// server tree's CPU and memory.
     pub sample: RunSample,
@@ -176,6 +188,14 @@ pub struct Run {
     /// Things that went wrong without stopping the run, in plain words (a report that could not
     /// be read, a server that had to be killed).
     pub problems: Vec<String>,
+}
+
+struct Outcome {
+    sample: RunSample,
+    ok: bool,
+    io: Option<fa_sys::proc::Io>,
+    processes: Option<u32>,
+    peak_resident_bytes: Option<u64>,
 }
 
 /// Compile explicit line exclusions before running a command. No varying
@@ -266,9 +286,14 @@ fn run_with(project: &Project, spec: &RunSpec<'_>, progress: &dyn Progress, limi
     let skip = skip_folders(&links);
     let (cwd, base) = workload_cwd(&tree, workload)?;
 
-    prepare(&tree, &cwd, workload, spec.hygiene, &plain_env, &skip, timeout, &mut problems, progress)?;
-    // In a copy, what the workload leaves that nothing cleans up is told to the caller.
-    let untracked_before = if spec.hygiene.restore_tracked { untracked_files(&tree, &skip) } else { None };
+    // On ordinary runs all three preflight queries are independent reads.
+    // A restore, a reset or output removal invalidates an earlier inventory.
+    let untracked_before = if spec.hygiene.restore_tracked && workload.outputs.is_empty() && workload.reset.is_empty() {
+        restore_tracked(&tree, Some(&skip), progress)?
+    } else {
+        prepare(&tree, &cwd, workload, spec.hygiene, &plain_env, &skip, timeout, &mut problems, progress)?;
+        if spec.hygiene.restore_tracked { untracked_files(&tree, &skip) } else { None }
+    };
 
     let mut main_env = plain_env.clone();
     if let Some(probe) = &spec.probe {
@@ -277,9 +302,10 @@ fn run_with(project: &Project, spec: &RunSpec<'_>, progress: &dyn Progress, limi
     }
     let stdout = out_dir.join("stdout.txt");
     let stderr = out_dir.join("stderr.txt");
+    let mut gpu = None;
     let probed = spec.probe.is_some();
 
-    let (sample, ok) = if workload.kind == WorkloadKind::Server {
+    let Outcome { sample, ok, io, processes, peak_resident_bytes } = if workload.kind == WorkloadKind::Server {
         let setup = ServerSetup {
             workload,
             cwd: &cwd,
@@ -292,22 +318,34 @@ fn run_with(project: &Project, spec: &RunSpec<'_>, progress: &dyn Progress, limi
         };
         run_server(&setup, &mut problems, progress)?
     } else {
+        let output = OutputGuard::new(limits.output_cap);
         let running = exec::command(&workload.run, &cwd, &main_env)
             .timeout(timeout)
             .keep_tail(64 * 1024)
             .stdout_file(&stdout)
             .stderr_file(&stderr)
+            .watch_output(&output)
             .spawn()?;
-        let flood = Flood { files: vec![stdout.clone(), stderr.clone()], cap: limits.output_cap };
-        let done = supervise(running, &flood, "the workload", &mut problems);
+        let mut monitor = spec.monitor_gpu.then(|| fa_sys::gpu::Monitor::start(running.pid())).flatten();
+        let done = supervise(running, &output, monitor.as_mut(), None);
+        gpu = monitor.and_then(fa_sys::gpu::Monitor::finish);
+        if let Some(issue) = output.issue() {
+            problems.push(output_problem("the workload", issue));
+        }
         if done.sample.timed_out {
             problems.push(format!(
                 "the workload ran out of time after {} and was stopped",
                 fa_core::Seconds(done.sample.wall_s).human()
             ));
         }
-        let ok = exit_ok(&done.sample, workload.allow_failure);
-        (done.sample, ok)
+        let ok = output.issue().is_none() && exit_ok(&done.sample, workload.allow_failure);
+        Outcome {
+            sample: done.sample,
+            ok,
+            io: done.io,
+            processes: done.processes,
+            peak_resident_bytes: done.peak_resident_bytes,
+        }
     };
 
     let mut state = Vec::new();
@@ -329,7 +367,21 @@ fn run_with(project: &Project, spec: &RunSpec<'_>, progress: &dyn Progress, limi
     let (reports, case_files) =
         if probed { read_probe_files(&out_dir, &mut problems)? } else { (Vec::new(), Vec::new()) };
 
-    Ok(Run { sample, ok, stdout, stderr, outputs, state, reports, case_files, problems })
+    Ok(Run {
+        processes,
+        peak_resident_bytes,
+        io,
+        gpu,
+        sample,
+        ok,
+        stdout,
+        stderr,
+        outputs,
+        state,
+        reports,
+        case_files,
+        problems,
+    })
 }
 
 /// The folder a workload runs in (the tree, or a folder of it that `cwd` names) and that folder
@@ -349,40 +401,44 @@ fn workload_cwd(tree: &Path, workload: &Workload) -> anyhow::Result<(PathBuf, St
     }
 }
 
-/// The output files of one run, watched while it goes: past `cap` bytes on one of them the run is
-/// stopped, so a program that prints without end cannot fill the disk.
-struct Flood {
-    files: Vec<PathBuf>,
-    cap: u64,
-}
-
-impl Flood {
-    /// A watched file that has grown past the cap.
-    fn over(&self) -> Option<&Path> {
-        self.files.iter().find(|f| std::fs::metadata(f).is_ok_and(|m| m.len() > self.cap)).map(PathBuf::as_path)
+fn output_problem(what: &str, issue: &OutputIssue) -> String {
+    match issue {
+        OutputIssue::Limit { stream, cap } => {
+            format!("{what} printed more than {} MiB to {stream}", cap / (1024 * 1024))
+        }
+        OutputIssue::Io { stream, error } => format!("{what} could not be recorded in full ({stream}): {error}"),
+        OutputIssue::Unclosed => format!("{what} left output pipes open after exit and the output may be incomplete"),
     }
 }
 
-/// Waits for a running program, stopping it (and everything it started) when one of the files
-/// being watched grows past the cap. The stop is told in `problems`.
-fn supervise(mut running: Running, flood: &Flood, what: &str, problems: &mut Vec<String>) -> fa_sys::proc::Completed {
-    // A fast disk takes a gigabyte a second: a short look-again time keeps the overshoot small.
-    while let Ok(None) = running.wait_timeout(Duration::from_millis(50)) {
-        if let Some(file) = flood.over() {
-            let name = file.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-            problems.push(format!(
-                "{what} printed more than {} MiB to {name}, so it was stopped",
-                flood.cap / (1024 * 1024)
-            ));
+/// Wait for a program, stopping its tree if capture failed or its server died.
+/// The caller checks the guard again after the last output has been drained.
+fn supervise(
+    mut running: Running,
+    output: &OutputGuard,
+    mut gpu: Option<&mut fa_sys::gpu::Monitor>,
+    mut server: Option<&mut Running>,
+) -> fa_sys::proc::Completed {
+    let interval = if gpu.is_some() { fa_sys::gpu::POLL_INTERVAL } else { Duration::from_millis(50) };
+    while let Ok(None) = running.wait_timeout(interval) {
+        if output.issue().is_some() || server.as_mut().is_some_and(|s| !matches!(s.try_wait(), Ok(None))) {
             running.kill_tree();
             break;
         }
+        if let Some(monitor) = &mut gpu {
+            monitor.sample();
+        }
+    }
+    // Try the pinned process handle once more before the output drain can
+    // delay us. Drivers may already have torn the context down at this point.
+    if let Some(monitor) = gpu {
+        monitor.sample();
     }
     running.wait()
 }
 
 /// Exit code 0, or any exit code when failure is allowed; never after a timeout or a signal.
-fn exit_ok(sample: &RunSample, allow_failure: bool) -> bool {
+pub fn exit_ok(sample: &RunSample, allow_failure: bool) -> bool {
     !sample.timed_out
         && match sample.exit_code {
             Some(0) => true,
@@ -415,6 +471,7 @@ pub(crate) fn workload_failed(run: &Run, workload: &Workload) -> Fault {
         format!("ran out of time after {}", fa_core::Seconds(run.sample.wall_s).human())
     } else {
         match run.sample.exit_code {
+            Some(0) if !run.problems.is_empty() => "could not be measured completely".to_string(),
             Some(code) => format!("failed with exit code {code}"),
             None => "was stopped before it finished".to_string(),
         }
@@ -450,6 +507,28 @@ pub fn run_check(
     timeout: Duration,
     probe: Option<(&ProbeSpec, &Path)>,
 ) -> anyhow::Result<CheckRun> {
+    run_check_inner(project, tree, cmd, timeout, probe, false).map(|(check, _)| check)
+}
+
+/// Run the configured test command once and recover its reported passing count
+/// when available. Lint, builds and probes keep their existing behavior.
+pub fn run_counted_tests(
+    project: &Project,
+    tree: &Path,
+    cmd: &Cmd,
+    timeout: Duration,
+) -> anyhow::Result<(CheckRun, Option<testcount::TestCount>)> {
+    run_check_inner(project, tree, cmd, timeout, None, true)
+}
+
+fn run_check_inner(
+    project: &Project,
+    tree: &Path,
+    cmd: &Cmd,
+    timeout: Duration,
+    probe: Option<(&ProbeSpec, &Path)>,
+    count: bool,
+) -> anyhow::Result<(CheckRun, Option<testcount::TestCount>)> {
     let tree = std::path::absolute(tree).with_context(|| format!("could not resolve {}", tree.display()))?;
     let mut env = crate::copies::env(project, &tree);
     env.push(("CI".to_string(), "1".to_string()));
@@ -472,7 +551,48 @@ pub fn run_check(
     } else {
         done.failure_summary(30)
     };
-    Ok(CheckRun { ok, summary, sample: done.sample })
+    let reported = if ok && count {
+        testcount::read([(&done.stdout, done.stdout_truncated), (&done.stderr, done.stderr_truncated)])
+    } else {
+        None
+    };
+    Ok((CheckRun { ok, summary, sample: done.sample }, reported))
+}
+
+/// Prepare the normal workload environment for a disposable instrumented copy.
+/// A separate driver runs from the project root. Reset commands, outputs and the
+/// program itself still use the workload's working directory. Restoring the Git
+/// index here would erase the injected code and the candidate under test.
+pub fn probe_command(
+    project: &Project,
+    tree: &Path,
+    workload: &Workload,
+    driver: Option<&Cmd>,
+    progress: &dyn Progress,
+) -> anyhow::Result<Command> {
+    let (cwd, _) = workload_cwd(tree, workload)?;
+    anyhow::ensure!(cwd.canonicalize()?.starts_with(tree.canonicalize()?), "probe directory escapes checkout");
+    let mut env = crate::copies::env(project, tree);
+    env.extend(workload.env.iter().map(|(k, v)| (k.clone(), v.clone())));
+    if !workload.reset.is_empty() || !workload.outputs.is_empty() {
+        let mut problems = Vec::new();
+        prepare(
+            tree,
+            &cwd,
+            workload,
+            Hygiene { restore_tracked: false, ..Hygiene::copy() },
+            &env,
+            &skip_folders(&project.links()),
+            workload.timeout.map_or(DEFAULT_TIMEOUT, |s| s.duration()),
+            &mut problems,
+            progress,
+        )?;
+        anyhow::ensure!(problems.is_empty(), "probe preparation failed");
+    }
+    Ok(match driver {
+        Some(cmd) => exec::command(cmd, tree, &env),
+        None => exec::command(&workload.run, &cwd, &env),
+    })
 }
 
 // ---------------------------------------------------------------------------------- hygiene
@@ -510,10 +630,7 @@ fn prepare(
     progress: &dyn Progress,
 ) -> anyhow::Result<()> {
     if hygiene.restore_tracked {
-        let restored = restore_tracked(tree)?;
-        if restored > 0 {
-            progress.detail(&format!("put back {restored} file(s) that git tracks"));
-        }
+        restore_tracked(tree, None, progress)?;
     }
     if hygiene.remove_outputs && !workload.outputs.is_empty() {
         let base = rel_to(tree, cwd);
@@ -574,26 +691,31 @@ fn git_in(tree: &Path) -> anyhow::Result<impl Fn(&[&str]) -> Command + use<>> {
 
 /// Puts back every tracked file of `tree` (and below it) that differs from the tree's HEAD, in the
 /// working folder and the index: the deleted ones, the staged ones, and the ones whose bytes were
-/// rewritten with other line endings. Untracked files are left alone. Returns how many.
+/// rewritten with other line endings. When requested, returns the inventory
+/// of untracked files *after* restoration. No Git jobs survive into timing.
 ///
 /// The list comes from what git sees by file stat (`diff-files`) and by the index (`diff-index`),
 /// not from `git diff`: that one reads files through the line-ending rules and says nothing when
 /// only the line endings changed. A file that was only touched is put back too, which is harmless.
-fn restore_tracked(tree: &Path) -> anyhow::Result<usize> {
+fn restore_tracked(
+    tree: &Path,
+    inventory: Option<&[String]>,
+    progress: &dyn Progress,
+) -> anyhow::Result<Option<std::collections::BTreeSet<String>>> {
     let git = git_in(tree)?;
     let mut names: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
-    for args in [
-        ["diff-files", "--name-only", "-z", "--no-renames", "--relative"].as_slice(),
-        ["diff-index", "--cached", "--name-only", "-z", "--no-renames", "--relative", "HEAD"].as_slice(),
-    ] {
-        let listed = git(args).run()?;
+    let worktree = git(&["diff-files", "--name-only", "-z", "--no-renames", "--relative"]).spawn()?;
+    let index = git(&["diff-index", "--cached", "--name-only", "-z", "--no-renames", "--relative", "HEAD"]).spawn()?;
+    let before = inventory.and_then(|skip| untracked_files(tree, skip));
+    for query in [worktree, index] {
+        let listed = query.wait();
         if !listed.success() {
             anyhow::bail!("git could not list the changed files in {}: {}", tree.display(), listed.failure_summary(6));
         }
         names.extend(listed.stdout.split('\0').filter(|n| !n.is_empty()).map(str::to_string));
     }
     if names.is_empty() {
-        return Ok(0);
+        return Ok(before);
     }
     let all: Vec<&str> = names.iter().map(String::as_str).collect();
     let restored =
@@ -604,7 +726,8 @@ fn restore_tracked(tree: &Path) -> anyhow::Result<usize> {
     if !restored.success() {
         anyhow::bail!("git could not put back the files in {}: {}", tree.display(), restored.failure_summary(6));
     }
-    Ok(names.len())
+    progress.detail(&format!("put back {} file(s) that git tracks", names.len()));
+    Ok(inventory.and_then(|skip| untracked_files(tree, skip)))
 }
 
 /// Every file of `tree` that git does not track and that is not under a link (the files of `skip`
@@ -646,9 +769,40 @@ fn ignored_by_project(tree: &Path, files: &[&String]) -> std::collections::BTree
     ignored
 }
 
-/// Tells in `problems` which files the run left that git does not track, that were not there
-/// before it, that the project's ignore rules do not cover and that `outputs` does not declare:
-/// nothing removes them before the next run.
+/// Git ignore rules control source tracking, not which results matter. Only
+/// exempt known scratch locations when the project also marks them as ignored.
+/// In particular, results under out/, dist/ or build/ still need a declaration.
+fn scratch_file(rel: &str) -> bool {
+    let path = format!("/{rel}");
+    [
+        "/.gradle/",
+        "/build/tmp/",
+        // What Gradle compiles on the way to a run: class files and its own bookkeeping.
+        "/build/classes/",
+        "/build/kotlin/",
+        "/build/resources/",
+        "/build/generated/",
+        "/build/libs/",
+        "/build/scripts/",
+        "/build/install/",
+        "/.kotlin/",
+        "/.cache/",
+        "/.pytest_cache/",
+        "/.mypy_cache/",
+        "/.ruff_cache/",
+        "/.zig-cache/",
+        // Cargo's build folder, whatever the profile or target triple.
+        "/target/",
+        // SwiftPM's build folder.
+        "/.build/",
+    ]
+    .iter()
+    .any(|part| path.contains(part))
+        || (path.contains("/__pycache__/") && (path.ends_with(".pyc") || path.ends_with(".pyo")))
+}
+
+/// Report new undeclared results, including those hidden from Git. These
+/// files would otherwise persist unobserved between measurements.
 fn report_leftovers(
     tree: &Path,
     base: &str,
@@ -661,9 +815,8 @@ fn report_leftovers(
     let declared: std::collections::BTreeSet<String> =
         outputs::find(tree, base, &workload.outputs, skip, &mut Vec::new()).files.into_iter().map(|f| f.rel).collect();
     let fresh: Vec<&String> = after.iter().filter(|f| !before.contains(*f) && !declared.contains(*f)).collect();
-    // A build tool's folders and caches (`.gradle`, `build`, `obj`) are named by the project's own
-    // ignore rules: the project already says they are not its results.
-    let ignored = ignored_by_project(tree, &fresh);
+    let scratch: Vec<_> = fresh.iter().copied().filter(|f| scratch_file(f)).collect();
+    let ignored = ignored_by_project(tree, &scratch);
     let fresh: Vec<&String> = fresh.into_iter().filter(|f| !ignored.contains(*f)).collect();
     if fresh.is_empty() {
         return;
@@ -673,8 +826,7 @@ fn report_leftovers(
         if fresh.len() > shown.len() { format!(" and {} more", fresh.len() - shown.len()) } else { String::new() };
     problems.push(format!(
         "the workload left {} file(s) that git does not track and `outputs` does not list ({}{more}); \
-         they stay for the next run, so a later run may not start from the same tree: list results in `outputs`, \
-         and name build folders in the project's .gitignore",
+         list result files in `outputs` in fast.toml, even when Git ignores them. Keep scratch files outside the checkout.",
         fresh.len(),
         shown.join(", ")
     ));
@@ -773,16 +925,21 @@ fn state_dump(
         truncated: false,
         file: None,
     };
-    let running =
-        match exec::command(cmd, cwd, env).timeout(STATE_TIMEOUT).keep_tail(STATE_TEXT).stdout_file(file).spawn() {
-            Ok(running) => running,
-            Err(error) => return failed(format!("could not run it: {error:#}")),
-        };
-    let flood = Flood { files: vec![file.to_path_buf()], cap };
-    let mut stopped = Vec::new();
-    let done = supervise(running, &flood, &format!("the state command `{command}`"), &mut stopped);
-    let flooded = !stopped.is_empty();
-    problems.extend(stopped);
+    let output = OutputGuard::new(cap);
+    let running = match exec::command(cmd, cwd, env)
+        .timeout(STATE_TIMEOUT)
+        .keep_tail(STATE_TEXT)
+        .stdout_file(file)
+        .watch_output(&output)
+        .spawn()
+    {
+        Ok(running) => running,
+        Err(error) => return failed(format!("could not run it: {error:#}")),
+    };
+    let done = supervise(running, &output, None, None);
+    if let Some(issue) = output.issue() {
+        problems.push(output_problem(&format!("the state command `{command}`"), issue));
+    }
     let (hash, size) = match (fa_sys::fs::hash_file(file), std::fs::metadata(file)) {
         (Ok(hash), Ok(meta)) => (hash, meta.len()),
         _ => {
@@ -790,14 +947,19 @@ fn state_dump(
             return failed(format!("could not read what it printed: {}", done.failure_summary(6)));
         }
     };
-    let ok = done.success() && !flooded;
+    let ok = done.success() && output.issue().is_none();
     let text = if ok {
         done.stdout.clone()
     } else {
-        let why = if flooded { "it printed too much and was stopped".to_string() } else { done.failure_summary(6) };
+        let why = match output.issue() {
+            Some(OutputIssue::Limit { .. }) => "it printed too much".to_string(),
+            Some(issue) => output_problem("the state command", issue),
+            None => done.failure_summary(6),
+        };
         format!("{}\n{why}", done.stdout).trim().to_string()
     };
-    StateDump { command, ok, text, hash, size, truncated: done.stdout_truncated, file: Some(file.to_path_buf()) }
+    let truncated = done.stdout_truncated || output.issue().is_some();
+    StateDump { command, ok, text, hash, size, truncated, file: Some(file.to_path_buf()) }
 }
 
 fn save_outputs(
@@ -860,11 +1022,7 @@ struct ServerSetup<'a> {
 /// Starts the server, waits until it is ready, drives it (or waits), stops it. Returns the sample
 /// (the drive's wall time, the server tree's CPU and memory) and whether everything went as
 /// planned.
-fn run_server(
-    setup: &ServerSetup<'_>,
-    problems: &mut Vec<String>,
-    progress: &dyn Progress,
-) -> anyhow::Result<(RunSample, bool)> {
+fn run_server(setup: &ServerSetup<'_>, problems: &mut Vec<String>, progress: &dyn Progress) -> anyhow::Result<Outcome> {
     let workload = setup.workload;
     let out_dir = setup.out_dir;
     // The ready setting is checked before anything is started.
@@ -883,20 +1041,18 @@ fn run_server(
     let stdout = out_dir.join("stdout.txt");
     let stderr = out_dir.join("stderr.txt");
     let (drive_out, drive_err) = (out_dir.join("drive-stdout.txt"), out_dir.join("drive-stderr.txt"));
-    let flood = Flood {
-        files: vec![stdout.clone(), stderr.clone(), drive_out.clone(), drive_err.clone()],
-        cap: setup.limits.output_cap,
-    };
+    let output = OutputGuard::new(setup.limits.output_cap);
     let started = Instant::now();
     let mut running = exec::command(&workload.run, setup.cwd, setup.main_env)
         .timeout(setup.timeout)
         .keep_tail(64 * 1024)
         .stdout_file(&stdout)
         .stderr_file(&stderr)
+        .watch_output(&output)
         .spawn()?;
 
     progress.detail("waiting for the server to be ready");
-    if let Err(fault) = wait_ready(&mut running, url.as_ref(), line.as_ref(), [&stdout, &stderr], setup.limits, &flood)
+    if let Err(fault) = wait_ready(&mut running, url.as_ref(), line.as_ref(), [&stdout, &stderr], setup.limits, &output)
     {
         running.kill_tree();
         drop(running.wait());
@@ -906,14 +1062,15 @@ fn run_server(
     // The work: a drive command, or just time.
     let (wall_s, exit_code, drive_timed_out, drive_ok) = if let Some(drive) = &workload.drive {
         progress.detail(&format!("driving it: {}", drive.display()));
-        let left = setup.timeout.saturating_sub(started.elapsed()).max(Duration::from_secs(1));
+        let left = setup.timeout.saturating_sub(started.elapsed());
         let driving = exec::command(drive, setup.cwd, setup.plain_env)
             .timeout(left)
             .keep_tail(64 * 1024)
             .stdout_file(&drive_out)
             .stderr_file(&drive_err)
+            .watch_output(&output)
             .spawn()?;
-        let done = supervise(driving, &flood, "the server run", problems);
+        let done = supervise(driving, &output, None, Some(&mut running));
         let ok = exit_ok(&done.sample, workload.allow_failure);
         if done.sample.timed_out {
             problems.push("the drive command ran out of time and was stopped".to_string());
@@ -925,11 +1082,8 @@ fn run_server(
     } else {
         let wait = workload.duration.map_or(Duration::from_secs(1), |d| d.duration());
         let from = Instant::now();
-        while from.elapsed() < wait && running.try_wait()?.is_none() && flood.over().is_none() {
+        while from.elapsed() < wait && running.try_wait()?.is_none() && output.issue().is_none() {
             std::thread::sleep(Duration::from_millis(25));
-        }
-        if flood.over().is_some() {
-            problems.push("the server printed too much, so it was stopped".to_string());
         }
         (from.elapsed().as_secs_f64(), Some(0), false, true)
     };
@@ -938,7 +1092,7 @@ fn run_server(
     let died_early = running.try_wait()?.is_some();
     if died_early {
         problems.push("the server stopped by itself during the run".to_string());
-    } else if setup.probed {
+    } else if setup.probed && output.issue().is_none() {
         // The stop file makes every process of the server write its report and end.
         let stop = out_dir.join("stop");
         std::fs::write(&stop, b"stop").with_context(|| format!("could not create {}", stop.display()))?;
@@ -953,7 +1107,10 @@ fn run_server(
     if done.sample.timed_out {
         problems.push("the server ran out of time and was stopped".to_string());
     }
-    let ok = !died_early && drive_ok && !drive_timed_out && !done.sample.timed_out && flood.over().is_none();
+    if let Some(issue) = output.issue() {
+        problems.push(output_problem("the server run", issue));
+    }
+    let ok = !died_early && drive_ok && !drive_timed_out && !done.sample.timed_out && output.issue().is_none();
     let sample = RunSample {
         wall_s,
         cpu_s: done.sample.cpu_s,
@@ -961,7 +1118,7 @@ fn run_server(
         exit_code,
         timed_out: drive_timed_out || done.sample.timed_out,
     };
-    Ok((sample, ok))
+    Ok(Outcome { sample, ok, io: done.io, processes: done.processes, peak_resident_bytes: done.peak_resident_bytes })
 }
 
 /// Waits until every ready signal that is set has come; with none set, until the server has
@@ -972,7 +1129,7 @@ fn wait_ready(
     line: Option<&Regex>,
     logs: [&Path; 2],
     limits: &Limits,
-    flood: &Flood,
+    output: &OutputGuard,
 ) -> Result<(), Fault> {
     let began = Instant::now();
     let mut watch = LogWatch::new(logs);
@@ -981,6 +1138,9 @@ fn wait_ready(
     let settle_only = url.is_none() && line.is_none();
     let mut last_try: Option<Instant> = None;
     loop {
+        if let Some(issue) = output.issue() {
+            return Err(not_ready(&output_problem("the server", issue), logs));
+        }
         match running.try_wait() {
             Ok(Some(end)) => {
                 return Err(not_ready(&format!("the server stopped before it was ready ({})", end_text(end)), logs));
@@ -989,9 +1149,6 @@ fn wait_ready(
             Err(error) => {
                 return Err(Fault::new("server-not-ready", format!("could not watch the server: {error:#}")));
             }
-        }
-        if flood.over().is_some() {
-            return Err(not_ready("the server printed far too much before it was ready", logs));
         }
         if let Some(re) = line
             && !line_seen

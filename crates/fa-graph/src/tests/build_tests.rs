@@ -103,6 +103,19 @@ fn touching_a_file_without_changing_its_bytes_keeps_it_reused() {
 }
 
 #[test]
+fn filtering_an_in_memory_graph_only_reports_removals_within_the_selection() {
+    let p = Project::new().with_fixtures();
+    let first = p.build();
+    std::fs::remove_file(p.root().join("shop/utils.py")).unwrap();
+    let partial = crate::build_matching(p.root(), &IndexOptions::default(), &first.graph, &NoProgress, |path| {
+        path == "app.py" || path == "shop/utils.py"
+    })
+    .unwrap();
+    assert_eq!(partial.report.files_reused, 1);
+    assert_eq!(partial.removed, ["shop/utils.py"]);
+}
+
+#[test]
 fn a_changed_hash_is_the_hash_of_the_raw_bytes() {
     let p = Project::new();
     p.write("a.py", "x = 1\n");

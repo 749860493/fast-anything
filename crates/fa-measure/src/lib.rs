@@ -18,6 +18,7 @@ mod exec;
 mod outputs;
 pub mod profile;
 pub mod run;
+pub mod testcount;
 
 #[cfg(test)]
 mod testkit;

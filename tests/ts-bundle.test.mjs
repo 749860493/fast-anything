@@ -13,6 +13,14 @@ test('two real source files form one patch and a wrong second function blocks it
   process.env.FAST_ANYTHING_HOME = join(temp, 'home');
   const root = join(temp, 'project');
   cpSync(resolve('examples/ts-invoices'), root, { recursive: true });
+  // The profiler samples every 2 ms. On a fast arm64 runner the filtering in the example takes
+  // only a few samples' time, and a scan can miss allowedAccounts altogether. Search arrays four
+  // times larger, so the second function is measured on any machine. Its calls keep the same shape.
+  const workload = join(root, 'report.ts');
+  const shipped = readFileSync(workload, 'utf8');
+  const longer = shipped.replace('length: 5500', 'length: 11000').replace('length: 2900', 'length: 5800');
+  assert.ok(longer.includes('length: 11000') && longer.includes('length: 5800'), 'the example changed');
+  writeFileSync(workload, longer);
   t.after(() => rmSync(temp, { force: true, recursive: true, maxRetries: 5 }));
   const cli = resolve('dist/cli.js');
   const command = (...args) =>
@@ -30,7 +38,8 @@ test('two real source files form one patch and a wrong second function blocks it
   const focus = 'format.ts::formatTotals',
     second = 'filter.ts::allowedAccounts';
   const opts = { session, focus, also: [second] };
-  assert.equal(scan.actions[0].args.bundle, true);
+  // The message shows what was measured: this depends on a live profile.
+  assert.equal(scan.actions[0].args.bundle, true, JSON.stringify(scan).slice(0, 4000));
   const plan = command('plan', '--session', session, '--focus', focus, '--also', second);
   assert.equal(plan.plan.additional.length, 1);
   assert.equal(plan.actions[0].args.also[0], second);

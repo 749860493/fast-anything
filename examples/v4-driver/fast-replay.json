@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "targets": [
+    {
+      "file": "count.sql",
+      "name": "customers",
+      "line": 1,
+      "parameters": ["int"],
+      "run": ["node", "--no-warnings", "check.mjs"]
+    }
+  ]
+}

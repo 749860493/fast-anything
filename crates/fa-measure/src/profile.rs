@@ -8,7 +8,7 @@ use fa_core::profile::{
 };
 use fa_core::protocol::{ProbeMode, ProbeReport, ProbeSpec};
 use fa_core::{Language, Progress, Project, Workload};
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::Path;
 
 /// The pseudo function the probes use to account for their own work.
@@ -28,6 +28,8 @@ pub struct MeasureOptions {
     pub census: bool,
     /// How many functions the census watches.
     pub census_top: u32,
+    /// Check short-lived allocation sites in observed modules with spare census slots.
+    pub memory_census: bool,
     /// Seconds between stack samples; `None` leaves it to the probe's default.
     pub interval_s: Option<f64>,
     /// Also attribute memory allocations to functions (slower).
@@ -44,6 +46,7 @@ impl Default for MeasureOptions {
             clean_runs: 3,
             census: true,
             census_top: 40,
+            memory_census: false,
             interval_s: None,
             alloc: false,
             hygiene: Hygiene::checkout(),
@@ -162,7 +165,14 @@ pub fn measure_with_index<'g>(
     let mut profile = assemble(&profiled.reports, &[], graph, meta.clone());
 
     if opts.census && opts.census_top > 0 {
-        let targets = census_targets(&profile, graph, opts.census_top as usize);
+        let mut targets = census_targets(&profile, graph, opts.census_top as usize);
+        let spare = (opts.census_top as usize).saturating_sub(targets.len());
+        let extra = if opts.memory_census && spare > 0 && clean.is_some() && stdout_checks.values().all(|ok| *ok) {
+            memory_targets(&profile, &profiled.reports, graph, spare)
+        } else {
+            Vec::new()
+        };
+        targets.extend(extra.iter().cloned());
         if !targets.is_empty() {
             progress.detail(&format!("counting the calls of {} functions", targets.len()));
             let probe = ProbeSpec {
@@ -186,6 +196,7 @@ pub fn measure_with_index<'g>(
             // counts from that run into the sampled call graph.
             if stdout_checks.values().all(|ok| *ok) {
                 profile = assemble(&profiled.reports, &counted.reports, graph, meta);
+                include_confirmed_calls(&mut profile, &counted.reports, extra);
             }
         }
     }
@@ -266,6 +277,82 @@ fn census_targets(profile: &Profile, graph: Option<&Graph>, top: usize) -> Vec<S
         .take(top)
         .map(|f| f.symbol.clone())
         .collect()
+}
+
+/// A split or collection builder can release all its storage between stack
+/// samples. Check a bounded set of such sites in files seen by this workload.
+/// A source match is only a request to count calls, never runtime evidence.
+fn memory_targets(profile: &Profile, reports: &[ProbeReport], graph: Option<&Graph>, spare: usize) -> Vec<SymbolRef> {
+    let Some(graph) = graph else { return Vec::new() };
+    let observed: HashSet<_> = reports
+        .iter()
+        .flat_map(|report| {
+            let files = report.functions.iter().filter(|f| f.project).map(|f| f.file.as_str());
+            let imports = report.imports.iter().filter(|i| i.project).filter_map(|i| i.file.as_deref());
+            files.chain(imports).map(fa_core::norm_path)
+        })
+        .collect();
+    let sampled: HashSet<_> = profile
+        .functions
+        .iter()
+        .filter(|f| f.origin == Origin::Project)
+        .map(|f| (f.symbol.file.as_str(), f.symbol.name.as_str()))
+        .collect();
+    let mut ranked = BTreeSet::new();
+    for file in graph.files.iter().filter(|f| f.parse_errors == 0 && observed.contains(&f.path)) {
+        let mut names = HashMap::new();
+        for symbol in &file.symbols {
+            *names.entry(symbol.name.as_str()).or_insert(0_u32) += 1;
+        }
+        for symbol in &file.symbols {
+            let key = (file.path.as_str(), symbol.name.as_str());
+            if !symbol.is_callable() || symbol.line == 0 || names[key.1] != 1 || sampled.contains(&key) {
+                continue;
+            }
+            let priority = symbol
+                .calls
+                .iter()
+                .filter_map(|call| match call.callee.rsplit('.').next()? {
+                    "split" | "rsplit" => Some(0),
+                    "map" | "filter" | "reduce" | "concat" | "sort" | "sorted" | "range" | "list" => Some(1),
+                    _ => None,
+                })
+                .min();
+            if let Some(rank) = priority {
+                ranked.insert((rank, key, symbol.line));
+                if ranked.len() > spare.min(8) {
+                    ranked.pop_last();
+                }
+            }
+        }
+    }
+    ranked.into_iter().map(|(_, (file, name), line)| SymbolRef::new(file, name, line)).collect()
+}
+
+/// Count only exact, positive hits from the requested targets. Leave both
+/// timing and input diversity unknown. No sample or edge is synthesized.
+fn include_confirmed_calls(profile: &mut Profile, reports: &[ProbeReport], targets: Vec<SymbolRef>) {
+    for symbol in targets {
+        let count = reports
+            .iter()
+            .flat_map(|r| &r.functions)
+            .filter(|f| {
+                f.project
+                    && f.name == symbol.name
+                    && f.line == symbol.line
+                    && fa_core::norm_path(&f.file) == symbol.file
+            })
+            .filter_map(|f| f.calls)
+            .fold(0_u64, u64::saturating_add);
+        if count > 0 && profile.function(&symbol.id()).is_none() {
+            profile.functions.push(FunctionStat {
+                symbol,
+                origin: Origin::Project,
+                calls: Some(count),
+                ..FunctionStat::default()
+            });
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------------- assemble

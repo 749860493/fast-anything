@@ -7,7 +7,7 @@
 //! the syntax tree (see `facts.rs`) inside the file index, and the resolver reads them back. It never
 //! reads source files, so it sees exactly the code the index was built from.
 
-use crate::facts::Facts;
+use crate::facts::{Facts, is_fact_import};
 use crate::tables::split_alias;
 use fa_core::graph::{FileIndex, Graph, Import, Symbol, SymbolKind};
 use fa_core::lang::Language;
@@ -125,10 +125,13 @@ struct FileBindings {
     dotted: Vec<(String, usize)>,
     /// Python `from m import *`.
     stars: Vec<usize>,
+    /// A partial map lacks a source of Python wildcard imports or JS re-exports.
+    missing_star: bool,
 }
 
 struct Resolver<'g> {
     files: &'g [FileIndex],
+    partial: bool,
     by_path: HashMap<&'g str, usize>,
     sym_by_name: Vec<HashMap<&'g str, usize>>,
     py_roots: Vec<String>,
@@ -147,25 +150,21 @@ fn is_python(f: &FileIndex) -> bool {
 }
 
 /// The names an import binds, as (local name, original name) pairs.
-fn bound_pairs(imp: &Import) -> Vec<(String, String)> {
-    imp.names
-        .iter()
-        .filter(|e| !e.starts_with("export") && e.as_str() != "*")
-        .map(|e| {
-            let (orig, alias) = split_alias(e);
-            (alias.unwrap_or(orig).to_string(), orig.to_string())
-        })
-        .collect()
+fn bound_pairs(imp: &Import) -> impl Iterator<Item = (&str, &str)> {
+    imp.names.iter().filter(|e| !e.starts_with("export") && e.as_str() != "*").map(|e| {
+        let (orig, alias) = split_alias(e);
+        (alias.unwrap_or(orig), orig)
+    })
 }
 
 impl<'g> Resolver<'g> {
-    fn new(graph: &'g Graph) -> Self {
+    fn new(graph: &'g Graph, partial: bool) -> Self {
         let files = &graph.files[..];
         let by_path: HashMap<&str, usize> = files.iter().enumerate().map(|(i, f)| (f.path.as_str(), i)).collect();
         let sym_by_name: Vec<HashMap<&str, usize>> = files
-            .iter()
+            .par_iter()
             .map(|f| {
-                let mut m: HashMap<&str, usize> = HashMap::new();
+                let mut m = HashMap::with_capacity(f.symbols.len());
                 for (i, s) in f.symbols.iter().enumerate() {
                     m.entry(s.name.as_str()).or_insert(i);
                 }
@@ -186,6 +185,7 @@ impl<'g> Resolver<'g> {
         let facts: Vec<FileFacts> = files.par_iter().map(read_facts).collect();
         let mut r = Resolver {
             files,
+            partial,
             by_path,
             sym_by_name,
             py_roots: roots,
@@ -193,8 +193,9 @@ impl<'g> Resolver<'g> {
             bindings: Vec::new(),
             import_targets: Vec::new(),
         };
-        r.import_targets = files.iter().map(|f| f.imports.iter().map(|i| r.import_target(f, i)).collect()).collect();
-        r.bindings = files.iter().enumerate().map(|(i, f)| r.bindings_of(i, f)).collect();
+        r.import_targets =
+            files.par_iter().map(|f| f.imports.iter().map(|i| r.import_target(f, i)).collect()).collect();
+        r.bindings = files.par_iter().enumerate().map(|(i, f)| r.bindings_of(i, f)).collect();
         r
     }
 
@@ -268,10 +269,15 @@ impl<'g> Resolver<'g> {
     }
 
     fn file_binds_name(&self, file: usize, name: &str) -> bool {
-        self.files[file].imports.iter().any(|i| bound_pairs(i).iter().any(|(local, _)| local == name))
+        self.files[file].imports.iter().any(|i| !is_fact_import(i) && bound_pairs(i).any(|(local, _)| local == name))
     }
 
     fn import_target(&self, f: &FileIndex, imp: &Import) -> Option<usize> {
+        // The metadata entry can contain thousands of bindings. None of
+        // them are imported names or candidates for module resolution.
+        if is_fact_import(imp) {
+            return None;
+        }
         if !is_python(f) {
             return self.js_find(f, &imp.module);
         }
@@ -280,31 +286,34 @@ impl<'g> Resolver<'g> {
         if !from_import {
             return module_file;
         }
-        let pairs: Vec<(String, String)> = bound_pairs(imp);
-        let subs: Vec<Option<usize>> =
-            pairs.iter().map(|(_, orig)| self.py_find(&f.path, &imp.module, Some(orig))).collect();
-        match module_file {
-            Some(m) => {
-                if pairs.len() == 1
-                    && let Some(sub) = subs[0]
-                {
-                    let defined =
-                        self.sym_by_name[m].contains_key(pairs[0].1.as_str()) || self.file_binds_name(m, &pairs[0].1);
-                    if !defined && self.files[m].path.ends_with("__init__.py") {
-                        return Some(sub);
-                    }
-                }
-                Some(m)
-            }
-            None => (pairs.len() == 1).then(|| subs[0]).flatten(),
+        // Only a single-name import can target a submodule in this view.
+        let mut pairs = bound_pairs(imp);
+        if let (Some((_, orig)), None) = (pairs.next(), pairs.next())
+            && module_file.is_none_or(|m| {
+                self.files[m].path.ends_with("__init__.py")
+                    && !self.sym_by_name[m].contains_key(orig)
+                    && !self.file_binds_name(m, orig)
+            })
+            && let Some(sub) = self.py_find(&f.path, &imp.module, Some(orig))
+        {
+            return Some(sub);
         }
+        module_file
     }
 
     fn bindings_of(&self, fi: usize, f: &FileIndex) -> FileBindings {
         let mut b = FileBindings::default();
         let py = is_python(f);
         for (ii, imp) in f.imports.iter().enumerate() {
+            if is_fact_import(imp) {
+                continue;
+            }
             let target = self.import_targets[fi][ii];
+            // A second wildcard source may define the same name. Avoid
+            // choosing the one observed source just because others are absent.
+            if self.partial && target.is_none() && imp.names.iter().any(|n| n == if py { "*" } else { "export *" }) {
+                b.missing_star = true;
+            }
             if py {
                 if imp.names.is_empty() {
                     if let Some(t) = target {
@@ -431,7 +440,7 @@ impl<'g> Resolver<'g> {
                 }
             }
         }
-        (stars.len() == 1).then(|| stars[0])
+        (stars.len() == 1 && !self.bindings[file].missing_star).then(|| stars[0])
     }
 
     /// `helpers.double` where `helpers` is an object literal: the member symbol, when it is exported.
@@ -713,6 +722,7 @@ impl<'g> Resolver<'g> {
             Some(Bound::Symbol(f2, n2)) => self.finish_target(self.lookup(*f2, n2)?),
             Some(Bound::Module(m)) if !python => self.finish_target(self.lookup(*m, "default")?),
             Some(Bound::Module(_)) => None,
+            None if self.bindings[file].missing_star => None,
             None => {
                 let found: Vec<Target> =
                     self.bindings[file].stars.iter().filter_map(|s| self.lookup(*s, name)).collect();
@@ -744,8 +754,12 @@ impl<'g> Resolver<'g> {
 /// fa-graph has none of them, so it resolves fewer calls, never wrong ones. `root` is part of the
 /// interface and is not read.
 pub fn resolve(graph: &mut Graph, _root: &Path) {
+    link(graph, false);
+}
+
+pub(crate) fn link(graph: &mut Graph, partial: bool) {
     let (import_results, call_results) = {
-        let r = Resolver::new(graph);
+        let r = Resolver::new(graph, partial);
         let imports: Vec<Vec<Option<String>>> = r
             .import_targets
             .iter()
@@ -761,13 +775,13 @@ pub fn resolve(graph: &mut Graph, _root: &Path) {
             .collect();
         (imports, calls)
     };
-    for (fi, file) in graph.files.iter_mut().enumerate() {
-        for (ii, imp) in file.imports.iter_mut().enumerate() {
-            imp.resolved = import_results[fi][ii].clone();
+    for ((file, imports), calls) in graph.files.iter_mut().zip(import_results).zip(call_results) {
+        for (imp, target) in file.imports.iter_mut().zip(imports) {
+            imp.resolved = target;
         }
-        for (si, sym) in file.symbols.iter_mut().enumerate() {
-            for (ci, call) in sym.calls.iter_mut().enumerate() {
-                call.resolved = call_results[fi][si][ci].clone();
+        for (sym, targets) in file.symbols.iter_mut().zip(calls) {
+            for (call, target) in sym.calls.iter_mut().zip(targets) {
+                call.resolved = target;
             }
         }
     }

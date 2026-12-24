@@ -1,5 +1,12 @@
 [[workload]]
 name = "catalog"
-run = ["dotnet", "run", "-c", "Release"]
+run = ["dotnet", "bin/Release/net10.0/Catalog.dll"]
+profile = ["dotnet", "run", "-c", "Release"]
 timeout = "180s"
 warmup = 1
+
+[checks]
+build = ["dotnet", "build", "Catalog.csproj", "-c", "Release", "--nologo"]
+
+[proof]
+runs = 7

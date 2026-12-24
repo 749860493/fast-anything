@@ -1,0 +1,288 @@
+{
+  "commit": "49ca2290b80c1389eb4d8d8e49dcba73f8fec016",
+  "host": {
+    "platform": "win32",
+    "arch": "x64",
+    "cpu": "Intel(R) Core(TM) i5-10500 CPU @ 3.10GHz"
+  },
+  "versions": {
+    "networkx": "3.7",
+    "python": "3.15.3",
+    "pytest": "9.2.0",
+    "lxml": "6.2.1",
+    "node": "v26.15.0",
+    "v4": "4.0.0-alpha.1"
+  },
+  "workerSha256": "e623d251fc710667880d096bdc69f3136ea7ea4c80dd8623059f754b221a37b2",
+  "workloadSha256": "12b69fc043e8da013e030c814ecd8fc5ef0ef6959d69ff8f668462f894b2497b",
+  "inputs": [
+    {
+      "name": "ca-AstroPh",
+      "archive": "51bf1e2cace269b884481a8502474efa67c0fd01d998ff7f5a154d7d3e527f27",
+      "nodes": 18772,
+      "edges": 198110,
+      "bytes": 9039738,
+      "sha256": "8237c3d536667975fde848b112a94bfabeaae0d038466813e0869b08e4259f35"
+    },
+    {
+      "name": "ca-GrQc",
+      "archive": "a254442cdf5d684712578b630c2e0d7543518ab154ef2341cabb607572ce7230",
+      "nodes": 5242,
+      "edges": 14496,
+      "bytes": 734569,
+      "sha256": "eadb31cbe0f53efaad41f0da02d5b1e946afb21a86ce81f8a1b3dc81a96741bf"
+    }
+  ],
+  "tests": [
+    {
+      "passed": 64,
+      "skipped": 1
+    },
+    {
+      "passed": 64,
+      "skipped": 1
+    }
+  ],
+  "differential": {
+    "documents": 3110,
+    "sha256": "a21c867a3d78752c50954275f28d5d18ece49affaa7686580789fab1c71eeadd"
+  },
+  "peaks": {
+    "normal": {
+      "base": [
+        {
+          "numpy": "2.5.4",
+          "peakWorkingSet": 200749056,
+          "peakCommit": 560484352
+        },
+        {
+          "numpy": "2.5.4",
+          "peakWorkingSet": 200527872,
+          "peakCommit": 560115712
+        },
+        {
+          "numpy": "2.5.4",
+          "peakWorkingSet": 200224768,
+          "peakCommit": 559759360
+        }
+      ],
+      "trial": [
+        {
+          "numpy": null,
+          "peakWorkingSet": 86769664,
+          "peakCommit": 77856768
+        },
+        {
+          "numpy": null,
+          "peakWorkingSet": 86818816,
+          "peakCommit": 77971456
+        },
+        {
+          "numpy": null,
+          "peakWorkingSet": 86589440,
+          "peakCommit": 77508608
+        }
+      ]
+    },
+    "withoutSite": {
+      "base": [
+        {
+          "numpy": null,
+          "peakWorkingSet": 189943808,
+          "peakCommit": 181620736
+        },
+        {
+          "numpy": null,
+          "peakWorkingSet": 190386176,
+          "peakCommit": 181903360
+        },
+        {
+          "numpy": null,
+          "peakWorkingSet": 190640128,
+          "peakCommit": 182030336
+        }
+      ],
+      "trial": [
+        {
+          "numpy": null,
+          "peakWorkingSet": 86532096,
+          "peakCommit": 78065664
+        },
+        {
+          "numpy": null,
+          "peakWorkingSet": 86528000,
+          "peakCommit": 78061568
+        },
+        {
+          "numpy": null,
+          "peakWorkingSet": 86474752,
+          "peakCommit": 78049280
+        }
+      ]
+    }
+  },
+  "measured": {
+    "verifiedAt": "2026-12-16T22:09:12.897Z",
+    "edit": "custom",
+    "sourceFile": "networkx/readwrite/graphml.py",
+    "sourceSha256": "4602c2f3906148dc7c0e3f5be55dbb96fc785ee281e3e65312149c0447a0d0a9",
+    "candidateSha256": "9bb68c7a5011d2f3691ca663cdccd510ba2284c0f9e39ae122ea1678243fe4f2",
+    "patchSha256": "96d1d7543aa840a84b07eb48bfbecbd215953b2ddc2de954c8d3443de7cc3784",
+    "status": "keep",
+    "scope": "workload",
+    "stdout": "exact",
+    "filesCompared": 1,
+    "goal": "memory",
+    "maxSlowdown": 0.05,
+    "minGain": 0.03,
+    "before": 2.5398085,
+    "after": 1.8176584,
+    "speedup": 1.3972969288398744,
+    "low": 1.3713262660921848,
+    "high": 1.4583131791980275,
+    "noise": 0.06066032495540663,
+    "samples": {
+      "base": [
+        2.5856123,
+        2.5398085,
+        2.50085,
+        2.5177778,
+        2.7174123999999997,
+        2.6814049,
+        2.6507152,
+        2.6212697,
+        2.5258545,
+        2.4979671,
+        2.5173847
+      ],
+      "control": [
+        2.5962888,
+        2.5127375,
+        2.6291606,
+        2.7171705,
+        2.5999604,
+        2.7038233,
+        2.7143104,
+        2.6462895,
+        2.5576026,
+        2.5514152,
+        2.4968234000000002
+      ],
+      "trial": [
+        1.8236725,
+        1.786867,
+        1.8001591000000001,
+        1.8176584,
+        2.0630234,
+        1.8426695,
+        1.8635150999999999,
+        1.8326037,
+        1.8004437,
+        1.8170062,
+        1.7927578
+      ]
+    },
+    "memory": {
+      "after": 77561856,
+      "before": 559792128,
+      "high": 7.229544613106257,
+      "low": 7.2041257781998524,
+      "noise": 0.005,
+      "ratio": 0.13855474580735797,
+      "samples": {
+        "base": [
+          559001600,
+          560005120,
+          559853568,
+          559947776,
+          559296512,
+          559161344,
+          560476160,
+          559878144,
+          559333376,
+          558772224,
+          559792128
+        ],
+        "control": [
+          558825472,
+          558788608,
+          560726016,
+          559894528,
+          560533504,
+          559816704,
+          559828992,
+          559812608,
+          559890432,
+          558858240,
+          559644672
+        ],
+        "trial": [
+          77656064,
+          77758464,
+          77443072,
+          77582336,
+          77299712,
+          77561856,
+          77516800,
+          77291520,
+          77635584,
+          77443072,
+          77701120
+        ]
+      },
+      "saving": 0.8614452541926421,
+      "unit": "bytes"
+    },
+    "cpu": {
+      "after": 1.71875,
+      "before": 2.421875,
+      "high": 1.462962962962963,
+      "low": 1.3660714285714286,
+      "noise": 0.04402515723270439,
+      "ratio": 0.7096774193548387,
+      "samples": {
+        "base": [
+          2.4375,
+          2.421875,
+          2.359375,
+          2.375,
+          2.578125,
+          2.578125,
+          2.46875,
+          2.484375,
+          2.421875,
+          2.390625,
+          2.296875
+        ],
+        "control": [
+          2.421875,
+          2.328125,
+          2.484375,
+          2.5625,
+          2.46875,
+          2.53125,
+          2.59375,
+          2.5,
+          2.4375,
+          2.390625,
+          2.375
+        ],
+        "trial": [
+          1.75,
+          1.6875,
+          1.6875,
+          1.71875,
+          1.90625,
+          1.703125,
+          1.75,
+          1.75,
+          1.671875,
+          1.71875,
+          1.625
+        ]
+      },
+      "saving": 0.29032258064516125,
+      "unit": "seconds"
+    }
+  }
+}

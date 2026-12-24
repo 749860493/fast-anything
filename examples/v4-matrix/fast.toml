@@ -1,0 +1,12 @@
+[[workload]]
+name = "campaign-scoring"
+run = ["python", "-B", "report.py"]
+
+[checks]
+test = ["python", "-B", "check.py"]
+
+[proof]
+runs = 7
+fuzz = 8
+planted_bugs = 2
+max_memory_growth = "10%"

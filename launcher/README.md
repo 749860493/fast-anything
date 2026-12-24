@@ -7,7 +7,7 @@ cargo install fast-anything
 fast-anything --help
 ```
 
-This crate is a small launcher. Fast Anything 3 ships on npm, and the `fast-anything` command installed here runs
+This crate is a small launcher. Fast Anything ships on npm, and the `fast-anything` command installed here runs
 [`@el4cteo/fast-anything`](https://www.npmjs.com/package/@el4cteo/fast-anything) at the same version through `npx`.
 It needs [Node](https://nodejs.org) 24.14 or newer. The first run downloads the package.
 

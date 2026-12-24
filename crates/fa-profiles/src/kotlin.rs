@@ -347,6 +347,7 @@ fn describe_file(path: &Path) -> Vec<Method> {
         expression: bool,
         prefix: String,
         generic: bool,
+        instance: bool,
     }
     let mut found: Vec<Found> = Vec::new();
     let mut stack = vec![Scope::Top];
@@ -405,14 +406,15 @@ fn describe_file(path: &Path) -> Vec<Method> {
             }
             b';' => boundary = i + 1,
             b'f' if word_at(c, i, "fun") => {
+                // A method of a class needs an object: it is named in the profile, not ported.
                 let collect = match stack.last() {
-                    Some(Scope::Top) => Some((qualify(&file_class), package.clone(), file_class.clone())),
-                    Some(Scope::Type { jvm, name, object: true }) => {
-                        Some((jvm.clone(), qualify(name), name.rsplit('.').next().unwrap_or(name).to_string()))
+                    Some(Scope::Top) => Some((qualify(&file_class), package.clone(), file_class.clone(), false)),
+                    Some(Scope::Type { jvm, name, object }) => {
+                        Some((jvm.clone(), qualify(name), name.rsplit('.').next().unwrap_or(name).to_string(), !object))
                     }
                     _ => None,
                 };
-                if let Some((jvm, module, owner)) = collect {
+                if let Some((jvm, module, owner, instance)) = collect {
                     // the declaration: its line (modifiers) and the annotation lines right above it
                     let line_start = |pos: usize| code[..pos].rfind('\n').map_or(0, |p| p + 1);
                     let mut prefix_start = line_start(i).max(boundary);
@@ -495,6 +497,7 @@ fn describe_file(path: &Path) -> Vec<Method> {
                         expression,
                         prefix: code[prefix_start..i].to_string(),
                         generic,
+                        instance,
                     });
                     // skip the signature; the body's braces are scanned as usual
                     i = close + 1;
@@ -525,6 +528,9 @@ fn describe_file(path: &Path) -> Vec<Method> {
             }
             if f.generic {
                 blockers.push("generic".to_string());
+            }
+            if f.instance {
+                blockers.push("method of a class (it needs an object to run on)".to_string());
             }
             if f.body.is_none() {
                 blockers.push("no body".to_string());
@@ -1071,7 +1077,11 @@ mod tests {
                 .unwrap_or_else(|| panic!("no {n}: {:?}", ms.iter().map(|m| &m.name).collect::<Vec<_>>()))
         };
         let names: Vec<&str> = ms.iter().map(|m| m.name.as_str()).collect();
-        assert!(!names.contains(&"commented") && !names.contains(&"inString") && !names.contains(&"get"), "{names:?}");
+        assert!(!names.contains(&"commented") && !names.contains(&"inString"), "{names:?}");
+        // A method of a class is named, so a profile can point at it, and held back from a port.
+        assert_eq!(by("get").class, "demo.Box");
+        assert!(by("get").blockers.iter().any(|b| b.starts_with("method of a class")));
+        assert!(by("make").blockers.is_empty(), "{:?}", by("make").blockers);
         let lev = by("levenshtein");
         assert_eq!((lev.class.as_str(), lev.module.as_deref(), lev.line), ("demo.FuzzyKt", Some("demo"), 6));
         assert_eq!(

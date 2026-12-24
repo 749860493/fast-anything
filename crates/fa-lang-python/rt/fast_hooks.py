@@ -16,6 +16,7 @@ room is meant to raise (``ConnectionRefusedError``, ``sqlite3.OperationalError``
 import contextvars
 import errno
 import functools
+import hashlib
 import io
 import os
 import re
@@ -223,24 +224,24 @@ class World:
                     self.free.setdefault((e.get("kind"), e.get("key")), []).append(i)
         self.refused = []  # the first five distinct "kind key" lines
         self.refusals = 0
+        self.pending_http = set()
         self.stand_ins = []  # the far ends of the sockets that lead nowhere (kept until the call is over)
 
-    def claim(self, kind, key, prefer=None):
-        """The next unused effect of this kind and key, or None. ``prefer(effect)`` picks, among the unused
-        ones, the first that is also the same request (the same parameters, the same URL)."""
+    def claim(self, kind, key, matches=None, consume=True):
+        """A normalized key groups calls for profiling. Only the exact request may consume an answer."""
         queue = self.free.get((kind, key))
         if not queue:
             return None
-        pick = 0
-        if prefer is not None and len(queue) > 1:
-            for n, i in enumerate(queue):
-                try:
-                    if prefer(self.effects[i]):
-                        pick = n
-                        break
-                except Exception:
+        for n, i in enumerate(queue):
+            try:
+                if matches is not None and not matches(self.effects[i]):
                     continue
-        return self.effects[queue.pop(pick)]
+            except Exception:
+                continue
+            if consume:
+                queue.pop(n)
+            return self.effects[i]
+        return None
 
     def has_http_for(self, host, port):
         """Whether an unused recorded http effect is for this server (a connection to it may go on)."""
@@ -273,7 +274,7 @@ class World:
 
     @property
     def ok(self):
-        return self.refusals == 0
+        return self.refusals == 0 and not self.pending_http
 
 
 def current():
@@ -439,14 +440,20 @@ def temp_roots():
 
 
 def under_temp(path):
-    """Whether ``path`` is in the system temp folder (private scratch space)."""
+    """A project checkout is observable even when its private copy lives under TMPDIR."""
     try:
-        text = os.path.normcase(os.path.abspath(os.fspath(path)))
-    except (TypeError, ValueError):
+        name = os.path.abspath(os.fsdecode(path))
+        text = os.path.normcase(name)
+        if not any(text.startswith(root) for root in temp_roots()):
+            return False
+        for candidate in (text, os.path.normcase(os.path.realpath(name))):
+            for folder in roots:
+                base = os.path.normcase(folder)
+                if candidate == base or candidate.startswith(base.rstrip("\\/") + os.sep):
+                    return False
+        return True
+    except (OSError, TypeError, ValueError):
         return False
-    if isinstance(text, bytes):
-        text = os.fsdecode(text)
-    return any(text.startswith(root) for root in temp_roots())
 
 
 # The folder that relative file names in keys and lists are relative to (the project root), as it is
@@ -792,7 +799,9 @@ def patch_sqlite3(sqlite3):
                     cursor._fa_rows = list(raw)
                 cursor._fa_pos = 0
         # (keys in sorted order: such a dict travels as a plain JSON object)
-        request = {"many": meth == "executemany", "params": _params_wire(params), "sql": str(sql)}
+        # Recorder.add encodes the request once. Double-encoding bytes or tagged rows
+        # would make them impossible to match against the original call.
+        request = {"many": meth == "executemany", "params": list(params) if isinstance(params, tuple) else params, "sql": str(sql)}
         response = {
             "description": names,
             "lastrowid": CursorMixin.lastrowid.fget(cursor),
@@ -810,13 +819,20 @@ def patch_sqlite3(sqlite3):
     def _closed_sql(w, cursor, meth, sql, rest):
         """A statement on a database that is outside: answered from the case, or refused."""
         params = rest[0] if rest else None
+        if meth == "executemany" and params is not None and not isinstance(params, (list, tuple)):
+            params = list(params)
         key = normalize_sql(sql)
         want = _params_wire(params) if w.stubbed else None
         dumps = fast_wire.dumps
 
         def same(e):
             req = e.get("request") or {}
-            return dumps(req.get("params")) == dumps(want) and bool(req.get("many")) == (meth == "executemany")
+            if req.get("sql") != str(sql) or bool(req.get("many")) != (meth == "executemany"):
+                return False
+            bound = req.get("params")
+            if meth != "executemany" and bound in (None, []) and want in (None, []):
+                return True
+            return dumps(bound) == dumps(want)
 
         e = w.claim("sql", key, same)
         if e is None:
@@ -936,7 +952,6 @@ def patch_http_client(hc):
         w = world
         if st is None and sink is None and w is None and log is None:
             return passthrough(o_put, (self, method, url) + a, k)
-        self._fa_claim = None
         self._fa_pending = None
         t0 = perf()
         try:
@@ -962,10 +977,8 @@ def patch_http_client(hc):
                         "http", key, dt + getattr(self, "_fa_pend", 0.0), sys._getframe(1), full, ("%s %s" % (method, full), None)
                     )
                     self._fa_pend = 0.0
-                if log is not None and str(method).upper() not in _NO_BODY_METHODS:
-                    import hashlib
-
-                    self._fa_pending = [key, hashlib.sha256(), False]
+                if st is not None or w is not None or (log is not None and str(method).upper() not in _NO_BODY_METHODS):
+                    self._fa_pending = [key, hashlib.sha256(), False, True]
             except Exception:
                 self._fa_req = None
 
@@ -986,20 +999,30 @@ def patch_http_client(hc):
             except Exception:
                 pass
 
-    def _claim(conn):
-        """The recorded answer to the request being sent, claimed once; else the refusal a closed port gives."""
-        e = getattr(conn, "_fa_claim", None)
-        if e is not None:
-            return e
+    def _claim(conn, complete=False):
+        """Check the destination before sending. Consume only after all request bytes are known."""
         w = world
         req = getattr(conn, "_fa_req", None)
         if req is None:
             w.refuse("network", "%s:%s" % (conn.host, conn.port))
         else:
             method, full, key = req
-            e = w.claim("http", key, lambda e: (e.get("request") or {}).get("url") == full)
+            def same(effect):
+                recorded = effect.get("request") or {}
+                if recorded.get("url") != full or recorded.get("method", method) != method:
+                    return False
+                if not complete:
+                    return True
+                digest = _body_digest(conn)
+                expected = recorded.get("body_sha256")
+                if "body_sha256" not in recorded and method in _NO_BODY_METHODS:
+                    expected = hashlib.sha256().hexdigest()
+                return digest is not None and digest == expected
+
+            e = w.claim("http", key, same, consume=complete)
             if e is not None:
-                conn._fa_claim = e
+                if complete:
+                    w.pending_http.discard(conn)
                 return e
             w.refuse("http", key)
         raise ConnectionRefusedError(errno.ECONNREFUSED, "Connection refused")
@@ -1045,6 +1068,7 @@ def patch_http_client(hc):
         if isinstance(data, str):
             data = data.encode("iso-8859-1", "replace")
         if not isinstance(data, (bytes, bytearray, memoryview)):
+            pending[3] = False
             pending[1].update(b"<stream>")  # a file or an iterator: the body itself cannot be read again
             return
         if not pending[2]:
@@ -1055,22 +1079,27 @@ def patch_http_client(hc):
             data = bytes(data)[at + 4 :]
         pending[1].update(bytes(data))
 
+    def _body_digest(conn):
+        pending = getattr(conn, "_fa_pending", None)
+        return pending[1].hexdigest() if pending and pending[2] and pending[3] else None
+
     def send(self, data):
-        if world is not None:
-            _claim(self)
-            _stand_in(self)
-            return None
         if getattr(self, "_fa_pending", None) is not None:
             try:
                 _hash_body(self, data)
             except Exception:
-                pass
+                self._fa_pending[3] = False
+        if world is not None:
+            _claim(self)
+            world.pending_http.add(self)
+            _stand_in(self)
+            return None
         return passthrough(o_send, (self, data), _NO_KWARGS)
 
     def _log_request(self):
         pending = getattr(self, "_fa_pending", None)
         log = wlog
-        if pending is not None and log is not None:
+        if pending is not None and log is not None and pending[0].split(" ", 1)[0] not in _NO_BODY_METHODS:
             self._fa_pending = None
             log.add("http", pending[0], fast_wire.digest(pending[1].hexdigest()))
 
@@ -1078,8 +1107,9 @@ def patch_http_client(hc):
         w = world
         req = getattr(self, "_fa_req", None)
         if w is not None:
-            e = _claim(self)
+            e = _claim(self, complete=True)
             return _replay_response(self, e, req)
+        digest = _body_digest(self)
         _log_request(self)
         st = _ctx.get()
         if st is None or st.replay or req is None or st.busy:
@@ -1089,7 +1119,7 @@ def patch_http_client(hc):
         resp = _timed(self, o_get)
         resp._fa_grp = getattr(self, "_fa_grp", None)
         try:
-            _record_response(self, st, req, resp)
+            _record_response(self, st, req, resp, digest)
         except Exception:
             pass
         return resp
@@ -1101,13 +1131,13 @@ def patch_http_client(hc):
             pass
         return passthrough(o_close, (self,), _NO_KWARGS)
 
-    def _record_response(conn, st, req, resp):
+    def _record_response(conn, st, req, resp, digest):
         method, full, key = req
         body = o_read(resp)
         resp.chunked = False
         resp.length = len(body)
         resp.fp = io.BytesIO(body)
-        request = {"method": method, "url": full}
+        request = {"body_sha256": digest, "method": method, "url": full}
         response = {
             "body": body,
             "headers": [[k, v] for k, v in resp.getheaders()],
@@ -1132,7 +1162,7 @@ def patch_http_client(hc):
         conn._HTTPConnection__state = hc._CS_IDLE
         conn._HTTPConnection__response = None
         conn._fa_req = None
-        conn._fa_claim = None
+        conn._fa_pending = None
         return resp
 
     def read(self, *a, **k):

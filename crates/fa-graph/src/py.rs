@@ -970,6 +970,47 @@ fn iter_info(n: Node<'_>, src: &str) -> IterInfo {
     }
 }
 
+/// True when the statement holding `n` is a `return` or `raise`, or the statement right after it in the
+/// same block is one: the call then runs at most once per call of its function, loop or not. A
+/// `raise` inside a `try` may be caught by a handler in the loop, so it counts only outside one.
+fn leaves_function(n: Node<'_>) -> bool {
+    let mut cur = n;
+    let stmt = loop {
+        let Some(p) = cur.parent() else { return false };
+        match p.kind() {
+            "block" | "module" => break cur,
+            "for_statement" | "while_statement" | "list_comprehension" | "set_comprehension"
+            | "dictionary_comprehension" | "generator_expression" | "lambda" | "function_definition"
+            | "class_definition" => return false,
+            _ => cur = p,
+        }
+    };
+    let mut exit = Some(stmt);
+    if !matches!(stmt.kind(), "return_statement" | "raise_statement") {
+        let mut next = stmt.next_named_sibling();
+        while next.is_some_and(|s| s.kind() == "comment") {
+            next = next.and_then(|s| s.next_named_sibling());
+        }
+        exit = next;
+    }
+    let Some(exit) = exit else { return false };
+    match exit.kind() {
+        "return_statement" => true,
+        "raise_statement" => {
+            let mut up = exit.parent();
+            while let Some(p) = up {
+                match p.kind() {
+                    "try_statement" => return false,
+                    "function_definition" | "lambda" => break,
+                    _ => up = p.parent(),
+                }
+            }
+            true
+        }
+        _ => false,
+    }
+}
+
 fn contains_exit(n: Node<'_>) -> bool {
     match n.kind() {
         "break_statement" | "return_statement" => true,
@@ -1731,6 +1772,7 @@ impl<'w, 'a> FnScan<'w, 'a> {
             root,
             recv_literal,
             io: verdict.io,
+            leaves: leaves_function(n),
             is_new: false,
             source: one_line(txt(n, src), 100),
         });

@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "targets": [
+    {
+      "file": "distance.wat",
+      "name": "distance",
+      "line": 2,
+      "parameters": ["int", "int"],
+      "run": ["node", "check.mjs"]
+    }
+  ]
+}

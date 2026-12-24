@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "targets": [
+    {
+      "file": "Tiles.sol",
+      "name": "tileId",
+      "line": 5,
+      "parameters": ["uint", "uint"],
+      "run": ["node", "check.mjs"]
+    }
+  ]
+}

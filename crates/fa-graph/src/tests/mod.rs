@@ -1,6 +1,7 @@
 //! Tests for the code map. Shared helpers live here; each topic has its own file.
 
 mod build_tests;
+mod cache_tests;
 mod discover_tests;
 mod effects;
 mod excerpt_tests;

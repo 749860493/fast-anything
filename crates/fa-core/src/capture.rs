@@ -71,6 +71,9 @@ pub struct Case {
     /// The arguments after the call, only when the call changed one of them in place.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub args_after: Option<Vec<Value>>,
+    /// Keep the wire form, including tagged dictionaries with non-sorted keys.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub kwargs_after: Option<Value>,
     /// The receiver after the call, only when the call changed it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub this_after: Option<Value>,
@@ -187,6 +190,8 @@ pub fn write_case_stream<T: std::borrow::Borrow<Case>>(
 pub struct CaptureInfo {
     /// Folder under `.fast/` holding `visible.jsonl` and `held-out.jsonl`.
     pub dir: String,
+    /// None when test recording was disabled or there was no test command.
+    pub tests_ok: Option<bool>,
     pub targets: Vec<TargetCapture>,
 }
 

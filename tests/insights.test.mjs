@@ -79,6 +79,74 @@ const facts = {
   allocation: null,
 };
 
+test('a measured CPU region can explain dispersed costs without attributing them to one function', () => {
+  const outer = hot('cluster', 0.003, { total: 0.56 }),
+    parse = hot('parse', 0.073),
+    wrapper = hot('entry', 0.001, { total: 0.97 });
+  const data = scan([wrapper, parse, outer], [issue(outer, 'hot-compute', 0.56, ['algorithm'])]);
+  assert.equal(priorities(data)[0], outer);
+  const insight = opportunity(data, outer);
+  assert.equal(insight.selfShare, 0.003);
+  assert.equal(insight.share, 0.56);
+  assert.match(insight.evidence, /56.0%.*including.*0.3% self/);
+  data.hot.push(hot('expensive', 0.44));
+  assert.equal(priorities(data)[0].symbol.name, 'expensive');
+  assert.equal(opportunity(data, outer).share, 0.003);
+  assert.equal(priorities(scan([wrapper, outer, parse]))[0], parse);
+});
+
+test('a large measured caller is visible after a small helper win, with explicit checks for a sparse traversal', () => {
+  const score = hot('score', 0.326, { total: 1.4, self: 0.652, calls: 1536052 });
+  const helper = hot('weight', 0.13, { total: 0.42, self: 0.26 });
+  const simple = hot('contains', 0.14, { total: 0.28, self: 0.28, rewrites: [rewrite] });
+  const data = scan([score, helper, simple]);
+  const info = {
+    ...facts,
+    sites: [{ target: 'src/shop.ts::weight', name: 'weight', line: 106, loopDepth: 2 }],
+    callees: [
+      { symbol: helper.symbol, seconds: 0.42 },
+      { symbol: simple.symbol, seconds: 0.28 },
+    ],
+  };
+  data.links = { 'src/shop.ts::score': info };
+  const o = opportunity(data, score);
+  assert.equal(o.operation.profileShare, 0.7);
+  assert.equal(o.operation.calleeShare, 0.21);
+  assert.equal(o.operation.site.line, 106);
+  assert.match(o.suggestion, /skipping impossible pairs/);
+  assert.match(o.caution, /ties, offsets/);
+  assert.match(o.evidence, /70.0%.*32.6% self.*21.0% through weight/);
+  assert.equal(o.share, 0.326);
+  const attempt = {
+    id: 'a1',
+    implementation: 'builtin',
+    focus: simple.symbol,
+    result: { status: 'keep', timing: { goal: 'speed', speedup: 1.05, samples: { base: [1, 1, 1] } } },
+  };
+  const view = {
+    action: 'go',
+    session: 'session',
+    scan: { ...data, opportunities: [o] },
+    attempts: [attempt],
+    winner: 'a1',
+  };
+  const g = guide(view);
+  assert.equal(g.actions[0].command, 'diff');
+  assert.equal(g.actions.at(-1).command, 'context');
+  assert.equal(g.actions.at(-1).args.focus, 'src/shop.ts::score');
+  assert.ok(!guide({ ...view, applied: 'a1' }).actions.some((a) => a.command === 'context'));
+  info.sites.push({ ...info.sites[0], line: 125 });
+  assert.equal(opportunity(data, score).operation.site, undefined);
+  for (const s of [
+    { ...data, level: 'workload' },
+    { ...data, stdoutChecks: { profile: false } },
+    { ...data, issues: [issue(score, 'sequential-waits', 0.9, ['batch'])] },
+  ])
+    assert.equal(opportunity(s, score).operation, undefined);
+  for (const patch of [{ sampled: false }, { total: 2.5 }, { share: 0.001 }, { total: 0 }])
+    assert.equal(opportunity(data, { ...score, ...patch }).operation, undefined);
+});
+
 test('a tiny built-in edit and a cheap wrapper cannot hide an expensive measured function', () => {
   const cost = hot('parse', 0.37),
     local = hot('easy', 0.01, { rewrites: [rewrite] }),
@@ -400,10 +468,10 @@ test(
       }),
     );
     const details = await client.listTools();
-    assert.ok(details.tools.find((tool) => tool.name === 'fast_context').annotations.readOnlyHint);
+    assert.ok(details.tools.find((tool) => tool.name === 'fast_status').annotations.readOnlyHint);
     const result = await client.callTool({
-      name: 'fast_context',
-      arguments: { session, focus, compact: true },
+      name: 'fast_status',
+      arguments: { action: 'context', session, focus, compact: true },
     });
     assert.equal(result.isError, false);
     assert.deepEqual(result.structuredContent.context, reply.context);

@@ -46,6 +46,9 @@ pub(crate) struct CallFact {
     /// The callee is `x.method(...)` and the call chain under `x` has only literal arguments.
     pub recv_literal: bool,
     pub io: Option<IoKind>,
+    /// The statement holding the call is a `return` or `throw`/`raise` of the function itself, or is
+    /// followed directly by one: the call runs at most once per call of the function, loop or not.
+    pub leaves: bool,
     /// The call is `new X(...)`.
     pub is_new: bool,
     /// The one-line source of the call.

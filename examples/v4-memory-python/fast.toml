@@ -1,0 +1,12 @@
+[[workload]]
+name = "greenhouse-irrigation"
+run = ["python", "-B", "report.py"]
+
+[checks]
+test = ["python", "-B", "check.py"]
+
+[proof]
+runs = 9
+fuzz = 8
+planted_bugs = 2
+max_memory_growth = "10%"

@@ -1,0 +1,12 @@
+[[workload]]
+name = "quarterly-energy"
+run = ["node", "report.mjs"]
+
+[checks]
+test = ["node", "test.mjs"]
+
+[proof]
+runs = 5
+fuzz = 8
+planted_bugs = 2
+max_memory_growth = "10%"

@@ -427,7 +427,8 @@ pub(crate) fn evaluate(scan: &Scan, ctx: &SymCtx<'_>) -> Vec<Smell> {
         }
 
         // Io.
-        if c.io.is_some() {
+        // A call right before the function returns or throws runs once, whatever loop holds it.
+        if c.io.is_some() && !c.leaves {
             push(&mut out, SmellKind::IoInLoop, c.line, &c.source);
         }
 

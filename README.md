@@ -27,59 +27,63 @@
   </a>
 </p>
 
-# Fast Anything
+# Fast Anything 4.0.1
 
-Give Fast Anything the command that feels slow. It profiles the run, tests changes in a private copy and shows you the diff, the time saved and the memory cost.
+Give Fast Anything a command that feels slow. It profiles the run, tries a change in a private copy and shows you the diff, the time saved and the memory cost.
 
-Use it yourself from the terminal, or let your coding agent drive it.
+Run `fast-anything` for the guided menu. Use the arrow keys to choose a task or press `/` to search. Your coding agent can work with the same measurements through [MCP](docs/agents.md).
 
-![Fast Anything running a two-file TypeScript optimization in Windows Terminal](docs/demo.gif)
+![Fast Anything 4.0.1 terminal menu showing performance, memory and build checks](docs/assets/terminal-v4.png)
 
 ## Install
 
 ```sh
-npm i -g @el4cteo/fast-anything
+npm install -g @el4cteo/fast-anything
 fast-anything doctor
+fast-anything demo memory
 ```
 
-You need Node 24.14 or newer and Git. Prebuilt for Windows x64, Linux x64 and arm64, and macOS.
+Use Node.js 24.14 or newer and Git. The npm command installs the latest **published** version. Check `fast-anything --version`. To run exactly 4.0.1 from source, see [Build from source](#build-from-source).
 
-## Try it
+`cargo install fast-anything` installs a small [launcher](launcher) that runs the matching npm version through `npx`.
 
-```sh
-cp -r "$(npm root -g)/@el4cteo/fast-anything/examples/ts-invoices" invoices
-fast-anything go --bundle --cwd invoices
-fast-anything diff --cwd invoices
-```
+## Try it on your project
 
-On your own project, pick a command that finishes and gives repeatable output:
+In a project with an npm `bench` script, start with a repeatable command and inspect what took time.
 
 ```sh
-cd my-app
+fast-anything inspect
 fast-anything scan --script bench
 fast-anything context
-fast-anything plan --auto
 ```
 
-`go` tries the built-in edits. For your own change, run `prepare`, edit the copy and run `verify`. Review the `diff`, then `apply`. `undo` restores the original files.
+| To do this | Run |
+| --- | --- |
+| Try a speed improvement in a copy | `fast-anything demo speed` |
+| Check for growing memory use | `fast-anything demo leaks` |
+| Measure a command and its children | `fast-anything resources -- node app.js` |
+| Compare two builds | `fast-anything size --artifact dist --compare previous` |
+| Preview a [configured revision check](docs/pull-requests.md) | `fast-anything pr --base main --head HEAD --dry-run` |
+| Open a local report | `fast-anything studio` |
 
-> Workloads and checks run with your permissions. Use trusted projects and disposable data.
+Use trusted code and disposable data. Commands run with your permissions. Review the `diff` before `apply`. If the results disagree or the measurements are too noisy, the trial cannot qualify as a verified speedup.
 
-## What counts as a win
+## Benchmarks
 
-A change wins only if the project's checks pass, the output is the same and the timing gain is clear of the noise. If the gain is too uncertain, the result stays **inconclusive** and the patch cannot be applied.
-
-Function profiling covers [15 languages](docs/languages.md). Any other program with repeatable output works with `--whole`.
-
-## Results
+Each row measures one workload. The times are medians of 11 whole-command runs per revision, interleaved with an unchanged control.
 
 | Workload | Before | After | Speedup |
-|---|---:|---:|---:|
-| [Zod 4.6.7 numeric enums](docs/benchmark-typescript.html) | 676.5 ms | 396.1 ms | **1.71×** |
-| [Zod 4.1.12 from TypeScript source](docs/benchmark-zod-source.html) | 1,193.2 ms | 910.4 ms | **1.31×** |
-| [Vue 3.5.13 class and style normalization](docs/benchmark-vue.html) | 363.4 ms | 322.0 ms | **1.13×** |
+| --- | ---: | ---: | ---: |
+| [NetworkX · cluster a graph of 18,772 authors](scripts/qa/feats/networkx/README.md) | 4.384 s | 1.856 s | **2.36×** |
+| [VS Code · rank 22,589 paths for 68 queries](scripts/qa/feats/vscode/README.md) | 1.975 s | 0.844 s | **2.34×** |
+| [Pygments · highlight the Lodash test file](scripts/qa/feats/pygments/README.md) | 1.385 s | 0.910 s | **1.52×** |
+| [Zod · build 128 enum schemas and validate 1,024 inputs](scripts/qa/feats/zod/README.md) | 0.895 s | 0.657 s | **1.36×** |
 
-Measured on Windows x64. [Raw timings and how to reproduce them](docs/benchmarks.md)
+Fast Anything found the Zod edit. Coding agents wrote the other three changes. Fast Anything verified matching output and measured each one. The numbers apply to these workloads and the machines used for the studies.
+
+[Raw samples](docs/benchmarks/v4-real.json) · [Methods and memory results](docs/v4-benchmarks.md) · [Seven historical PRs](docs/benchmarks/v4-history.md) · [Interactive results](https://fastanything.com/benchmarks)
+
+Run `npm run evidence:verify` from a source checkout to check the stored samples and recalculate intervals.
 
 ## Work with an AI agent
 
@@ -91,16 +95,18 @@ This prints the connection settings for your client. The CLI and the MCP server 
 
 ## Docs
 
-[CLI guide](docs/cli.md) · [AI agents](docs/agents.md) · [Languages](docs/languages.md) · [TypeScript projects](docs/typescript.md) · [Benchmarks](docs/benchmarks.md) · [Coming from V1](docs/migrating-from-v1.md) · [Changelog](CHANGELOG.md)
+[V4 overview](docs/v4.md) · [CLI guide](docs/cli.md) · [AI agents](docs/agents.md) · [Languages](docs/languages.md) · [TypeScript projects](docs/typescript.md) · [Benchmarks](docs/benchmarks.md) · [Coming from V1](docs/migrating-from-v1.md) · [Changelog](CHANGELOG.md)
 
 ## Build from source
 
 You need Node 24.14 or newer, npm, Git, Rust 1.100 or newer and a native linker.
 
 ```sh
+git clone --branch v4.0.1 --depth 1 https://github.com/EL4CTEO/fast-anything.git
+cd fast-anything
 npm ci
 npm run build
-node dist/cli.js go --bundle --cwd examples/ts-invoices
+node dist/cli.js demo memory
 ```
 
 ## Contributors

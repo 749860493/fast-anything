@@ -8,18 +8,38 @@ import { splitRemainder } from './split.js';
 import { lookupJoin } from './lookup.js';
 import { membership } from './membership.js';
 import { readonlyMembership, reuseConstructor } from './loop.js';
+import { advanced } from './advanced.js';
+import { memory } from './memory.js';
+import { stringScan } from './string-scan.js';
+import { literalSplits, prefix } from './prefix.js';
+import { splitResults } from './split-results.js';
+import { tokenPass } from './token-pass.js';
 
-function suggestions(unit: Unit, target: SymbolRef) {
+function suggestions(unit: Unit, target: SymbolRef, root?: string) {
   const fn = findFunction(unit, target);
   if (!fn) return [];
-  return [
+  const splits = literalSplits(unit, fn);
+  const edits = [
     ...membership(unit, fn),
     ...readonlyMembership(unit, fn),
     ...lookupJoin(unit, fn),
     ...parsePairs(unit, fn),
     ...splitRemainder(unit, fn),
     ...reuseConstructor(unit, fn),
+    ...advanced(unit, fn),
+    ...memory(unit, fn),
+    ...stringScan(unit, fn),
+    ...prefix(unit, fn, splits),
+    ...splitResults(unit, fn, splits),
+    ...tokenPass(unit, fn, root),
   ];
+  // Saved edits use (rule id, line) as their address. Do not select one
+  // arbitrarily when several expressions on the same line have that address.
+  if (edits.length < 2) return edits;
+  const keys = edits.map((e) => e.rule.id + '@' + e.rule.line);
+  const unique = new Map<string, boolean>();
+  for (const key of keys) unique.set(key, !unique.has(key));
+  return edits.filter((_, i) => unique.get(keys[i]!));
 }
 
 // Parse a measured source at most once per scan. Syntax outside the parser's
@@ -47,7 +67,7 @@ export function catalog(scan: Scan, root: string) {
       budget -= size;
       const unit = parseUnit(file, readFileSync(path, 'utf8'));
       for (const h of list) {
-        const matches = suggestions(unit, h.symbol).map((m) => m.rule);
+        const matches = suggestions(unit, h.symbol, root).map((m) => m.rule);
         if (matches.length) h.rewrites = matches;
       }
     } catch {
@@ -56,10 +76,10 @@ export function catalog(scan: Scan, root: string) {
   }
 }
 
-export function transform(text: string, target: SymbolRef, rule?: Rewrite) {
+export function transform(text: string, target: SymbolRef, rule?: Rewrite, root?: string) {
   try {
     const unit = parseUnit(target.file, text);
-    const result = suggestions(unit, target).find(
+    const result = suggestions(unit, target, root).find(
       (item) => !rule || (item.rule.id === rule.id && item.rule.line === rule.line),
     );
     if (result) {

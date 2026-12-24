@@ -36,9 +36,11 @@ export function dependencyFolders(root: string, paths: string[]) {
 // folders. Workspace links point at the corresponding checkout; bundler caches,
 // test runner scratch space and generated launchers are private to each tree.
 export function mountDependencies(root: string, tree: string, folders: readonly string[]) {
-  const project = realpathSync(root);
+  // The native spelling on both sides: a Windows link may store a short 8.3 path,
+  // which would make a workspace package look external and run the original.
+  const project = realpathSync.native(root);
   const workspace = (path: string) => {
-    const resolved = realpathSync(path),
+    const resolved = realpathSync.native(path),
       rel = relative(project, resolved);
     if (!belongs(rel) || rel.split(sep).includes('node_modules')) return resolved;
     if (!rel || !existsSync(join(tree, rel)))

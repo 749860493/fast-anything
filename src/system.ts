@@ -14,6 +14,7 @@ import { createRequire } from 'node:module';
 import { dirname, extname, join, isAbsolute } from 'node:path';
 import { createHash, randomBytes } from 'node:crypto';
 import { createInterface } from 'node:readline';
+import { stopTree } from './process-tree.js';
 import type { Progress } from './model.js';
 const exe = (stem: string) => stem + (process.platform === 'win32' ? '.exe' : '');
 export const platformPackage = '@el4cteo/fast-anything-' + process.platform + '-' + process.arch;
@@ -31,7 +32,7 @@ function locate() {
 export const bin = locate();
 let executable = process.platform === 'win32';
 // Some archives lose the execute bit. Restore it once for the worker and its profiler.
-function ready() {
+export function readyWorker() {
   if (executable) return;
   executable = true;
   for (const stem of ['fa-worker', 'fa-profiler']) {
@@ -179,9 +180,21 @@ export function worker<T>(request: object, onProgress: Progress, signal?: AbortS
         platformPackage +
         ', or run npm run build in a source checkout.',
     );
-  ready();
+  readyWorker();
   return new Promise((resolve, reject) => {
     const env = { ...process.env };
+    // A parent node:test process sets a private output protocol. Project
+    // tests are independent runs and need their own readable summary.
+    for (const key of Object.keys(env)) if (/^NODE_TEST_CONTEXT$/i.test(key)) delete env[key];
+    // A Git hook can set these to paths in the user's original working tree.
+    // Commands in a private copy should always resolve their own repository.
+    for (const name of Object.keys(env))
+      if (
+        /^GIT_(DIR|WORK_TREE|COMMON_DIR|INDEX_FILE|PREFIX|OBJECT_DIRECTORY|ALTERNATE_OBJECT_DIRECTORIES|CONFIG.*|QUARANTINE_PATH)$/i.test(
+          name,
+        )
+      )
+        delete env[name];
     if ('state' in request && typeof request.state === 'string') {
       // npm rotates timestamped debug logs even on successful runs. Keep the
       // global log directory untouched and compare real application writes.
@@ -237,6 +250,7 @@ export function launchEditor(
   advice = false,
   signal?: AbortSignal,
 ): Promise<string> {
+  signal?.throwIfAborted();
   // External editor selected explicitly by the CLI user. No shell for arbitrary input.
   const [exe, ...args] =
     program === 'codex'
@@ -252,9 +266,18 @@ export function launchEditor(
       ...(shim ? { env: { ...process.env, NoDefaultCurrentDirectoryInExePath: '1' } } : {}),
       windowsHide: true,
       stdio: 'pipe',
-      timeout: 900000,
-      signal,
+      detached: process.platform !== 'win32',
     });
+    const closed = new Promise<void>((done) => child.once('close', () => done()));
+    // The program may be a shell shim. Cancelling just the shim leaves a
+    // live editor modifying the checkout after the session lock is released.
+    let stopping: Promise<void> | undefined;
+    const stop = () => {
+      stopping ??= stopTree(child, closed, process.platform !== 'win32').catch(reject);
+    };
+    signal?.addEventListener('abort', stop, { once: true });
+    const timer = setTimeout(stop, 900000);
+    timer.unref();
     let log = '',
       output = '';
     child.stdout.setEncoding('utf8').on('data', (d) => {
@@ -267,7 +290,16 @@ export function launchEditor(
     child.on('error', reject);
     child.stdin.on('error', () => {});
     child.on('close', (code) => {
-      atomic(join(logs, 'editor.log'), log);
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', stop);
+      try {
+        atomic(join(logs, 'editor.log'), log);
+      } catch (error) {
+        reject(error);
+        return;
+      }
+      if (signal?.aborted) return reject(new Error('Operation cancelled.'));
+      if (stopping) return reject(new Error('Editor timed out.'));
       if (code === 0) resolve(output);
       else reject(new Error('Editor failed (' + code + '). See ' + join(logs, 'editor.log')));
     });

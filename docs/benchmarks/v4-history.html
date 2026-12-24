@@ -1,0 +1,834 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="dark">
+<title>Fast Anything V4 · Historical pull requests</title>
+<link rel="icon" href="../assets/logo-256.png">
+<style>/* A portable report with no remote fonts, scripts, trackers or runtime dependencies. */
+:root {
+  color-scheme: dark;
+  --bg: #0e0f0f;
+  --panel: #171818;
+  --ink: #f7f4ea;
+  --sub: #c0c1ba;
+  --line: #393934;
+  --hot: #ff7840;
+  --cool: #83dfbd;
+  --warn: #ffd183;
+  --mono: ui-monospace, Consolas, monospace;
+}
+* {
+  box-sizing: border-box;
+}
+html {
+  scroll-padding-top: 20px;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font:
+    17px/1.53 'Segoe UI Variable',
+    'Segoe UI',
+    system-ui,
+    sans-serif;
+}
+a {
+  color: inherit;
+  text-underline-offset: 0.25em;
+  text-decoration-color: var(--hot);
+  text-decoration-thickness: 1.5px;
+}
+a:hover,
+summary:hover {
+  color: var(--hot);
+}
+a:focus-visible,
+summary:focus-visible,
+[tabindex]:focus-visible {
+  outline: 3px solid var(--hot);
+  outline-offset: 5px;
+  border-radius: 3px;
+}
+main,
+nav,
+footer {
+  width: min(1200px, 91vw);
+  margin-inline: auto;
+}
+header {
+  border-bottom: 1px solid var(--line);
+}
+nav,
+.brand,
+.links,
+footer,
+.sides,
+.legend {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  flex-wrap: wrap;
+}
+nav,
+footer,
+.sides {
+  justify-content: space-between;
+}
+nav,
+footer {
+  padding-block: 21px;
+}
+.brand {
+  font-weight: 750;
+  letter-spacing: -0.03em;
+  font-size: 21px;
+  gap: 9px;
+  text-decoration: none;
+}
+.brand img {
+  width: 26px;
+  height: 26px;
+}
+.links a {
+  font-size: 16px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.links .download {
+  color: var(--hot);
+}
+em {
+  color: var(--hot);
+  font-style: normal;
+}
+p,
+h1,
+h2,
+h3,
+h4,
+figure {
+  margin: 0;
+}
+p {
+  color: var(--sub);
+  max-width: 76ch;
+}
+strong,
+.bright {
+  color: var(--ink);
+}
+h1,
+h2,
+h3,
+h4 {
+  font-weight: 750;
+  text-wrap: balance;
+  line-height: 1.1;
+  letter-spacing: -0.035em;
+}
+h1 {
+  font-size: clamp(44px, 6.1vw, 80px);
+  margin: 18px 0 23px;
+  max-width: 21ch;
+}
+h2 {
+  font-size: clamp(32px, 3.8vw, 48px);
+  margin: 11px 0 14px;
+}
+h3 {
+  font-size: clamp(26px, 2.4vw, 32px);
+}
+h4 {
+  font-size: 22px;
+  letter-spacing: -0.015em;
+}
+.eyebrow,
+.number,
+.pill,
+small,
+code {
+  font: 600 15px/1.4 var(--mono);
+  letter-spacing: 0.015em;
+}
+.eyebrow {
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--hot);
+}
+.number {
+  color: var(--hot);
+}
+.hero {
+  padding-block: clamp(36px, 6vw, 80px) 36px;
+}
+.hero > p:not(.eyebrow) {
+  font-size: clamp(19px, 1.9vw, 22px);
+  max-width: 64ch;
+}
+section {
+  padding: 48px 0;
+  border-top: 1px solid var(--line);
+}
+.deck {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+article {
+  min-width: 0;
+}
+.card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: clamp(18px, 2.1vw, 27px);
+  display: flex;
+  flex-direction: column;
+  gap: 17px;
+}
+.card .sides {
+  gap: 10px;
+}
+.ref {
+  color: var(--sub);
+  font: 600 16px var(--mono);
+}
+.card .explain {
+  min-height: 4.6em;
+}
+.num {
+  font:
+    750 clamp(36px, 4vw, 54px)/1.1 'Segoe UI Variable',
+    'Segoe UI',
+    system-ui,
+    sans-serif;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+.focus {
+  margin-bottom: 20px;
+}
+.focus .num {
+  color: var(--hot);
+}
+.u {
+  font-size: 16px;
+  color: var(--sub);
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.bar-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 16px;
+  margin-block: 8px 6px;
+}
+.bar-label strong,
+td {
+  font-variant-numeric: tabular-nums;
+}
+.track {
+  height: 10px;
+  background: #32332f;
+  border-radius: 3px;
+  overflow: hidden;
+}
+.track i {
+  display: block;
+  width: var(--width);
+  height: 100%;
+  background: var(--ink);
+}
+.track.changed i {
+  background: var(--hot);
+}
+.positive .track.changed i {
+  background: var(--cool);
+}
+hr {
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  width: 100%;
+  margin: 1px 0;
+}
+.pill {
+  display: inline-block;
+  font-size: 15px;
+  line-height: 1.2;
+  color: var(--sub);
+}
+.regression,
+.mismatch {
+  color: var(--hot);
+}
+.pass {
+  color: var(--cool);
+}
+.inconclusive {
+  color: var(--warn);
+}
+.note {
+  font-size: 16px;
+  color: var(--sub);
+}
+.follow {
+  padding-top: 22px;
+  padding-bottom: 48px;
+}
+.follow p {
+  max-width: none;
+}
+.follow p + p,
+.card p + p {
+  margin-top: 10px;
+}
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  margin-top: 27px;
+}
+.pair .num {
+  color: var(--cool);
+}
+.pair .card {
+  gap: 18px;
+}
+.pair figure {
+  max-width: 100%;
+}
+.pair h3 {
+  margin-top: 8px;
+}
+.pair .callout {
+  line-height: 1.33;
+  margin-top: auto;
+}
+.overview {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 26px;
+  margin-block: 28px;
+}
+.overview article {
+  border-top: 2px solid var(--ink);
+  padding-top: 18px;
+}
+.overview .num {
+  display: block;
+  margin-bottom: 12px;
+}
+.overview p {
+  margin-block: 8px;
+}
+.panel {
+  padding: 22px 24px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  border-radius: 12px;
+}
+.panel p + p {
+  margin-top: 14px;
+}
+.panel p {
+  max-width: 88ch;
+}
+.legend {
+  gap: 16px;
+  margin-bottom: 16px;
+}
+summary {
+  cursor: pointer;
+  min-height: 55px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  font-weight: 650;
+  list-style: none;
+  padding-block: 16px;
+}
+summary::-webkit-details-marker {
+  display: none;
+}
+summary::after {
+  content: '+';
+  font: 500 24px/1 var(--mono);
+  color: var(--hot);
+}
+details[open] summary::after {
+  content: '−';
+}
+details {
+  border-bottom: 1px solid var(--line);
+}
+details > .note {
+  margin: 4px 0 22px;
+}
+.list {
+  border-top: 1px solid var(--line);
+  margin-top: 25px;
+}
+.list p {
+  max-width: 82ch;
+}
+.data {
+  overflow: auto;
+  margin: 8px 0 22px;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  line-height: 1.4;
+  font-size: 16px;
+  text-align: right;
+}
+caption {
+  text-align: left;
+  color: var(--ink);
+  font-size: 18px;
+  font-weight: 650;
+  margin: 16px 0 10px;
+}
+th,
+td {
+  padding: 11px 9px;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+th {
+  font-weight: 600;
+  color: var(--sub);
+  font-size: 15px;
+}
+th:first-child,
+td:first-child,
+th:nth-child(2),
+td:nth-child(2) {
+  text-align: left;
+}
+tbody tr:hover {
+  background: #ffffff08;
+}
+code {
+  overflow-wrap: anywhere;
+  white-space: normal;
+  color: var(--ink);
+}
+ul {
+  padding-left: 22px;
+  margin: 16px 0;
+}
+li {
+  margin: 8px 0;
+  max-width: 86ch;
+  color: var(--sub);
+}
+footer {
+  border-top: 1px solid var(--line);
+  font-size: 16px;
+  color: var(--sub);
+  gap: 14px;
+}
+@supports (grid-template-rows: subgrid) {
+  @media (min-width: 981px) {
+    .deck .card {
+      display: grid;
+      grid-template-rows: subgrid;
+      grid-row: span 9;
+      align-items: start;
+    }
+  }
+}
+@media (min-width: 1000px) {
+  .hero .eyebrow::before {
+    content: '/// ';
+    font-weight: bold;
+    letter-spacing: -0.09em;
+    margin-right: 0.45em;
+  }
+}
+@media (max-width: 980px) {
+  .deck,
+  .overview {
+    grid-template-columns: 1fr;
+  }
+  .deck .card {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 28px;
+  }
+  .card .explain {
+    min-height: 0;
+  }
+  .deck .card > div:not(.sides):not(:last-child) {
+    grid-column: 1 / -1;
+  }
+  .deck .card .sides,
+  .deck .card hr,
+  .deck .card figure,
+  .deck .card .observation {
+    grid-column: 1/-1;
+  }
+  .deck .num {
+    font-size: 44px;
+  }
+  .card {
+    gap: 13px;
+  }
+}
+@media (max-width: 760px) {
+  .pair {
+    grid-template-columns: 1fr;
+  }
+  .deck .card {
+    display: flex;
+  }
+  .links {
+    gap: 17px;
+  }
+  nav {
+    gap: 14px;
+  }
+  main,
+  nav,
+  footer {
+    width: min(100% - 34px, 1200px);
+  }
+  .panel {
+    padding: 18px;
+  }
+  section {
+    padding-block: 34px;
+  }
+  .data {
+    overflow: visible;
+  }
+  table,
+  tbody,
+  tr,
+  th,
+  td {
+    display: block;
+  }
+  caption {
+    display: block;
+  }
+  thead {
+    position: absolute;
+    overflow: hidden;
+    clip-path: inset(100%);
+    height: 1px;
+    width: 1px;
+  }
+  tbody tr {
+    background: var(--panel);
+    padding: 11px 15px;
+    border-radius: 8px;
+    margin: 10px 0;
+  }
+  tbody td,
+  tbody th {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    text-align: right !important;
+    white-space: normal;
+    padding: 6px 0;
+    border: 0;
+  }
+  tbody td::before,
+  tbody th::before {
+    content: attr(data-label);
+    font-weight: 400;
+    color: var(--sub);
+    text-align: left;
+  }
+  tbody th {
+    color: var(--ink);
+    font-size: 17px;
+  }
+  .overview {
+    gap: 18px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  a,
+  summary {
+    transition: color 0.15s ease;
+  }
+}
+@media print {
+  :root {
+    color-scheme: light;
+    --bg: white;
+    --ink: #121313;
+    --panel: #f8f8f8;
+    --line: #999;
+    --hot: #a13910;
+    --cool: #005232;
+    --sub: #404040;
+    --warn: #825002;
+  }
+  .links,
+  footer > a {
+    display: none;
+  }
+  .deck,
+  .pair {
+    display: block;
+  }
+  .card {
+    break-inside: avoid;
+    margin-bottom: 14px;
+  }
+  body {
+    font-size: 12pt;
+  }
+  .num {
+    font-size: 24pt;
+  }
+  a {
+    text-decoration: none;
+  }
+}</style>
+</head>
+<body id="top">
+<header><nav aria-label="Report">
+<a class="brand" href="#top"><img src="../assets/mark.svg" width="26" height="26" alt="">Fast Anything <em>V4</em></a>
+<div class="links"><a href="#checks">Checks</a><a href="#fixes">Patches</a><a href="#method">Method</a><a href="v4-history.json" class="download" download>Raw data ↓</a></div>
+</nav></header>
+<main>
+<div class="hero">
+  <p class="eyebrow">Private preview · PR review</p>
+  <h1>V4 caught <em>three regressions.</em></h1>
+  <p>We tested seven changes from four open-source projects. Three tasks gave the same answers and needed more time or memory. V4 flagged <strong>3 of 3</strong> in both rounds.</p>
+</div>
+<div class="deck focus"><article class="card">
+   <div class="sides"><a class="ref" href="https://github.com/colinhacks/zod/pull/6519">Zod #6519</a><a href="#zod-lazy" class="note">Review details ↓</a></div>
+   <h3>Keep validation errors</h3>
+   <p class="explain">Save 768 failed validations and read each error. Compare the returned issue details.</p>
+   <div><div class="num">+412.2%</div><p class="bright">peak committed memory in A</p></div>
+   <figure class=""><figcaption>Round A · Over limit</figcaption><div class="bar-label"><span>Before</span><strong>35.5 MiB</strong></div><div class="track " aria-hidden="true"><i style="--width:19.52%"></i></div><div class="bar-label"><span>After</span><strong>182.0 MiB</strong></div><div class="track changed" aria-hidden="true"><i style="--width:100.00%"></i></div></figure>
+   <div><p class="bright">Round B · Over limit</p><p class="note">35.6 MiB → 182.1 MiB <strong>(+411.6%)</strong></p></div>
+   <hr>
+   <div><p>Later fix · <a class="ref" href="https://github.com/colinhacks/zod/pull/6543">Zod #6543</a></p><p><strong>−80.3% in A · −80.4% in B</strong></p></div>
+   <p class="observation note">A separate check found <strong>0 → 768</strong> live inputs after garbage collection. Across the later fix the count went from 768 to 0.</p></article><article class="card">
+   <div class="sides"><a class="ref" href="https://github.com/vercel/next.js/pull/68743">Next.js #68743</a><a href="#cache-origin" class="note">Review details ↓</a></div>
+   <h3>Refresh cached files</h3>
+   <p class="explain">Update 32 files in a 12,000-module cache four times. Compare every remaining parent and child link.</p>
+   <div><div class="num">+164.5%</div><p class="bright">elapsed time in A</p></div>
+   <figure class=""><figcaption>Round A · Over limit</figcaption><div class="bar-label"><span>Before</span><strong>208.4 ms</strong></div><div class="track " aria-hidden="true"><i style="--width:37.80%"></i></div><div class="bar-label"><span>After</span><strong>551.3 ms</strong></div><div class="track changed" aria-hidden="true"><i style="--width:100.00%"></i></div></figure>
+   <div><p class="bright">Round B · Over limit</p><p class="note">211.9 ms → 555.2 ms <strong>(+162.0%)</strong></p></div>
+   <hr>
+   <div><p>Later fix · <a class="ref" href="https://github.com/vercel/next.js/pull/90625">Next.js #90625</a></p><p><strong>−58.9% in A · −60.2% in B</strong></p></div>
+   <p class="observation note">A separate case with one additional parent changed the graph. V4 rejected that comparison before reporting any timing.</p></article><article class="card">
+   <div class="sides"><a class="ref" href="https://github.com/debug-js/debug/pull/440">debug #440</a><a href="#debug-440" class="note">Review details ↓</a></div>
+   <h3>Release unused loggers</h3>
+   <p class="explain">Create 100,000 loggers with logging disabled. Call each once and drop the reference.</p>
+   <div><div class="num">+306.7%</div><p class="bright">peak committed memory in A</p></div>
+   <figure class=""><figcaption>Round A · Over limit</figcaption><div class="bar-label"><span>Before</span><strong>24.4 MiB</strong></div><div class="track " aria-hidden="true"><i style="--width:24.59%"></i></div><div class="bar-label"><span>After</span><strong>99.3 MiB</strong></div><div class="track changed" aria-hidden="true"><i style="--width:100.00%"></i></div></figure>
+   <div><p class="bright">Round B · Over limit</p><p class="note">24.4 MiB → 99.0 MiB <strong>(+305.4%)</strong></p></div>
+   <hr>
+   <div><p>Later fix · <a class="ref" href="https://github.com/debug-js/debug/pull/740">debug #740</a></p><p><strong>−22.4% in A · −22.9% in B</strong></p></div>
+   <p class="observation note">A separate check found <strong>0 → 4,096</strong> live loggers after garbage collection. Across the later fix the count went from 4,096 to 0.</p></article></div>
+<div class="follow">
+  <p><strong>Why measure more than speed?</strong> On a second Zod task, reading only the success flag changed elapsed time by −43.7% and −45.3%. Peak memory still rose in both rounds.</p>
+  <p class="note">Each pair of bars compares the same command before and after the change on Windows. Commitment is the memory Windows promises to back. Physical RAM in use can differ. The later fixes came from each project’s maintainers and have their own baselines.</p>
+</div>
+<section id="checks">
+ <p class="eyebrow">01 / Review accuracy</p>
+ <h2>What happens when nothing changes?</h2>
+ <p>We repeated each workload with identical program files. We also ran two cases where the revisions intentionally give different results.</p>
+ <div class="overview">
+ <article><span class="num">0<span class="u"> / 22</span></span><h4>False alarms</h4><p>V4 passed 20 unchanged workloads and left 2 uncertain. The sample is too small to estimate a general false alarm rate.</p></article>
+ <article><span class="num">4<span class="u"> / 4</span></span><h4>Output changes detected</h4><p>Next.js changed which parent links it removed. A debug setting changed an existing logger. Both checks stopped before timing in both rounds.</p></article>
+ <article><span class="num">0<span class="u"> / 14</span></span><h4>Automatic patches offered</h4><p>V4 checks for a suitable edit on a regression. The seven historical reviews ran twice. None produced a verified automatic patch.</p></article>
+ </div>
+ <div class="panel">
+  <p><strong>VS Code already had a faster path.</strong> The maintainers’ own notebook change reduced the time to format 2,048 progress lines by 89.7% and 89.9%. This measures two text helpers, including command startup.</p>
+  <p>See each decision below. “Passed” means the measurements stayed within the project limits. “Uncertain” means a reviewer needs more evidence.</p>
+ </div>
+ <div class="list"><details><summary>Zod #6519 · Keep 768 failures</summary>
+ <p id="zod-lazy">The change delayed error construction until the caller requested the details. One workload saves each failed result and reads its error. Two others check 320,000 failures without keeping them.</p>
+ <p class="note">Upstream <a class="ref" href="https://github.com/colinhacks/zod/pull/6519">Zod #6519</a> · <a href="https://github.com/colinhacks/zod/commit/07c43e2a08f67082bd35c158d528d571a36094e0">07c43e2a08</a> → <a href="https://github.com/colinhacks/zod/commit/bec73bea5a8ed19daec15655598fe5501bb797e7">bec73bea5a</a></p><p class="note"><strong>Round A</strong> · Over limit. The profile did not support an automatic edit.</p><p class="note"><strong>Round B</strong> · Over limit. The profile pointed to <code>failure</code>. No built-in edit matched.</p>
+ <div class="data" role="region" aria-label="Round A · Keep 768 failures · Over limit" tabindex="0"><table><caption>Round A · Keep 768 failures · Over limit</caption>
+  <thead><tr><th scope="col">Metric</th><th scope="col">Verdict</th><th scope="col">Before</th><th scope="col">After</th><th scope="col">Change</th><th scope="col">95% interval</th><th scope="col">Noise</th><th scope="col">Limit</th></tr></thead>
+  <tbody><tr><th scope="row" data-label="Metric">Elapsed time</th><td data-label="Verdict"><span class="pill regression">Over limit</span></td><td data-label="Before">210.5 ms</td><td data-label="After">289.8 ms</td><td data-label="Change">+37.7%</td><td data-label="95% interval">+36.5% to +39.9%</td><td data-label="Noise">2.3%</td><td data-label="Limit">+15.0%</td></tr><tr><th scope="row" data-label="Metric">Peak commitment</th><td data-label="Verdict"><span class="pill regression">Over limit</span></td><td data-label="Before">35.5 MiB</td><td data-label="After">182.0 MiB</td><td data-label="Change">+412.2%</td><td data-label="95% interval">+407.5% to +416.9%</td><td data-label="Noise">1.7%</td><td data-label="Limit">+20.0%</td></tr><tr><th scope="row" data-label="Metric">CPU time</th><td data-label="Verdict"><span class="pill measured">Recorded only</span></td><td data-label="Before">250.0 ms</td><td data-label="After">421.9 ms</td><td data-label="Change">+68.8%</td><td data-label="95% interval">+44.4% to +125.0%</td><td data-label="Noise">50.0%</td><td data-label="Limit">—</td></tr></tbody></table></div><div class="data" role="region" aria-label="Round A · Read success only · Over limit" tabindex="0"><table><caption>Round A · Read success only · Over limit</caption>
+  <thead><tr><th scope="col">Metric</th><th scope="col">Verdict</th><th scope="col">Before</th><th scope="col">After</th><th scope="col">Change</th><th scope="col">95% interval</th><th scope="col">Noise</th><th scope="col">Limit</th></tr></thead>
+  <tbody><tr><th scope="row" data-label="Metric">Elapsed time</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">553.0 ms</td><td data-label="After">311.5 ms</td><td data-label="Change">−43.7%</td><td data-label="95% interval">−44.8% to −43.1%</td><td data-label="Noise">2.8%</td><td data-label="Limit">+15.0%</td></tr><tr><th scope="row" data-label="Metric">Peak commitment</th><td data-label="Verdict"><span class="pill regression">Over limit</span></td><td data-label="Before">34.1 MiB</td><td data-label="After">151.1 MiB</td><td data-label="Change">+343.2%</td><td data-label="95% interval">+339.2% to +346.6%</td><td data-label="Noise">1.4%</td><td data-label="Limit">+20.0%</td></tr><tr><th scope="row" data-label="Metric">CPU time</th><td data-label="Verdict"><span class="pill measured">Recorded only</span></td><td data-label="Before">562.5 ms</td><td data-label="After">531.3 ms</td><td data-label="Change">−5.6%</td><td data-label="95% interval">−37.8% to +19.4%</td><td data-label="Noise">7.9%</td><td data-label="Limit">—</td></tr></tbody></table></div><div class="data" role="region" aria-label="Round A · Read error details · Over limit" tabindex="0"><table><caption>Round A · Read error details · Over limit</caption>
+  <thead><tr><th scope="col">Metric</th><th scope="col">Verdict</th><th scope="col">Before</th><th scope="col">After</th><th scope="col">Change</th><th scope="col">95% interval</th><th scope="col">Noise</th><th scope="col">Limit</th></tr></thead>
+  <tbody><tr><th scope="row" data-label="Metric">Elapsed time</th><td data-label="Verdict"><span class="pill regression">Over limit</span></td><td data-label="Before">560.9 ms</td><td data-label="After">801.6 ms</td><td data-label="Change">+42.9%</td><td data-label="95% interval">+39.6% to +45.3%</td><td data-label="Noise">4.0%</td><td data-label="Limit">+15.0%</td></tr><tr><th scope="row" data-label="Metric">Peak commitment</th><td data-label="Verdict"><span class="pill regression">Over limit</span></td><td data-label="Before">35.3 MiB</td><td data-label="After">158.0 MiB</td><td data-label="Change">+347.8%</td><td data-label="95% interval">+343.3% to +356.4%</td><td data-label="Noise">2.1%</td><td data-label="Limit">+20.0%</td></tr><tr><th scope="row" data-label="Metric">CPU time</th><td data-label="Verdict"><span class="pill measured">Recorded only</span></td><td data-label="Before">609.4 ms</td><td data-label="After">1.250 s</td><td data-label="Change">+105.1%</td><td data-label="95% interval">+87.5% to +125.0%</td><td data-label="Noise">8.1%</td><td data-label="Limit">—</td></tr></tbody></table></div><div class="data" role="region" aria-label="Round B · Keep 768 failures · Over limit" tabindex="0"><table><caption>Round B · Keep 768 failures · Over limit</caption>
+  <thead><tr><th scope="col">Metric</th><th scope="col">Verdict</th><th scope="col">Before</th><th scope="col">After</th><th scope="col">Change</th><th scope="col">95% interval</th><th scope="col">Noise</th><th scope="col">Limit</th></tr></thead>
+  <tbody><tr><th scope="row" data-label="Metric">Elapsed time</th><td data-label="Verdict"><span class="pill regression">Over limit</span></td><td data-label="Before">211.7 ms</td><td data-label="After">290.3 ms</td><td data-label="Change">+37.1%</td><td data-label="95% interval">+35.0% to +39.2%</td><td data-label="Noise">3.3%</td><td data-label="Limit">+15.0%</td></tr><tr><th scope="row" data-label="Metric">Peak commitment</th><td data-label="Verdict"><span class="pill regression">Over limit</span></td><td data-label="Before">35.6 MiB</td><td data-label="After">182.1 MiB</td><td data-label="Change">+411.6%</td><td data-label="95% interval">+404.6% to +414.1%</td><td data-label="Noise">1.7%</td><td data-label="Limit">+20.0%</td></tr><tr><th scope="row" data-label="Metric">CPU time</th><td data-label="Verdict"><span class="pill measured">Recorded only</span></td><td data-label="Before">250.0 ms</td><td data-label="After">437.5 ms</td><td data-label="Change">+75.0%</td><td data-label="95% interval">+52.9% to +146.2%</td><td data-label="Noise">30.8%</td><td data-label="Limit">—</td></tr></tbody></table></div><div class="data" role="region" aria-label="Round B · Read success only · Over limit" tabindex="0"><table><caption>Round B · Read success only · Over limit</caption>
+  <thead><tr><th scope="col">Metric</th><th scope="col">Verdict</th><th scope="col">Before</th><th scope="col">After</th><th scope="col">Change</th><th scope="col">95% interval</th><th scope="col">Noise</th><th scope="col">Limit</th></tr></thead>
+  <tbody><tr><th scope="row" data-label="Metric">Elapsed time</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">567.1 ms</td><td data-label="After">310.5 ms</td><td data-label="Change">−45.3%</td><td data-label="95% interval">−46.3% to −43.3%</td><td data-label="Noise">5.1%</td><td data-label="Limit">+15.0%</td></tr><tr><th scope="row" data-label="Metric">Peak commitment</th><td data-label="Verdict"><span class="pill regression">Over limit</span></td><td data-label="Before">34.2 MiB</td><td data-label="After">151.7 MiB</td><td data-label="Change">+344.1%</td><td data-label="95% interval">+336.7% to +346.4%</td><td data-label="Noise">1.7%</td><td data-label="Limit">+20.0%</td></tr><tr><th scope="row" data-label="Metric">CPU time</th><td data-label="Verdict"><span class="pill measured">Recorded only</span></td><td data-label="Before">562.5 ms</td><td data-label="After">546.9 ms</td><td data-label="Change">−2.8%</td><td data-label="95% interval">−48.6% to +14.3%</td><td data-label="Noise">8.8%</td><td data-label="Limit">—</td></tr></tbody></table></div><div class="data" role="region" aria-label="Round B · Read error details · Over limit" tabindex="0"><table><caption>Round B · Read error details · Over limit</caption>
+  <thead><tr><th scope="col">Metric</th><th scope="col">Verdict</th><th scope="col">Before</th><th scope="col">After</th><th scope="col">Change</th><th scope="col">95% interval</th><th scope="col">Noise</th><th scope="col">Limit</th></tr></thead>
+  <tbody><tr><th scope="row" data-label="Metric">Elapsed time</th><td data-label="Verdict"><span class="pill regression">Over limit</span></td><td data-label="Before">575.3 ms</td><td data-label="After">805.9 ms</td><td data-label="Change">+40.1%</td><td data-label="95% interval">+36.3% to +43.0%</td><td data-label="Noise">4.0%</td><td data-label="Limit">+15.0%</td></tr><tr><th scope="row" data-label="Metric">Peak commitment</th><td data-label="Verdict"><span class="pill regression">Over limit</span></td><td data-label="Before">34.9 MiB</td><td data-label="After">157.9 MiB</td><td data-label="Change">+352.5%</td><td data-label="95% interval">+342.0% to +356.5%</td><td data-label="Noise">1.8%</td><td data-label="Limit">+20.0%</td></tr><tr><th scope="row" data-label="Metric">CPU time</th><td data-label="Verdict"><span class="pill measured">Recorded only</span></td><td data-label="Before">625.0 ms</td><td data-label="After">1.359 s</td><td data-label="Change">+117.5%</td><td data-label="95% interval">+104.9% to +154.3%</td><td data-label="Noise">13.9%</td><td data-label="Limit">—</td></tr></tbody></table></div></details><details><summary>Zod #6543 · Keep 768 failures</summary>
+ <p id="zod-release">The maintainers released captured raw issues and context after error construction. The same three workloads check whether memory falls and how much time the other paths take.</p>
+ <p class="note">Upstream <a class="ref" href="https://github.com/colinhacks/zod/pull/6543">Zod #6543</a> · <a href="https://github.com/colinhacks/zod/commit/90269c601aae25499ee87e78a07508564825867f">90269c601a</a> → <a href="https://github.com/colinhacks/zod/commit/4d7308828b1a56768741d7cfd6cf476eaead45af">4d7308828b</a></p><p class="note"><strong>Round A</strong> · Passed. </p><p class="note"><strong>Round B</strong> · Passed. </p>
+ <div class="data" role="region" aria-label="Round A · Keep 768 failures · Passed" tabindex="0"><table><caption>Round A · Keep 768 failures · Passed</caption>
+  <thead><tr><th scope="col">Metric</th><th scope="col">Verdict</th><th scope="col">Before</th><th scope="col">After</th><th scope="col">Change</th><th scope="col">95% interval</th><th scope="col">Noise</th><th scope="col">Limit</th></tr></thead>
+  <tbody><tr><th scope="row" data-label="Metric">Elapsed time</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">289.6 ms</td><td data-label="After">214.3 ms</td><td data-label="Change">−26.0%</td><td data-label="95% interval">−27.1% to −24.8%</td><td data-label="Noise">1.9%</td><td data-label="Limit">+15.0%</td></tr><tr><th scope="row" data-label="Metric">Peak commitment</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">182.1 MiB</td><td data-label="After">35.8 MiB</td><td data-label="Change">−80.3%</td><td data-label="95% interval">−80.5% to −80.2%</td><td data-label="Noise">0.5%</td><td data-label="Limit">+20.0%</td></tr><tr><th scope="row" data-label="Metric">CPU time</th><td data-label="Verdict"><span class="pill measured">Recorded only</span></td><td data-label="Before">515.6 ms</td><td data-label="After">296.9 ms</td><td data-label="Change">−42.4%</td><td data-label="95% interval">−54.5% to −31.0%</td><td data-label="Noise">25.0%</td><td data-label="Limit">—</td></tr></tbody></table></div><div class="data" role="region" aria-label="Round A · Read success only · Passed" tabindex="0"><table><caption>Round A · Read success only · Passed</caption>
+  <thead><tr><th scope="col">Metric</th><th scope="col">Verdict</th><th scope="col">Before</th><th scope="col">After</th><th scope="col">Change</th><th scope="col">95% interval</th><th scope="col">Noise</th><th scope="col">Limit</th></tr></thead>
+  <tbody><tr><th scope="row" data-label="Metric">Elapsed time</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">310.4 ms</td><td data-label="After">309.4 ms</td><td data-label="Change">−0.3%</td><td data-label="95% interval">−1.4% to +0.4%</td><td data-label="Noise">1.5%</td><td data-label="Limit">+15.0%</td></tr><tr><th scope="row" data-label="Metric">Peak commitment</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">151.3 MiB</td><td data-label="After">151.2 MiB</td><td data-label="Change">−0.1%</td><td data-label="95% interval">−0.7% to +0.3%</td><td data-label="Noise">0.6%</td><td data-label="Limit">+20.0%</td></tr><tr><th scope="row" data-label="Metric">CPU time</th><td data-label="Verdict"><span class="pill measured">Recorded only</span></td><td data-label="Before">468.8 ms</td><td data-label="After">656.3 ms</td><td data-label="Change">+40.0%</td><td data-label="95% interval">−43.2% to +75.0%</td><td data-label="Noise">120.0%</td><td data-label="Limit">—</td></tr></tbody></table></div><div class="data" role="region" aria-label="Round A · Read error details · Passed" tabindex="0"><table><caption>Round A · Read error details · Passed</caption>
+  <thead><tr><th scope="col">Metric</th><th scope="col">Verdict</th><th scope="col">Before</th><th scope="col">After</th><th scope="col">Change</th><th scope="col">95% interval</th><th scope="col">Noise</th><th scope="col">Limit</th></tr></thead>
+  <tbody><tr><th scope="row" data-label="Metric">Elapsed time</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">810.5 ms</td><td data-label="After">767.4 ms</td><td data-label="Change">−5.3%</td><td data-label="95% interval">−6.8% to −2.6%</td><td data-label="Noise">4.6%</td><td data-label="Limit">+15.0%</td></tr><tr><th scope="row" data-label="Metric">Peak commitment</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">157.9 MiB</td><td data-label="After">154.5 MiB</td><td data-label="Change">−2.1%</td><td data-label="95% interval">−5.0% to −1.7%</td><td data-label="Noise">3.3%</td><td data-label="Limit">+20.0%</td></tr><tr><th scope="row" data-label="Metric">CPU time</th><td data-label="Verdict"><span class="pill measured">Recorded only</span></td><td data-label="Before">1.313 s</td><td data-label="After">1.219 s</td><td data-label="Change">−7.1%</td><td data-label="95% interval">−16.7% to +1.2%</td><td data-label="Noise">8.4%</td><td data-label="Limit">—</td></tr></tbody></table></div><div class="data" role="region" aria-label="Round B · Keep 768 failures · Passed" tabindex="0"><table><caption>Round B · Keep 768 failures · Passed</caption>
+  <thead><tr><th scope="col">Metric</th><th scope="col">Verdict</th><th scope="col">Before</th><th scope="col">After</th><th scope="col">Change</th><th scope="col">95% interval</th><th scope="col">Noise</th><th scope="col">Limit</th></tr></thead>
+  <tbody><tr><th scope="row" data-label="Metric">Elapsed time</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">290.1 ms</td><td data-label="After">212.7 ms</td><td data-label="Change">−26.7%</td><td data-label="95% interval">−27.6% to −23.6%</td><td data-label="Noise">2.9%</td><td data-label="Limit">+15.0%</td></tr><tr><th scope="row" data-label="Metric">Peak commitment</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">182.2 MiB</td><td data-label="After">35.7 MiB</td><td data-label="Change">−80.4%</td><td data-label="95% interval">−80.5% to −80.3%</td><td data-label="Noise">0.5%</td><td data-label="Limit">+20.0%</td></tr><tr><th scope="row" data-label="Metric">CPU time</th><td data-label="Verdict"><span class="pill measured">Recorded only</span></td><td data-label="Before">468.8 ms</td><td data-label="After">250.0 ms</td><td data-label="Change">−46.7%</td><td data-label="95% interval">−56.7% to −29.6%</td><td data-label="Noise">22.6%</td><td data-label="Limit">—</td></tr></tbody></table></div><div class="data" role="region" aria-label="Round B · Read success only · Passed" tabindex="0"><table><caption>Round B · Read success only · Passed</caption>
+  <thead><tr><th scope="col">Metric</th><th scope="col">Verdict</th><th scope="col">Before</th><th scope="col">After</th><th scope="col">Change</th><th scope="col">95% interval</th><th scope="col">Noise</th><th scope="col">Limit</th></tr></thead>
+  <tbody><tr><th scope="row" data-label="Metric">Elapsed time</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">309.6 ms</td><td data-label="After">309.7 ms</td><td data-label="Change">+0.1%</td><td data-label="95% interval">−1.3% to +0.7%</td><td data-label="Noise">1.3%</td><td data-label="Limit">+15.0%</td></tr><tr><th scope="row" data-label="Metric">Peak commitment</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">151.1 MiB</td><td data-label="After">151.0 MiB</td><td data-label="Change">−0.1%</td><td data-label="95% interval">−0.7% to +0.3%</td><td data-label="Noise">0.8%</td><td data-label="Limit">+20.0%</td></tr><tr><th scope="row" data-label="Metric">CPU time</th><td data-label="Verdict"><span class="pill measured">Recorded only</span></td><td data-label="Before">515.6 ms</td><td data-label="After">406.3 ms</td><td data-label="Change">−21.2%</td><td data-label="95% interval">−39.5% to +23.8%</td><td data-label="Noise">64.0%</td><td data-label="Limit">—</td></tr></tbody></table></div><div class="data" role="region" aria-label="Round B · Read error details · Passed" tabindex="0"><table><caption>Round B · Read error details · Passed</caption>
+  <thead><tr><th scope="col">Metric</th><th scope="col">Verdict</th><th scope="col">Before</th><th scope="col">After</th><th scope="col">Change</th><th scope="col">95% interval</th><th scope="col">Noise</th><th scope="col">Limit</th></tr></thead>
+  <tbody><tr><th scope="row" data-label="Metric">Elapsed time</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">800.6 ms</td><td data-label="After">777.9 ms</td><td data-label="Change">−2.8%</td><td data-label="95% interval">−5.3% to −1.8%</td><td data-label="Noise">3.4%</td><td data-label="Limit">+15.0%</td></tr><tr><th scope="row" data-label="Metric">Peak commitment</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">158.2 MiB</td><td data-label="After">154.6 MiB</td><td data-label="Change">−2.3%</td><td data-label="95% interval">−2.6% to −1.8%</td><td data-label="Noise">2.6%</td><td data-label="Limit">+20.0%</td></tr><tr><th scope="row" data-label="Metric">CPU time</th><td data-label="Verdict"><span class="pill measured">Recorded only</span></td><td data-label="Before">1.297 s</td><td data-label="After">1.125 s</td><td data-label="Change">−13.3%</td><td data-label="95% interval">−25.5% to +3.7%</td><td data-label="Noise">12.2%</td><td data-label="Limit">—</td></tr></tbody></table></div></details><details><summary>Next.js #68743 · Update 32 files</summary>
+ <p id="cache-origin">The revised code removes references from all cached parents. The timed graph uses seven expected parents. A separate probe also gives the page an unexpected parent.</p>
+ <p class="note">Upstream <a class="ref" href="https://github.com/vercel/next.js/pull/68743">Next.js #68743</a> · <a href="https://github.com/vercel/next.js/commit/b1e19ecc2b375cfa27fbdd213b7d5847f570823e">b1e19ecc2b</a> → <a href="https://github.com/vercel/next.js/commit/4595c5de8858e57c2bb1ebf5158b1d607242c297">4595c5de88</a></p><p class="note"><strong>Round A</strong> · Over limit. The profile pointed to <code>deleteFromRequireCache</code>. No built-in edit matched.</p><p class="note"><strong>Round B</strong> · Over limit. The profile pointed to <code>deleteFromRequireCache</code>. No built-in edit matched.</p>
+ <div class="data" role="region" aria-label="Round A · Update 32 files · Over limit" tabindex="0"><table><caption>Round A · Update 32 files · Over limit</caption>
+  <thead><tr><th scope="col">Metric</th><th scope="col">Verdict</th><th scope="col">Before</th><th scope="col">After</th><th scope="col">Change</th><th scope="col">95% interval</th><th scope="col">Noise</th><th scope="col">Limit</th></tr></thead>
+  <tbody><tr><th scope="row" data-label="Metric">Elapsed time</th><td data-label="Verdict"><span class="pill regression">Over limit</span></td><td data-label="Before">208.4 ms</td><td data-label="After">551.3 ms</td><td data-label="Change">+164.5%</td><td data-label="95% interval">+160.3% to +167.1%</td><td data-label="Noise">4.9%</td><td data-label="Limit">+15.0%</td></tr><tr><th scope="row" data-label="Metric">Peak commitment</th><td data-label="Verdict"><span class="pill regression">Over limit</span></td><td data-label="Before">67.1 MiB</td><td data-label="After">91.4 MiB</td><td data-label="Change">+36.3%</td><td data-label="95% interval">+35.1% to +37.9%</td><td data-label="Noise">2.0%</td><td data-label="Limit">+20.0%</td></tr><tr><th scope="row" data-label="Metric">CPU time</th><td data-label="Verdict"><span class="pill regression">Over limit</span></td><td data-label="Before">296.9 ms</td><td data-label="After">625.0 ms</td><td data-label="Change">+110.5%</td><td data-label="95% interval">+95.0% to +150.0%</td><td data-label="Noise">25.0%</td><td data-label="Limit">+25.0%</td></tr></tbody></table></div><div class="data" role="region" aria-label="Round B · Update 32 files · Over limit" tabindex="0"><table><caption>Round B · Update 32 files · Over limit</caption>
+  <thead><tr><th scope="col">Metric</th><th scope="col">Verdict</th><th scope="col">Before</th><th scope="col">After</th><th scope="col">Change</th><th scope="col">95% interval</th><th scope="col">Noise</th><th scope="col">Limit</th></tr></thead>
+  <tbody><tr><th scope="row" data-label="Metric">Elapsed time</th><td data-label="Verdict"><span class="pill regression">Over limit</span></td><td data-label="Before">211.9 ms</td><td data-label="After">555.2 ms</td><td data-label="Change">+162.0%</td><td data-label="95% interval">+159.1% to +170.3%</td><td data-label="Noise">2.3%</td><td data-label="Limit">+15.0%</td></tr><tr><th scope="row" data-label="Metric">Peak commitment</th><td data-label="Verdict"><span class="pill regression">Over limit</span></td><td data-label="Before">67.3 MiB</td><td data-label="After">91.3 MiB</td><td data-label="Change">+35.7%</td><td data-label="95% interval">+35.0% to +43.5%</td><td data-label="Noise">2.4%</td><td data-label="Limit">+20.0%</td></tr><tr><th scope="row" data-label="Metric">CPU time</th><td data-label="Verdict"><span class="pill regression">Over limit</span></td><td data-label="Before">265.6 ms</td><td data-label="After">640.6 ms</td><td data-label="Change">+141.2%</td><td data-label="95% interval">+111.8% to +162.5%</td><td data-label="Noise">15.8%</td><td data-label="Limit">+25.0%</td></tr></tbody></table></div></details><details><summary>Next.js #90625 · Update 32 files</summary>
+ <p id="cache-batch">A later change handles the invalidations in a batch. All four updates cover 32 files in a simulated cache of 12,000 modules. The helper is upstream TypeScript.</p>
+ <p class="note">Upstream <a class="ref" href="https://github.com/vercel/next.js/pull/90625">Next.js #90625</a> · <a href="https://github.com/vercel/next.js/commit/dc57cde3014eb763818dd87baadf532f63af355e">dc57cde301</a> → <a href="https://github.com/vercel/next.js/commit/3beb4665730f2895d9534b089c240b873dc6c3f2">3beb466573</a></p><p class="note"><strong>Round A</strong> · Passed. </p><p class="note"><strong>Round B</strong> · Passed. </p>
+ <div class="data" role="region" aria-label="Round A · Update 32 files · Passed" tabindex="0"><table><caption>Round A · Update 32 files · Passed</caption>
+  <thead><tr><th scope="col">Metric</th><th scope="col">Verdict</th><th scope="col">Before</th><th scope="col">After</th><th scope="col">Change</th><th scope="col">95% interval</th><th scope="col">Noise</th><th scope="col">Limit</th></tr></thead>
+  <tbody><tr><th scope="row" data-label="Metric">Elapsed time</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">552.1 ms</td><td data-label="After">227.0 ms</td><td data-label="Change">−58.9%</td><td data-label="95% interval">−59.4% to −58.2%</td><td data-label="Noise">1.9%</td><td data-label="Limit">+15.0%</td></tr><tr><th scope="row" data-label="Metric">Peak commitment</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">96.2 MiB</td><td data-label="After">70.8 MiB</td><td data-label="Change">−26.4%</td><td data-label="95% interval">−27.6% to −22.5%</td><td data-label="Noise">5.6%</td><td data-label="Limit">+20.0%</td></tr><tr><th scope="row" data-label="Metric">CPU time</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">640.6 ms</td><td data-label="After">296.9 ms</td><td data-label="Change">−53.7%</td><td data-label="95% interval">−62.2% to −48.6%</td><td data-label="Noise">17.1%</td><td data-label="Limit">+25.0%</td></tr></tbody></table></div><div class="data" role="region" aria-label="Round B · Update 32 files · Passed" tabindex="0"><table><caption>Round B · Update 32 files · Passed</caption>
+  <thead><tr><th scope="col">Metric</th><th scope="col">Verdict</th><th scope="col">Before</th><th scope="col">After</th><th scope="col">Change</th><th scope="col">95% interval</th><th scope="col">Noise</th><th scope="col">Limit</th></tr></thead>
+  <tbody><tr><th scope="row" data-label="Metric">Elapsed time</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">561.6 ms</td><td data-label="After">223.5 ms</td><td data-label="Change">−60.2%</td><td data-label="95% interval">−60.8% to −58.7%</td><td data-label="Noise">3.1%</td><td data-label="Limit">+15.0%</td></tr><tr><th scope="row" data-label="Metric">Peak commitment</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">91.4 MiB</td><td data-label="After">69.7 MiB</td><td data-label="Change">−23.7%</td><td data-label="95% interval">−28.6% to −22.8%</td><td data-label="Noise">6.1%</td><td data-label="Limit">+20.0%</td></tr><tr><th scope="row" data-label="Metric">CPU time</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">640.6 ms</td><td data-label="After">281.3 ms</td><td data-label="Change">−56.1%</td><td data-label="95% interval">−61.9% to −43.2%</td><td data-label="Noise">15.6%</td><td data-label="Limit">+25.0%</td></tr></tbody></table></div></details><details><summary>debug #440 · Create loggers</summary>
+ <p id="debug-440">The change allows existing loggers to react to settings. We create 100,000 disabled loggers, call each once and release it. The separate settings probe checks the new behavior.</p>
+ <p class="note">Upstream <a class="ref" href="https://github.com/debug-js/debug/pull/440">debug #440</a> · <a href="https://github.com/debug-js/debug/commit/9e227d3791c84e6489a382ef00b9d8cf87027ad9">9e227d3791</a> → <a href="https://github.com/debug-js/debug/commit/ae88bce465d556cfe441934998594dae33c58182">ae88bce465</a></p><p class="note"><strong>Round A</strong> · Over limit. The profile pointed to <code>createDebug</code>. No built-in edit matched.</p><p class="note"><strong>Round B</strong> · Over limit. The profile pointed to <code>createDebug</code>. No built-in edit matched.</p>
+ <div class="data" role="region" aria-label="Round A · Create loggers · Over limit" tabindex="0"><table><caption>Round A · Create loggers · Over limit</caption>
+  <thead><tr><th scope="col">Metric</th><th scope="col">Verdict</th><th scope="col">Before</th><th scope="col">After</th><th scope="col">Change</th><th scope="col">95% interval</th><th scope="col">Noise</th><th scope="col">Limit</th></tr></thead>
+  <tbody><tr><th scope="row" data-label="Metric">Elapsed time</th><td data-label="Verdict"><span class="pill inconclusive">Uncertain</span></td><td data-label="Before">378.0 ms</td><td data-label="After">428.7 ms</td><td data-label="Change">+13.4%</td><td data-label="95% interval">+12.2% to +15.4%</td><td data-label="Noise">2.1%</td><td data-label="Limit">+15.0%</td></tr><tr><th scope="row" data-label="Metric">Peak commitment</th><td data-label="Verdict"><span class="pill regression">Over limit</span></td><td data-label="Before">24.4 MiB</td><td data-label="After">99.3 MiB</td><td data-label="Change">+306.7%</td><td data-label="95% interval">+301.2% to +308.8%</td><td data-label="Noise">1.2%</td><td data-label="Limit">+20.0%</td></tr><tr><th scope="row" data-label="Metric">CPU time</th><td data-label="Verdict"><span class="pill inconclusive">Uncertain</span></td><td data-label="Before">515.6 ms</td><td data-label="After">687.5 ms</td><td data-label="Change">+33.3%</td><td data-label="95% interval">+10.7% to +51.7%</td><td data-label="Noise">19.4%</td><td data-label="Limit">+25.0%</td></tr></tbody></table></div><div class="data" role="region" aria-label="Round B · Create loggers · Over limit" tabindex="0"><table><caption>Round B · Create loggers · Over limit</caption>
+  <thead><tr><th scope="col">Metric</th><th scope="col">Verdict</th><th scope="col">Before</th><th scope="col">After</th><th scope="col">Change</th><th scope="col">95% interval</th><th scope="col">Noise</th><th scope="col">Limit</th></tr></thead>
+  <tbody><tr><th scope="row" data-label="Metric">Elapsed time</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">380.4 ms</td><td data-label="After">425.7 ms</td><td data-label="Change">+11.9%</td><td data-label="95% interval">+10.4% to +14.2%</td><td data-label="Noise">1.5%</td><td data-label="Limit">+15.0%</td></tr><tr><th scope="row" data-label="Metric">Peak commitment</th><td data-label="Verdict"><span class="pill regression">Over limit</span></td><td data-label="Before">24.4 MiB</td><td data-label="After">99.0 MiB</td><td data-label="Change">+305.4%</td><td data-label="95% interval">+299.9% to +309.4%</td><td data-label="Noise">1.0%</td><td data-label="Limit">+20.0%</td></tr><tr><th scope="row" data-label="Metric">CPU time</th><td data-label="Verdict"><span class="pill regression">Over limit</span></td><td data-label="Before">484.4 ms</td><td data-label="After">687.5 ms</td><td data-label="Change">+41.9%</td><td data-label="95% interval">+31.3% to +76.0%</td><td data-label="Noise">20.0%</td><td data-label="Limit">+25.0%</td></tr></tbody></table></div></details><details><summary>debug #740 · Create loggers</summary>
+ <p id="debug-740">The later revision changes how enabled status is tracked. The retention probe measures 4,096 disabled loggers after collection. The snapshots span the two commits containing the fix.</p>
+ <p class="note">Upstream <a class="ref" href="https://github.com/debug-js/debug/pull/740">debug #740</a> · <a href="https://github.com/debug-js/debug/commit/27152cad248df54217a14c072e7be1cd16da5f6d">27152cad24</a> → <a href="https://github.com/debug-js/debug/commit/e2d3bc9e428bdd45adb8d6e7f8ab543bee54d9a6">e2d3bc9e42</a></p><p class="note"><strong>Round A</strong> · Uncertain. </p><p class="note"><strong>Round B</strong> · Uncertain. </p>
+ <div class="data" role="region" aria-label="Round A · Create loggers · Uncertain" tabindex="0"><table><caption>Round A · Create loggers · Uncertain</caption>
+  <thead><tr><th scope="col">Metric</th><th scope="col">Verdict</th><th scope="col">Before</th><th scope="col">After</th><th scope="col">Change</th><th scope="col">95% interval</th><th scope="col">Noise</th><th scope="col">Limit</th></tr></thead>
+  <tbody><tr><th scope="row" data-label="Metric">Elapsed time</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">196.5 ms</td><td data-label="After">201.9 ms</td><td data-label="Change">+2.7%</td><td data-label="95% interval">−1.8% to +5.9%</td><td data-label="Noise">3.5%</td><td data-label="Limit">+15.0%</td></tr><tr><th scope="row" data-label="Metric">Peak commitment</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">57.3 MiB</td><td data-label="After">44.4 MiB</td><td data-label="Change">−22.4%</td><td data-label="95% interval">−23.6% to −22.0%</td><td data-label="Noise">2.1%</td><td data-label="Limit">+20.0%</td></tr><tr><th scope="row" data-label="Metric">CPU time</th><td data-label="Verdict"><span class="pill inconclusive">Uncertain</span></td><td data-label="Before">421.9 ms</td><td data-label="After">328.1 ms</td><td data-label="Change">−22.2%</td><td data-label="95% interval">−35.5% to −4.0%</td><td data-label="Noise">30.0%</td><td data-label="Limit">+25.0%</td></tr></tbody></table></div><div class="data" role="region" aria-label="Round B · Create loggers · Uncertain" tabindex="0"><table><caption>Round B · Create loggers · Uncertain</caption>
+  <thead><tr><th scope="col">Metric</th><th scope="col">Verdict</th><th scope="col">Before</th><th scope="col">After</th><th scope="col">Change</th><th scope="col">95% interval</th><th scope="col">Noise</th><th scope="col">Limit</th></tr></thead>
+  <tbody><tr><th scope="row" data-label="Metric">Elapsed time</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">197.5 ms</td><td data-label="After">203.4 ms</td><td data-label="Change">+3.0%</td><td data-label="95% interval">−0.6% to +4.8%</td><td data-label="Noise">3.3%</td><td data-label="Limit">+15.0%</td></tr><tr><th scope="row" data-label="Metric">Peak commitment</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">57.5 MiB</td><td data-label="After">44.4 MiB</td><td data-label="Change">−22.9%</td><td data-label="95% interval">−23.3% to −21.9%</td><td data-label="Noise">1.7%</td><td data-label="Limit">+20.0%</td></tr><tr><th scope="row" data-label="Metric">CPU time</th><td data-label="Verdict"><span class="pill inconclusive">Uncertain</span></td><td data-label="Before">453.1 ms</td><td data-label="After">296.9 ms</td><td data-label="Change">−34.5%</td><td data-label="95% interval">−44.1% to −17.4%</td><td data-label="Noise">26.1%</td><td data-label="Limit">+25.0%</td></tr></tbody></table></div></details><details><summary>VS Code #339459 · Format progress text</summary>
+ <p id="vscode">The upstream maintainers changed notebook output formatting. We compare the two functions that handle backspace and carriage return on 2,048 progress lines. This run covers decoded text only.</p>
+ <p class="note">Upstream <a class="ref" href="https://github.com/microsoft/vscode/pull/339459">VS Code #339459</a> · <a href="https://github.com/microsoft/vscode/commit/bb42e51de924404d1562cdfab8794778cfdae158">bb42e51de9</a> → <a href="https://github.com/microsoft/vscode/commit/fb42911882f3dcd0abfb6a19955493dd8e0f8a73">fb42911882</a></p><p class="note"><strong>Round A</strong> · Passed. </p><p class="note"><strong>Round B</strong> · Passed. </p>
+ <div class="data" role="region" aria-label="Round A · Format progress text · Passed" tabindex="0"><table><caption>Round A · Format progress text · Passed</caption>
+  <thead><tr><th scope="col">Metric</th><th scope="col">Verdict</th><th scope="col">Before</th><th scope="col">After</th><th scope="col">Change</th><th scope="col">95% interval</th><th scope="col">Noise</th><th scope="col">Limit</th></tr></thead>
+  <tbody><tr><th scope="row" data-label="Metric">Elapsed time</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">991.1 ms</td><td data-label="After">102.2 ms</td><td data-label="Change">−89.7%</td><td data-label="95% interval">−90.0% to −89.3%</td><td data-label="Noise">1.7%</td><td data-label="Limit">+15.0%</td></tr><tr><th scope="row" data-label="Metric">Peak commitment</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">92.2 MiB</td><td data-label="After">34.9 MiB</td><td data-label="Change">−62.1%</td><td data-label="95% interval">−62.4% to −61.9%</td><td data-label="Noise">0.9%</td><td data-label="Limit">+20.0%</td></tr><tr><th scope="row" data-label="Metric">CPU time</th><td data-label="Verdict"><span class="pill measured">Recorded only</span></td><td data-label="Before">1.016 s</td><td data-label="After">93.8 ms</td><td data-label="Change">−90.8%</td><td data-label="95% interval">−90.9% to −85.7%</td><td data-label="Noise">4.8%</td><td data-label="Limit">—</td></tr></tbody></table></div><div class="data" role="region" aria-label="Round B · Format progress text · Passed" tabindex="0"><table><caption>Round B · Format progress text · Passed</caption>
+  <thead><tr><th scope="col">Metric</th><th scope="col">Verdict</th><th scope="col">Before</th><th scope="col">After</th><th scope="col">Change</th><th scope="col">95% interval</th><th scope="col">Noise</th><th scope="col">Limit</th></tr></thead>
+  <tbody><tr><th scope="row" data-label="Metric">Elapsed time</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">995.5 ms</td><td data-label="After">100.5 ms</td><td data-label="Change">−89.9%</td><td data-label="95% interval">−90.0% to −89.7%</td><td data-label="Noise">0.8%</td><td data-label="Limit">+15.0%</td></tr><tr><th scope="row" data-label="Metric">Peak commitment</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">92.6 MiB</td><td data-label="After">34.9 MiB</td><td data-label="Change">−62.3%</td><td data-label="95% interval">−62.8% to −61.9%</td><td data-label="Noise">1.1%</td><td data-label="Limit">+20.0%</td></tr><tr><th scope="row" data-label="Metric">CPU time</th><td data-label="Verdict"><span class="pill measured">Recorded only</span></td><td data-label="Before">1.016 s</td><td data-label="After">93.8 ms</td><td data-label="Change">−90.8%</td><td data-label="95% interval">−91.0% to −89.2%</td><td data-label="Noise">4.5%</td><td data-label="Limit">—</td></tr></tbody></table></div></details><details><summary>All unchanged workloads</summary><div class="data" role="region" aria-label="Only a review note changed" tabindex="0"><table><caption>Only a review note changed</caption>
+  <thead><tr><th scope="col">Snapshot</th><th scope="col">Workload</th><th scope="col">A</th><th scope="col">B</th></tr></thead>
+  <tbody><tr><th scope="row" data-label="Snapshot">Zod #6519</th><td data-label="Workload">Keep 768 failures</td><td data-label="A"><span class="pill pass">Passed</span></td><td data-label="B"><span class="pill pass">Passed</span></td></tr><tr><th scope="row" data-label="Snapshot">Zod #6519</th><td data-label="Workload">Read success only</td><td data-label="A"><span class="pill pass">Passed</span></td><td data-label="B"><span class="pill pass">Passed</span></td></tr><tr><th scope="row" data-label="Snapshot">Zod #6519</th><td data-label="Workload">Read error details</td><td data-label="A"><span class="pill pass">Passed</span></td><td data-label="B"><span class="pill pass">Passed</span></td></tr><tr><th scope="row" data-label="Snapshot">Zod #6543</th><td data-label="Workload">Keep 768 failures</td><td data-label="A"><span class="pill pass">Passed</span></td><td data-label="B"><span class="pill pass">Passed</span></td></tr><tr><th scope="row" data-label="Snapshot">Zod #6543</th><td data-label="Workload">Read success only</td><td data-label="A"><span class="pill pass">Passed</span></td><td data-label="B"><span class="pill pass">Passed</span></td></tr><tr><th scope="row" data-label="Snapshot">Zod #6543</th><td data-label="Workload">Read error details</td><td data-label="A"><span class="pill pass">Passed</span></td><td data-label="B"><span class="pill pass">Passed</span></td></tr><tr><th scope="row" data-label="Snapshot">Next.js #68743</th><td data-label="Workload">Update 32 files</td><td data-label="A"><span class="pill pass">Passed</span></td><td data-label="B"><span class="pill pass">Passed</span></td></tr><tr><th scope="row" data-label="Snapshot">Next.js #90625</th><td data-label="Workload">Update 32 files</td><td data-label="A"><span class="pill pass">Passed</span></td><td data-label="B"><span class="pill pass">Passed</span></td></tr><tr><th scope="row" data-label="Snapshot">debug #440</th><td data-label="Workload">Create loggers</td><td data-label="A"><span class="pill pass">Passed</span></td><td data-label="B"><span class="pill pass">Passed</span></td></tr><tr><th scope="row" data-label="Snapshot">debug #740</th><td data-label="Workload">Create loggers</td><td data-label="A"><span class="pill inconclusive">Uncertain</span></td><td data-label="B"><span class="pill inconclusive">Uncertain</span></td></tr><tr><th scope="row" data-label="Snapshot">VS Code #339459</th><td data-label="Workload">Format progress text</td><td data-label="A"><span class="pill pass">Passed</span></td><td data-label="B"><span class="pill pass">Passed</span></td></tr></tbody></table></div></details><details><summary>Control readings · Round A</summary><div class="data" role="region" aria-label="Zod #6519 · control A · Keep 768 failures · Passed" tabindex="0"><table><caption>Zod #6519 · control A · Keep 768 failures · Passed</caption>
+  <thead><tr><th scope="col">Metric</th><th scope="col">Verdict</th><th scope="col">Before</th><th scope="col">After</th><th scope="col">Change</th><th scope="col">95% interval</th><th scope="col">Noise</th><th scope="col">Limit</th></tr></thead>
+  <tbody><tr><th scope="row" data-label="Metric">Elapsed time</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">252.0 ms</td><td data-label="After">244.3 ms</td><td data-label="Change">−3.1%</td><td data-label="95% interval">−11.3% to +5.0%</td><td data-label="Noise">11.9%</td><td data-label="Limit">+15.0%</td></tr><tr><th scope="row" data-label="Metric">Peak commitment</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">36.0 MiB</td><td data-label="After">35.6 MiB</td><td data-label="Change">−1.1%</td><td data-label="95% interval">−2.0% to +0.2%</td><td data-label="Noise">2.0%</td><td data-label="Limit">+20.0%</td></tr><tr><th scope="row" data-label="Metric">CPU time</th><td data-label="Verdict"><span class="pill measured">Recorded only</span></td><td data-label="Before">312.5 ms</td><td data-label="After">296.9 ms</td><td data-label="Change">−5.0%</td><td data-label="95% interval">−19.0% to +20.0%</td><td data-label="Noise">25.0%</td><td data-label="Limit">—</td></tr></tbody></table></div><div class="data" role="region" aria-label="Zod #6519 · control A · Read success only · Passed" tabindex="0"><table><caption>Zod #6519 · control A · Read success only · Passed</caption>
+  <thead><tr><th scope="col">Metric</th><th scope="col">Verdict</th><th scope="col">Before</th><th scope="col">After</th><th scope="col">Change</th><th scope="col">95% interval</th><th scope="col">Noise</th><th scope="col">Limit</th></tr></thead>
+  <tbody><tr><th scope="row" data-label="Metric">Elapsed time</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">577.0 ms</td><td data-label="After">580.6 ms</td><td data-label="Change">+0.6%</td><td data-label="95% interval">−11.6% to +3.1%</td><td data-label="Noise">10.9%</td><td data-label="Limit">+15.0%</td></tr><tr><th scope="row" data-label="Metric">Peak commitment</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">34.4 MiB</td><td data-label="After">34.5 MiB</td><td data-label="Change">+0.3%</td><td data-label="95% interval">−1.5% to +1.3%</td><td data-label="Noise">1.4%</td><td data-label="Limit">+20.0%</td></tr><tr><th scope="row" data-label="Metric">CPU time</th><td data-label="Verdict"><span class="pill measured">Recorded only</span></td><td data-label="Before">593.8 ms</td><td data-label="After">578.1 ms</td><td data-label="Change">−2.6%</td><td data-label="95% interval">−11.9% to +2.8%</td><td data-label="Noise">11.1%</td><td data-label="Limit">—</td></tr></tbody></table></div><div class="data" role="region" aria-label="Zod #6519 · control A · Read error details · Passed" tabindex="0"><table><caption>Zod #6519 · control A · Read error details · Passed</caption>
+  <thead><tr><th scope="col">Metric</th><th scope="col">Verdict</th><th scope="col">Before</th><th scope="col">After</th><th scope="col">Change</th><th scope="col">95% interval</th><th scope="col">Noise</th><th scope="col">Limit</th></tr></thead>
+  <tbody><tr><th scope="row" data-label="Metric">Elapsed time</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">593.4 ms</td><td data-label="After">603.1 ms</td><td data-label="Change">+1.6%</td><td data-label="95% interval">−4.9% to +6.2%</td><td data-label="Noise">6.3%</td><td data-label="Limit">+15.0%</td></tr><tr><th scope="row" data-label="Metric">Peak commitment</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">35.4 MiB</td><td data-label="After">35.0 MiB</td><td data-label="Change">−1.1%</td><td data-label="95% interval">−1.4% to +0.2%</td><td data-label="Noise">1.1%</td><td data-label="Limit">+20.0%</td></tr><tr><th scope="row" data-label="Metric">CPU time</th><td data-label="Verdict"><span class="pill measured">Recorded only</span></td><td data-label="Before">593.8 ms</td><td data-label="After">640.6 ms</td><td data-label="Change">+7.9%</td><td data-label="95% interval">−5.0% to +16.2%</td><td data-label="Noise">11.9%</td><td data-label="Limit">—</td></tr></tbody></table></div><div class="data" role="region" aria-label="Zod #6543 · control A · Keep 768 failures · Passed" tabindex="0"><table><caption>Zod #6543 · control A · Keep 768 failures · Passed</caption>
+  <thead><tr><th scope="col">Metric</th><th scope="col">Verdict</th><th scope="col">Before</th><th scope="col">After</th><th scope="col">Change</th><th scope="col">95% interval</th><th scope="col">Noise</th><th scope="col">Limit</th></tr></thead>
+  <tbody><tr><th scope="row" data-label="Metric">Elapsed time</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">293.1 ms</td><td data-label="After">293.5 ms</td><td data-label="Change">+0.1%</td><td data-label="95% interval">−4.5% to +1.2%</td><td data-label="Noise">4.5%</td><td data-label="Limit">+15.0%</td></tr><tr><th scope="row" data-label="Metric">Peak commitment</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">182.1 MiB</td><td data-label="After">182.2 MiB</td><td data-label="Change">+0.1%</td><td data-label="95% interval">−0.1% to +0.2%</td><td data-label="Noise">0.5%</td><td data-label="Limit">+20.0%</td></tr><tr><th scope="row" data-label="Metric">CPU time</th><td data-label="Verdict"><span class="pill measured">Recorded only</span></td><td data-label="Before">531.3 ms</td><td data-label="After">546.9 ms</td><td data-label="Change">+2.9%</td><td data-label="95% interval">−18.9% to +34.6%</td><td data-label="Noise">32.1%</td><td data-label="Limit">—</td></tr></tbody></table></div><div class="data" role="region" aria-label="Zod #6543 · control A · Read success only · Passed" tabindex="0"><table><caption>Zod #6543 · control A · Read success only · Passed</caption>
+  <thead><tr><th scope="col">Metric</th><th scope="col">Verdict</th><th scope="col">Before</th><th scope="col">After</th><th scope="col">Change</th><th scope="col">95% interval</th><th scope="col">Noise</th><th scope="col">Limit</th></tr></thead>
+  <tbody><tr><th scope="row" data-label="Metric">Elapsed time</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">308.8 ms</td><td data-label="After">314.5 ms</td><td data-label="Change">+1.8%</td><td data-label="95% interval">−2.3% to +4.1%</td><td data-label="Noise">3.5%</td><td data-label="Limit">+15.0%</td></tr><tr><th scope="row" data-label="Metric">Peak commitment</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">151.4 MiB</td><td data-label="After">151.3 MiB</td><td data-label="Change">−0.1%</td><td data-label="95% interval">−0.5% to +0.4%</td><td data-label="Noise">0.5%</td><td data-label="Limit">+20.0%</td></tr><tr><th scope="row" data-label="Metric">CPU time</th><td data-label="Verdict"><span class="pill measured">Recorded only</span></td><td data-label="Before">468.8 ms</td><td data-label="After">500.0 ms</td><td data-label="Change">+6.7%</td><td data-label="95% interval">−26.5% to +55.6%</td><td data-label="Noise">39.1%</td><td data-label="Limit">—</td></tr></tbody></table></div><div class="data" role="region" aria-label="Zod #6543 · control A · Read error details · Passed" tabindex="0"><table><caption>Zod #6543 · control A · Read error details · Passed</caption>
+  <thead><tr><th scope="col">Metric</th><th scope="col">Verdict</th><th scope="col">Before</th><th scope="col">After</th><th scope="col">Change</th><th scope="col">95% interval</th><th scope="col">Noise</th><th scope="col">Limit</th></tr></thead>
+  <tbody><tr><th scope="row" data-label="Metric">Elapsed time</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">805.9 ms</td><td data-label="After">801.9 ms</td><td data-label="Change">−0.5%</td><td data-label="95% interval">−2.2% to +2.0%</td><td data-label="Noise">3.0%</td><td data-label="Limit">+15.0%</td></tr><tr><th scope="row" data-label="Metric">Peak commitment</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">158.9 MiB</td><td data-label="After">157.8 MiB</td><td data-label="Change">−0.7%</td><td data-label="95% interval">−3.3% to 0.0%</td><td data-label="Noise">3.1%</td><td data-label="Limit">+20.0%</td></tr><tr><th scope="row" data-label="Metric">CPU time</th><td data-label="Verdict"><span class="pill measured">Recorded only</span></td><td data-label="Before">1.297 s</td><td data-label="After">1.313 s</td><td data-label="Change">+1.2%</td><td data-label="95% interval">−6.0% to +12.0%</td><td data-label="Noise">14.8%</td><td data-label="Limit">—</td></tr></tbody></table></div><div class="data" role="region" aria-label="Next.js #68743 · control A · Update 32 files · Passed" tabindex="0"><table><caption>Next.js #68743 · control A · Update 32 files · Passed</caption>
+  <thead><tr><th scope="col">Metric</th><th scope="col">Verdict</th><th scope="col">Before</th><th scope="col">After</th><th scope="col">Change</th><th scope="col">95% interval</th><th scope="col">Noise</th><th scope="col">Limit</th></tr></thead>
+  <tbody><tr><th scope="row" data-label="Metric">Elapsed time</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">212.7 ms</td><td data-label="After">211.0 ms</td><td data-label="Change">−0.8%</td><td data-label="95% interval">−5.5% to +4.6%</td><td data-label="Noise">5.8%</td><td data-label="Limit">+15.0%</td></tr><tr><th scope="row" data-label="Metric">Peak commitment</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">67.3 MiB</td><td data-label="After">67.1 MiB</td><td data-label="Change">−0.3%</td><td data-label="95% interval">−2.0% to +0.2%</td><td data-label="Noise">2.6%</td><td data-label="Limit">+20.0%</td></tr><tr><th scope="row" data-label="Metric">CPU time</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">265.6 ms</td><td data-label="After">281.3 ms</td><td data-label="Change">+5.9%</td><td data-label="95% interval">−5.6% to +25.0%</td><td data-label="Noise">19.0%</td><td data-label="Limit">+25.0%</td></tr></tbody></table></div><div class="data" role="region" aria-label="Next.js #90625 · control A · Update 32 files · Passed" tabindex="0"><table><caption>Next.js #90625 · control A · Update 32 files · Passed</caption>
+  <thead><tr><th scope="col">Metric</th><th scope="col">Verdict</th><th scope="col">Before</th><th scope="col">After</th><th scope="col">Change</th><th scope="col">95% interval</th><th scope="col">Noise</th><th scope="col">Limit</th></tr></thead>
+  <tbody><tr><th scope="row" data-label="Metric">Elapsed time</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">557.7 ms</td><td data-label="After">557.2 ms</td><td data-label="Change">−0.1%</td><td data-label="95% interval">−2.0% to +1.6%</td><td data-label="Noise">2.4%</td><td data-label="Limit">+15.0%</td></tr><tr><th scope="row" data-label="Metric">Peak commitment</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">92.3 MiB</td><td data-label="After">91.5 MiB</td><td data-label="Change">−0.9%</td><td data-label="95% interval">−5.2% to +4.7%</td><td data-label="Noise">5.6%</td><td data-label="Limit">+20.0%</td></tr><tr><th scope="row" data-label="Metric">CPU time</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">656.3 ms</td><td data-label="After">656.3 ms</td><td data-label="Change">0.0%</td><td data-label="95% interval">−9.5% to +9.5%</td><td data-label="Noise">10.5%</td><td data-label="Limit">+25.0%</td></tr></tbody></table></div><div class="data" role="region" aria-label="debug #440 · control A · Create loggers · Passed" tabindex="0"><table><caption>debug #440 · control A · Create loggers · Passed</caption>
+  <thead><tr><th scope="col">Metric</th><th scope="col">Verdict</th><th scope="col">Before</th><th scope="col">After</th><th scope="col">Change</th><th scope="col">95% interval</th><th scope="col">Noise</th><th scope="col">Limit</th></tr></thead>
+  <tbody><tr><th scope="row" data-label="Metric">Elapsed time</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">379.5 ms</td><td data-label="After">376.9 ms</td><td data-label="Change">−0.7%</td><td data-label="95% interval">−3.2% to +0.6%</td><td data-label="Noise">3.1%</td><td data-label="Limit">+15.0%</td></tr><tr><th scope="row" data-label="Metric">Peak commitment</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">24.4 MiB</td><td data-label="After">24.4 MiB</td><td data-label="Change">−0.2%</td><td data-label="95% interval">−0.7% to +1.2%</td><td data-label="Noise">1.4%</td><td data-label="Limit">+20.0%</td></tr><tr><th scope="row" data-label="Metric">CPU time</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">515.6 ms</td><td data-label="After">484.4 ms</td><td data-label="Change">−6.1%</td><td data-label="95% interval">−27.8% to +21.4%</td><td data-label="Noise">18.8%</td><td data-label="Limit">+25.0%</td></tr></tbody></table></div><div class="data" role="region" aria-label="debug #740 · control A · Create loggers · Uncertain" tabindex="0"><table><caption>debug #740 · control A · Create loggers · Uncertain</caption>
+  <thead><tr><th scope="col">Metric</th><th scope="col">Verdict</th><th scope="col">Before</th><th scope="col">After</th><th scope="col">Change</th><th scope="col">95% interval</th><th scope="col">Noise</th><th scope="col">Limit</th></tr></thead>
+  <tbody><tr><th scope="row" data-label="Metric">Elapsed time</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">201.4 ms</td><td data-label="After">196.8 ms</td><td data-label="Change">−2.2%</td><td data-label="95% interval">−4.5% to +4.1%</td><td data-label="Noise">4.9%</td><td data-label="Limit">+15.0%</td></tr><tr><th scope="row" data-label="Metric">Peak commitment</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">57.4 MiB</td><td data-label="After">57.8 MiB</td><td data-label="Change">+0.6%</td><td data-label="95% interval">−0.6% to +0.9%</td><td data-label="Noise">1.6%</td><td data-label="Limit">+20.0%</td></tr><tr><th scope="row" data-label="Metric">CPU time</th><td data-label="Verdict"><span class="pill inconclusive">Uncertain</span></td><td data-label="Before">390.6 ms</td><td data-label="After">406.3 ms</td><td data-label="Change">+4.0%</td><td data-label="95% interval">−14.3% to +29.2%</td><td data-label="Noise">23.8%</td><td data-label="Limit">+25.0%</td></tr></tbody></table></div><div class="data" role="region" aria-label="VS Code #339459 · control A · Format progress text · Passed" tabindex="0"><table><caption>VS Code #339459 · control A · Format progress text · Passed</caption>
+  <thead><tr><th scope="col">Metric</th><th scope="col">Verdict</th><th scope="col">Before</th><th scope="col">After</th><th scope="col">Change</th><th scope="col">95% interval</th><th scope="col">Noise</th><th scope="col">Limit</th></tr></thead>
+  <tbody><tr><th scope="row" data-label="Metric">Elapsed time</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">994.5 ms</td><td data-label="After">990.7 ms</td><td data-label="Change">−0.4%</td><td data-label="95% interval">−2.4% to +0.1%</td><td data-label="Noise">2.6%</td><td data-label="Limit">+15.0%</td></tr><tr><th scope="row" data-label="Metric">Peak commitment</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">92.8 MiB</td><td data-label="After">92.5 MiB</td><td data-label="Change">−0.4%</td><td data-label="95% interval">−7.0% to +0.6%</td><td data-label="Noise">7.7%</td><td data-label="Limit">+20.0%</td></tr><tr><th scope="row" data-label="Metric">CPU time</th><td data-label="Verdict"><span class="pill measured">Recorded only</span></td><td data-label="Before">1.016 s</td><td data-label="After">1.047 s</td><td data-label="Change">+3.1%</td><td data-label="95% interval">−3.0% to +4.6%</td><td data-label="Noise">4.8%</td><td data-label="Limit">—</td></tr></tbody></table></div></details><details><summary>Control readings · Round B</summary><div class="data" role="region" aria-label="Zod #6519 · control B · Keep 768 failures · Passed" tabindex="0"><table><caption>Zod #6519 · control B · Keep 768 failures · Passed</caption>
+  <thead><tr><th scope="col">Metric</th><th scope="col">Verdict</th><th scope="col">Before</th><th scope="col">After</th><th scope="col">Change</th><th scope="col">95% interval</th><th scope="col">Noise</th><th scope="col">Limit</th></tr></thead>
+  <tbody><tr><th scope="row" data-label="Metric">Elapsed time</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">210.0 ms</td><td data-label="After">210.1 ms</td><td data-label="Change">+0.1%</td><td data-label="95% interval">−0.6% to +1.6%</td><td data-label="Noise">2.4%</td><td data-label="Limit">+15.0%</td></tr><tr><th scope="row" data-label="Metric">Peak commitment</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">35.5 MiB</td><td data-label="After">35.5 MiB</td><td data-label="Change">0.0%</td><td data-label="95% interval">−0.9% to +1.2%</td><td data-label="Noise">1.2%</td><td data-label="Limit">+20.0%</td></tr><tr><th scope="row" data-label="Metric">CPU time</th><td data-label="Verdict"><span class="pill measured">Recorded only</span></td><td data-label="Before">218.8 ms</td><td data-label="After">218.8 ms</td><td data-label="Change">0.0%</td><td data-label="95% interval">−23.5% to +38.5%</td><td data-label="Noise">38.1%</td><td data-label="Limit">—</td></tr></tbody></table></div><div class="data" role="region" aria-label="Zod #6519 · control B · Read success only · Passed" tabindex="0"><table><caption>Zod #6519 · control B · Read success only · Passed</caption>
+  <thead><tr><th scope="col">Metric</th><th scope="col">Verdict</th><th scope="col">Before</th><th scope="col">After</th><th scope="col">Change</th><th scope="col">95% interval</th><th scope="col">Noise</th><th scope="col">Limit</th></tr></thead>
+  <tbody><tr><th scope="row" data-label="Metric">Elapsed time</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">558.1 ms</td><td data-label="After">557.9 ms</td><td data-label="Change">0.0%</td><td data-label="95% interval">−2.4% to +2.3%</td><td data-label="Noise">2.3%</td><td data-label="Limit">+15.0%</td></tr><tr><th scope="row" data-label="Metric">Peak commitment</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">34.3 MiB</td><td data-label="After">34.4 MiB</td><td data-label="Change">+0.4%</td><td data-label="95% interval">−0.5% to +2.0%</td><td data-label="Noise">1.7%</td><td data-label="Limit">+20.0%</td></tr><tr><th scope="row" data-label="Metric">CPU time</th><td data-label="Verdict"><span class="pill measured">Recorded only</span></td><td data-label="Before">609.4 ms</td><td data-label="After">562.5 ms</td><td data-label="Change">−7.7%</td><td data-label="95% interval">−12.8% to 0.0%</td><td data-label="Noise">11.4%</td><td data-label="Limit">—</td></tr></tbody></table></div><div class="data" role="region" aria-label="Zod #6519 · control B · Read error details · Passed" tabindex="0"><table><caption>Zod #6519 · control B · Read error details · Passed</caption>
+  <thead><tr><th scope="col">Metric</th><th scope="col">Verdict</th><th scope="col">Before</th><th scope="col">After</th><th scope="col">Change</th><th scope="col">95% interval</th><th scope="col">Noise</th><th scope="col">Limit</th></tr></thead>
+  <tbody><tr><th scope="row" data-label="Metric">Elapsed time</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">574.0 ms</td><td data-label="After">563.4 ms</td><td data-label="Change">−1.8%</td><td data-label="95% interval">−3.3% to +0.4%</td><td data-label="Noise">3.9%</td><td data-label="Limit">+15.0%</td></tr><tr><th scope="row" data-label="Metric">Peak commitment</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">35.0 MiB</td><td data-label="After">35.2 MiB</td><td data-label="Change">+0.5%</td><td data-label="95% interval">−0.6% to +1.7%</td><td data-label="Noise">2.9%</td><td data-label="Limit">+20.0%</td></tr><tr><th scope="row" data-label="Metric">CPU time</th><td data-label="Verdict"><span class="pill measured">Recorded only</span></td><td data-label="Before">578.1 ms</td><td data-label="After">562.5 ms</td><td data-label="Change">−2.7%</td><td data-label="95% interval">−12.8% to +17.1%</td><td data-label="Noise">12.9%</td><td data-label="Limit">—</td></tr></tbody></table></div><div class="data" role="region" aria-label="Zod #6543 · control B · Keep 768 failures · Passed" tabindex="0"><table><caption>Zod #6543 · control B · Keep 768 failures · Passed</caption>
+  <thead><tr><th scope="col">Metric</th><th scope="col">Verdict</th><th scope="col">Before</th><th scope="col">After</th><th scope="col">Change</th><th scope="col">95% interval</th><th scope="col">Noise</th><th scope="col">Limit</th></tr></thead>
+  <tbody><tr><th scope="row" data-label="Metric">Elapsed time</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">288.9 ms</td><td data-label="After">290.4 ms</td><td data-label="Change">+0.5%</td><td data-label="95% interval">−1.7% to +1.8%</td><td data-label="Noise">2.6%</td><td data-label="Limit">+15.0%</td></tr><tr><th scope="row" data-label="Metric">Peak commitment</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">182.2 MiB</td><td data-label="After">182.0 MiB</td><td data-label="Change">−0.2%</td><td data-label="95% interval">−0.3% to +0.2%</td><td data-label="Noise">0.5%</td><td data-label="Limit">+20.0%</td></tr><tr><th scope="row" data-label="Metric">CPU time</th><td data-label="Verdict"><span class="pill measured">Recorded only</span></td><td data-label="Before">484.4 ms</td><td data-label="After">484.4 ms</td><td data-label="Change">0.0%</td><td data-label="95% interval">−12.1% to +16.7%</td><td data-label="Noise">21.4%</td><td data-label="Limit">—</td></tr></tbody></table></div><div class="data" role="region" aria-label="Zod #6543 · control B · Read success only · Passed" tabindex="0"><table><caption>Zod #6543 · control B · Read success only · Passed</caption>
+  <thead><tr><th scope="col">Metric</th><th scope="col">Verdict</th><th scope="col">Before</th><th scope="col">After</th><th scope="col">Change</th><th scope="col">95% interval</th><th scope="col">Noise</th><th scope="col">Limit</th></tr></thead>
+  <tbody><tr><th scope="row" data-label="Metric">Elapsed time</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">310.5 ms</td><td data-label="After">311.1 ms</td><td data-label="Change">+0.2%</td><td data-label="95% interval">−3.1% to +2.9%</td><td data-label="Noise">3.6%</td><td data-label="Limit">+15.0%</td></tr><tr><th scope="row" data-label="Metric">Peak commitment</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">151.1 MiB</td><td data-label="After">151.8 MiB</td><td data-label="Change">+0.5%</td><td data-label="95% interval">+0.1% to +0.8%</td><td data-label="Noise">0.8%</td><td data-label="Limit">+20.0%</td></tr><tr><th scope="row" data-label="Metric">CPU time</th><td data-label="Verdict"><span class="pill measured">Recorded only</span></td><td data-label="Before">515.6 ms</td><td data-label="After">562.5 ms</td><td data-label="Change">+9.1%</td><td data-label="95% interval">−19.4% to +34.5%</td><td data-label="Noise">58.3%</td><td data-label="Limit">—</td></tr></tbody></table></div><div class="data" role="region" aria-label="Zod #6543 · control B · Read error details · Passed" tabindex="0"><table><caption>Zod #6543 · control B · Read error details · Passed</caption>
+  <thead><tr><th scope="col">Metric</th><th scope="col">Verdict</th><th scope="col">Before</th><th scope="col">After</th><th scope="col">Change</th><th scope="col">95% interval</th><th scope="col">Noise</th><th scope="col">Limit</th></tr></thead>
+  <tbody><tr><th scope="row" data-label="Metric">Elapsed time</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">799.5 ms</td><td data-label="After">799.0 ms</td><td data-label="Change">−0.1%</td><td data-label="95% interval">−3.6% to +1.9%</td><td data-label="Noise">3.0%</td><td data-label="Limit">+15.0%</td></tr><tr><th scope="row" data-label="Metric">Peak commitment</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">157.5 MiB</td><td data-label="After">158.2 MiB</td><td data-label="Change">+0.4%</td><td data-label="95% interval">0.0% to +3.6%</td><td data-label="Noise">3.2%</td><td data-label="Limit">+20.0%</td></tr><tr><th scope="row" data-label="Metric">CPU time</th><td data-label="Verdict"><span class="pill measured">Recorded only</span></td><td data-label="Before">1.391 s</td><td data-label="After">1.234 s</td><td data-label="Change">−11.2%</td><td data-label="95% interval">−20.0% to +7.5%</td><td data-label="Noise">34.8%</td><td data-label="Limit">—</td></tr></tbody></table></div><div class="data" role="region" aria-label="Next.js #68743 · control B · Update 32 files · Passed" tabindex="0"><table><caption>Next.js #68743 · control B · Update 32 files · Passed</caption>
+  <thead><tr><th scope="col">Metric</th><th scope="col">Verdict</th><th scope="col">Before</th><th scope="col">After</th><th scope="col">Change</th><th scope="col">95% interval</th><th scope="col">Noise</th><th scope="col">Limit</th></tr></thead>
+  <tbody><tr><th scope="row" data-label="Metric">Elapsed time</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">210.3 ms</td><td data-label="After">212.4 ms</td><td data-label="Change">+1.0%</td><td data-label="95% interval">−1.6% to +2.2%</td><td data-label="Noise">2.1%</td><td data-label="Limit">+15.0%</td></tr><tr><th scope="row" data-label="Metric">Peak commitment</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">67.8 MiB</td><td data-label="After">67.3 MiB</td><td data-label="Change">−0.7%</td><td data-label="95% interval">−2.7% to +1.2%</td><td data-label="Noise">2.7%</td><td data-label="Limit">+20.0%</td></tr><tr><th scope="row" data-label="Metric">CPU time</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">281.3 ms</td><td data-label="After">250.0 ms</td><td data-label="Change">−11.1%</td><td data-label="95% interval">−21.1% to +5.9%</td><td data-label="Noise">18.8%</td><td data-label="Limit">+25.0%</td></tr></tbody></table></div><div class="data" role="region" aria-label="Next.js #90625 · control B · Update 32 files · Passed" tabindex="0"><table><caption>Next.js #90625 · control B · Update 32 files · Passed</caption>
+  <thead><tr><th scope="col">Metric</th><th scope="col">Verdict</th><th scope="col">Before</th><th scope="col">After</th><th scope="col">Change</th><th scope="col">95% interval</th><th scope="col">Noise</th><th scope="col">Limit</th></tr></thead>
+  <tbody><tr><th scope="row" data-label="Metric">Elapsed time</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">553.0 ms</td><td data-label="After">555.1 ms</td><td data-label="Change">+0.4%</td><td data-label="95% interval">−5.0% to +2.0%</td><td data-label="Noise">6.1%</td><td data-label="Limit">+15.0%</td></tr><tr><th scope="row" data-label="Metric">Peak commitment</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">91.8 MiB</td><td data-label="After">92.0 MiB</td><td data-label="Change">+0.2%</td><td data-label="95% interval">−5.1% to +0.9%</td><td data-label="Noise">6.0%</td><td data-label="Limit">+20.0%</td></tr><tr><th scope="row" data-label="Metric">CPU time</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">625.0 ms</td><td data-label="After">625.0 ms</td><td data-label="Change">0.0%</td><td data-label="95% interval">−11.6% to +7.9%</td><td data-label="Noise">15.6%</td><td data-label="Limit">+25.0%</td></tr></tbody></table></div><div class="data" role="region" aria-label="debug #440 · control B · Create loggers · Passed" tabindex="0"><table><caption>debug #440 · control B · Create loggers · Passed</caption>
+  <thead><tr><th scope="col">Metric</th><th scope="col">Verdict</th><th scope="col">Before</th><th scope="col">After</th><th scope="col">Change</th><th scope="col">95% interval</th><th scope="col">Noise</th><th scope="col">Limit</th></tr></thead>
+  <tbody><tr><th scope="row" data-label="Metric">Elapsed time</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">377.0 ms</td><td data-label="After">375.3 ms</td><td data-label="Change">−0.5%</td><td data-label="95% interval">−2.3% to +1.1%</td><td data-label="Noise">2.2%</td><td data-label="Limit">+15.0%</td></tr><tr><th scope="row" data-label="Metric">Peak commitment</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">24.4 MiB</td><td data-label="After">24.4 MiB</td><td data-label="Change">−0.2%</td><td data-label="95% interval">−0.7% to +1.0%</td><td data-label="Noise">0.9%</td><td data-label="Limit">+20.0%</td></tr><tr><th scope="row" data-label="Metric">CPU time</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">468.8 ms</td><td data-label="After">453.1 ms</td><td data-label="Change">−3.3%</td><td data-label="95% interval">−12.9% to +18.5%</td><td data-label="Noise">20.6%</td><td data-label="Limit">+25.0%</td></tr></tbody></table></div><div class="data" role="region" aria-label="debug #740 · control B · Create loggers · Uncertain" tabindex="0"><table><caption>debug #740 · control B · Create loggers · Uncertain</caption>
+  <thead><tr><th scope="col">Metric</th><th scope="col">Verdict</th><th scope="col">Before</th><th scope="col">After</th><th scope="col">Change</th><th scope="col">95% interval</th><th scope="col">Noise</th><th scope="col">Limit</th></tr></thead>
+  <tbody><tr><th scope="row" data-label="Metric">Elapsed time</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">201.5 ms</td><td data-label="After">198.4 ms</td><td data-label="Change">−1.5%</td><td data-label="95% interval">−4.9% to +0.7%</td><td data-label="Noise">2.8%</td><td data-label="Limit">+15.0%</td></tr><tr><th scope="row" data-label="Metric">Peak commitment</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">57.6 MiB</td><td data-label="After">57.8 MiB</td><td data-label="Change">+0.2%</td><td data-label="95% interval">−2.0% to +0.9%</td><td data-label="Noise">2.2%</td><td data-label="Limit">+20.0%</td></tr><tr><th scope="row" data-label="Metric">CPU time</th><td data-label="Verdict"><span class="pill inconclusive">Uncertain</span></td><td data-label="Before">406.3 ms</td><td data-label="After">421.9 ms</td><td data-label="Change">+3.8%</td><td data-label="95% interval">−14.3% to +35.0%</td><td data-label="Noise">30.6%</td><td data-label="Limit">+25.0%</td></tr></tbody></table></div><div class="data" role="region" aria-label="VS Code #339459 · control B · Format progress text · Passed" tabindex="0"><table><caption>VS Code #339459 · control B · Format progress text · Passed</caption>
+  <thead><tr><th scope="col">Metric</th><th scope="col">Verdict</th><th scope="col">Before</th><th scope="col">After</th><th scope="col">Change</th><th scope="col">95% interval</th><th scope="col">Noise</th><th scope="col">Limit</th></tr></thead>
+  <tbody><tr><th scope="row" data-label="Metric">Elapsed time</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">989.4 ms</td><td data-label="After">993.1 ms</td><td data-label="Change">+0.4%</td><td data-label="95% interval">−0.5% to +0.9%</td><td data-label="Noise">2.5%</td><td data-label="Limit">+15.0%</td></tr><tr><th scope="row" data-label="Metric">Peak commitment</th><td data-label="Verdict"><span class="pill pass">Passed</span></td><td data-label="Before">92.4 MiB</td><td data-label="After">92.3 MiB</td><td data-label="Change">−0.2%</td><td data-label="95% interval">−0.9% to +0.8%</td><td data-label="Noise">0.7%</td><td data-label="Limit">+20.0%</td></tr><tr><th scope="row" data-label="Metric">CPU time</th><td data-label="Verdict"><span class="pill measured">Recorded only</span></td><td data-label="Before">984.4 ms</td><td data-label="After">1.016 s</td><td data-label="Change">+3.2%</td><td data-label="95% interval">−3.0% to +6.3%</td><td data-label="Noise">7.4%</td><td data-label="Limit">—</td></tr></tbody></table></div></details></div>
+</section>
+<section id="fixes">
+ <p class="eyebrow">02 / Separate optimization trials</p>
+ <h2>Which edits passed verification?</h2>
+ <p>Two separate experiments started from pinned source files. V4 checked each patch with project tests, recorded calls, matching output and a second calculation of the speedup. Each edit had two separate verification sessions. We reversed the order for the second pair.</p>
+ <div class="pair"><article class="card positive"><div><p class="eyebrow">V4 automatic edit</p><h3>Zod enum validation</h3></div>
+ <p>Build 128 numeric enum schemas and validate 1,024 inputs. V4 selected a membership check without a supplied function name.</p><p><strong>2 of 2 trials verified.</strong></p>
+ <div><div class="num">1.30×</div><p class="bright">faster on this task · Trial A</p></div>
+ <figure class="positive"><figcaption>Elapsed time</figcaption><div class="bar-label"><span>Before</span><strong>1.012 s</strong></div><div class="track " aria-hidden="true"><i style="--width:100.00%"></i></div><div class="bar-label"><span>After</span><strong>777.2 ms</strong></div><div class="track changed" aria-hidden="true"><i style="--width:76.80%"></i></div></figure>
+ <p>95% speedup interval <strong>1.20× to 1.41×</strong></p>
+ <div><p>Peak commitment <strong>182.1 MiB → 180.7 MiB</strong></p>
+ <p>Peak working set <strong>160.8 MiB → 159.8 MiB</strong></p>
+ <p>CPU time <strong>1.281 s → 1.000 s</strong></p></div>
+ <p class="note">V4 replayed 6 recordings, including 1 held out from the edit. Replay caught 3 of 3 deliberately inserted faults. </p><hr><div><div class="num">1.29×</div><p class="bright">faster on this task · Trial B</p></div>
+ <figure class="positive"><figcaption>Elapsed time</figcaption><div class="bar-label"><span>Before</span><strong>960.0 ms</strong></div><div class="track " aria-hidden="true"><i style="--width:100.00%"></i></div><div class="bar-label"><span>After</span><strong>742.6 ms</strong></div><div class="track changed" aria-hidden="true"><i style="--width:77.35%"></i></div></figure>
+ <p>95% speedup interval <strong>1.26× to 1.30×</strong></p>
+ <div><p>Peak commitment <strong>182.2 MiB → 181.3 MiB</strong></p>
+ <p>Peak working set <strong>161.1 MiB → 160.3 MiB</strong></p>
+ <p>CPU time <strong>1.203 s → 968.8 ms</strong></p></div>
+ <p class="note">V4 replayed 6 recordings, including 1 held out from the edit. Replay caught 3 of 3 deliberately inserted faults. </p>
+ <hr><p><strong>49,184 parses across 4,100 enum definitions</strong> matched in each verified trial. This targets enum construction. The retained error objects shown above are a separate issue.</p>
+ <details><summary>Patch and source</summary><p class="note">Verified function<br><code>getEnumValues</code></p><p class="note">Original revision<br><code>bec73bea5a8ed19daec15655598fe5501bb797e7</code></p><p class="note">Exported patch SHA-256<br><code>230581df9240f1d89c1bb9b5f6f9c7c12a30264418946bdde5e79ce98600af6e</code></p></details>
+ </article><article class="card positive"><div><p class="eyebrow">Agent edit · checked by V4</p><h3>VS Code notebook text</h3></div>
+ <p>Handle common progress rows in one pass. Keep the existing code for repeated carriage returns and special characters.</p><p><strong>2 of 2 trials verified.</strong></p>
+ <div><div class="num">11.74×</div><p class="bright">faster on this task · Trial A</p></div>
+ <figure class="positive"><figcaption>Elapsed time</figcaption><div class="bar-label"><span>Before</span><strong>982.0 ms</strong></div><div class="track " aria-hidden="true"><i style="--width:100.00%"></i></div><div class="bar-label"><span>After</span><strong>83.7 ms</strong></div><div class="track changed" aria-hidden="true"><i style="--width:8.52%"></i></div></figure>
+ <p>95% speedup interval <strong>11.50× to 12.35×</strong></p>
+ <div><p>Peak commitment <strong>92.3 MiB → 33.2 MiB</strong></p>
+ <p>Peak working set <strong>125.9 MiB → 73.7 MiB</strong></p>
+ <p>CPU time <strong>984.4 ms → 78.1 ms</strong></p></div>
+ <p class="note">V4 replayed 22 recordings, including 4 held out from the edit. Replay caught 2 of 3 deliberately inserted faults. 1 inconclusive. </p><hr><div><div class="num">11.65×</div><p class="bright">faster on this task · Trial B</p></div>
+ <figure class="positive"><figcaption>Elapsed time</figcaption><div class="bar-label"><span>Before</span><strong>973.3 ms</strong></div><div class="track " aria-hidden="true"><i style="--width:100.00%"></i></div><div class="bar-label"><span>After</span><strong>83.5 ms</strong></div><div class="track changed" aria-hidden="true"><i style="--width:8.58%"></i></div></figure>
+ <p>95% speedup interval <strong>10.86× to 12.11×</strong></p>
+ <div><p>Peak commitment <strong>92.2 MiB → 33.2 MiB</strong></p>
+ <p>Peak working set <strong>125.7 MiB → 73.7 MiB</strong></p>
+ <p>CPU time <strong>984.4 ms → 78.1 ms</strong></p></div>
+ <p class="note">V4 replayed 22 recordings, including 4 held out from the edit. Replay caught 2 of 3 deliberately inserted faults. 1 inconclusive. </p>
+ <hr><p><strong>203,530 comparisons over 101,765 strings</strong> matched in each verified trial. The edit also passed a patch check against the complete original notebook source file.</p>
+ <details><summary>Patch and source</summary><p class="note">Verified function<br><code>fixCarriageReturn</code></p><p class="note">Original revision<br><code>bb42e51de924404d1562cdfab8794778cfdae158</code></p><p class="note">Exported patch SHA-256<br><code>92bfe03d959939f0d9e98438210a1f0706d86a353b062c40b24da4c9207e95b4</code></p></details>
+ </article></div>
+ <div class="follow"><p><strong>Why do some faults stay uncertain?</strong> V4 deliberately introduces small errors to test its checks. An inconclusive result means it could not tell whether the checks detected that error. A local trial can remain a candidate for human review. An automatic pull request suggestion requires every planted error to be caught.</p></div>
+</section>
+<section id="method">
+ <p class="eyebrow">03 / Method</p>
+ <h2>How to read the numbers</h2>
+ <ul>
+ <li><strong>Selected cases.</strong> We chose known changes after inspecting their history. We built local Git comparisons from the affected code using generated inputs. Conclusions apply to these commands on this machine. No claim covers an entire app or a customer deployment.</li>
+ <li><strong>Same work.</strong> We compare the exact output and run an independent fixture test on both revisions. Zod and debug also have separate weak-reference probes with explicit garbage collection. These object counts come from the probes.</li>
+ <li><strong>Repeatability.</strong> Each measured review uses nine original runs, nine unchanged controls and nine candidate runs. We report medians. A second round reversed the project order. An earlier development run helped check the drivers and is excluded from the two rounds on this build.</li>
+ <li><strong>Limits set before each run.</strong> The review allows 15% more elapsed time and 20% more peak commitment. Next.js and debug also allow 25% more CPU time. CPU is informational elsewhere. Unavailable readings carry no numeric claim.</li>
+ <li><strong>Uncertainty.</strong> The CLI flags increases only when the lower end of its 95% interval exceeds both the limit and control noise. We also computed the exact distribution of the ratio of two independently resampled medians from the saved runs.</li>
+ </ul>
+ <div class="panel"><p>All measured metric verdicts agreed with the independent exact recount.</p></div>
+ <div class="list"><details><summary>Environment and reproduction</summary>
+ <p class="note">Windows x64 · Intel(R) Core(TM) i5-10500 CPU @ 3.10GHz · 15.8 GiB · Node v26.15.0 · esbuild 0.28.2 · V4 4.0.0-alpha.1</p>
+ <p class="note">Round A began 2026-12-17T20:35:06.363Z. Round B began 2026-12-17T20:42:59.317Z.</p>
+ <p class="note">Evidence JSON SHA-256<br><code>bd8f230c9fd76d5b87f63a1dd8679b584283f7eb4b21ca4893b1781d1eed7c19</code></p>
+ <p class="note">Worker SHA-256<br><code>ecb4b2b30b2c407d279db7b5d07b6d1193273cc6d1d1473ccbd687bef0ea557f</code></p>
+ <p class="note">Check the saved results with <code>node scripts/qa/history/report.mjs --verify</code>. For reruns see the <a href="../../scripts/qa/history/README.md">study instructions</a>. <a href="v4-history.json">Open the raw evidence</a> for source hashes, measurements, separate probes, patch records and test counts.</p>
+ </details></div>
+</section></main>
+<footer><span>Fast Anything V4 · Local evidence</span><a href="#top">Back to top ↑</a></footer>
+</body></html>

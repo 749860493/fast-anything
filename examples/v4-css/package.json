@@ -1,0 +1,7 @@
+{
+  "name": "fast-anything-css-example",
+  "private": true,
+  "devDependencies": {
+    "playwright-core": "1.66.0"
+  }
+}

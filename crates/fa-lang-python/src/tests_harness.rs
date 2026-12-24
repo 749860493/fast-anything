@@ -132,6 +132,19 @@ fn a_function_call_returns_its_result_and_how_long_it_took() {
 }
 
 #[test]
+fn mutation_of_a_keyword_argument_is_reported() {
+    let p = project();
+    let mut h = start(&p);
+    let handle = load(&mut h, "mutate");
+    let mut kwargs = Map::new();
+    kwargs.insert("xs".into(), json!([8]));
+    let case = CaseInput { kwargs, ..CaseInput::default() };
+    let reply = h.ask(&HarnessRequest::Call { handle, case, mode: ReplayMode::Pure, timeout_s: 5.0 });
+    assert_eq!(reply.kwargs_after, Some(json!({"xs":[8,99]})));
+    assert_eq!(reply.args_after, None);
+}
+
+#[test]
 fn keyword_arguments_are_passed_by_name() {
     let p = project();
     let mut h = start(&p);
@@ -430,6 +443,22 @@ fn a_stubbed_call_that_asks_something_else_is_refused_and_the_recording_is_unuse
 }
 
 #[test]
+fn a_matching_sql_key_with_other_parameters_is_not_an_answer() {
+    let p = project();
+    let mut h = Harness::start_closed(&p, &p.root, &["."]);
+    h.hello();
+    let sql = effect(
+        "sql",
+        "select ?, ?",
+        json!({"sql":"select ?, ?","params":[7,"a"],"many":false}),
+        json!({"rows":[[7,"a"]],"description":["?","?"],"rowcount":-1,"lastrowid":null}),
+    );
+    let reply = stubbed(&mut h, "db", vec![json!(8)], vec![sql]);
+    assert_eq!(reply.effects_ok, Some(false), "{reply:?}");
+    assert_eq!(reply.effects_unused, vec![0]);
+}
+
+#[test]
 fn stubbed_environment_and_database_answers_replace_the_real_ones() {
     let p = project();
     let mut h = Harness::start_closed(&p, &p.root, &["."]);
@@ -597,6 +626,94 @@ fn the_harness_does_not_leave_bytecode_files_in_the_tree() {
     );
 }
 
+#[test]
+fn sql_replay_checks_literals_bound_batches_and_omitted_parameters() {
+    let source = r#"
+import sqlite3
+
+def query(n):
+    c = sqlite3.connect("orders.db")
+    c.execute("create table if not exists orders(id integer, value blob)")
+    c.executemany("insert into orders values (?, ?)", ([v, b"offer"] for v in (n, n+1)))
+    return c.execute("select id from orders where id = 7").fetchall()
+
+if __name__ == "__main__":
+    print(query(7))
+"#;
+    let p = Project::new(&[("app.py", source)]);
+    let run = capture_cases(&p, "app.py", &["query"], "app.py");
+    let case = run.cases.iter().find(|c| c.target == "app.py::query" && c.origin == CaseOrigin::Recorded).unwrap();
+    assert_eq!(case.effects.iter().filter(|e| e.kind == "sql").count(), 3);
+    for (script, arg, valid) in [
+        (source.to_string(), 7, true),
+        (source.to_string(), 8, false),
+        (source.replace("where id = 7", "where id = 8"), 7, false),
+        (source.replace("where id = 7\")", "where id = 7\", ())"), 7, true),
+        (source.replace("b\"offer\"", "b\"other\""), 7, false),
+    ] {
+        p.write("app.py", &script);
+        let mut h = Harness::start_closed(&p, &p.root, &["."]);
+        h.hello();
+        let mut copy = case.clone();
+        copy.args[0] = json!(arg);
+        let got = replay(&mut h, "app.py", &copy, ReplayMode::Stubbed);
+        assert_eq!(got.effects_ok, Some(valid), "{script} {got:?}");
+        if valid {
+            assert_eq!(got.result, case.result);
+        }
+    }
+}
+
+#[test]
+fn http_replay_checks_the_actual_post_body_and_query_without_contacting_the_server() {
+    let script = r#"
+import http.server, threading, http.client
+
+def send(port, query, body, read):
+    c = http.client.HTTPConnection('127.0.0.1', port)
+    c.request('POST', '/orders/7?token=' + query, body)
+    if read:
+        c.getresponse().read()
+    c.close()
+    return 'processed'
+
+class H(http.server.BaseHTTPRequestHandler):
+    def do_POST(self):
+        self.rfile.read(int(self.headers['content-length']))
+        self.send_response(204)
+        self.end_headers()
+    def log_message(self, *a):
+        pass
+
+if __name__ == "__main__":
+    srv = http.server.HTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    send(srv.server_address[1], 'A', 'value=7', True)
+"#;
+    let p = Project::new(&[("app.py", script)]);
+    let run = capture_cases(&p, "app.py", &["send"], "app.py");
+    let case = run.cases.iter().find(|c| c.target == "app.py::send" && c.origin == CaseOrigin::Recorded).unwrap();
+    let mut h = Harness::start_closed(&p, &p.root, &["."]);
+    h.hello();
+    for (query, body, read, valid) in [
+        ("A", "value=7", true, true),
+        ("B", "value=7", true, false),
+        ("A", "value=9", true, false),
+        ("A", "value=7", false, false),
+        ("A", "", true, false),
+    ] {
+        let mut copy = case.clone();
+        copy.args[1] = json!(query);
+        copy.args[2] = json!(body);
+        copy.args[3] = json!(read);
+        let got = replay(&mut h, "app.py", &copy, ReplayMode::Stubbed);
+        assert_eq!(got.effects_ok, Some(valid), "{got:?}");
+        if valid {
+            assert_eq!(got.result, case.result);
+        }
+    }
+}
+
 const HTTP_APP: &str = r#"
 import http.server, threading, urllib.request
 
@@ -633,6 +750,7 @@ fn a_recorded_http_call_replays_without_any_server() {
     let http: Vec<&Effect> = case.effects.iter().filter(|e| e.kind == "http").collect();
     assert_eq!(http.len(), 1, "{:?}", case.effects);
     assert_eq!(http[0].key, "GET http://127.0.0.1/item/:id", "no port, no query");
+    assert!(http[0].request["body_sha256"].is_string());
     // The server is gone in the replay: the port in the recorded arguments answers nothing.
     let mut h = Harness::start(&p, &p.root, &["."]);
     let reply = replay(&mut h, "app.py", case, ReplayMode::Stubbed);
@@ -640,4 +758,10 @@ fn a_recorded_http_call_replays_without_any_server() {
     assert_eq!(reply.raised, None, "{reply:?}");
     assert_eq!(reply.effects_ok, Some(true));
     assert_eq!(reply.result, case.result);
+    // An unreadable stream is marked null, distinct from an older recording without a digest.
+    let mut unknown = case.clone();
+    let get = unknown.effects.iter_mut().find(|e| e.kind == "http").unwrap();
+    get.request["body_sha256"] = serde_json::Value::Null;
+    let reply = replay(&mut h, "app.py", &unknown, ReplayMode::Stubbed);
+    assert_eq!(reply.effects_ok, Some(false), "{reply:?}");
 }

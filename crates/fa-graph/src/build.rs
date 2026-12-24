@@ -1,6 +1,6 @@
 //! Building the whole map, reusing what did not change.
 
-use crate::discover::{IndexOptions, has_long_line, walk};
+use crate::discover::{Candidate, IndexOptions, has_long_line, walk};
 use crate::facts::{EXTRACTOR_VERSION, Facts};
 use crate::text::hash16;
 use anyhow::Result;
@@ -8,7 +8,8 @@ use fa_core::graph::{FileIndex, Graph};
 use fa_core::progress::Progress;
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
-use std::collections::{HashMap, HashSet};
+use std::borrow::Cow;
+use std::collections::HashMap;
 use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
@@ -66,6 +67,7 @@ pub fn build(root: &Path, opts: &IndexOptions, previous: &Graph, progress: &dyn 
 
 /// Limit parsing to selected project paths, keeping the same exclusions, symlink
 /// handling and size limits as a full index. A partial graph cannot prove purity.
+/// Previously indexed paths outside the selection are not removals.
 pub fn build_matching(
     root: &Path,
     opts: &IndexOptions,
@@ -76,31 +78,51 @@ pub fn build_matching(
     let started = Instant::now();
     progress.step("mapping the code");
     let mut candidates = walk(root, opts)?;
-    candidates.retain(|file| keep(&file.rel));
     let total = candidates.len();
-    let prev: HashMap<&str, &FileIndex> = previous.files.iter().map(|f| (f.path.as_str(), f)).collect();
-    let done = AtomicUsize::new(0);
-    let outcomes: Vec<Outcome> = candidates
-        .par_iter()
+    candidates.retain(|file| keep(&file.rel));
+    let partial = candidates.len() < total;
+    let active = previous.files.iter().filter(|file| keep(&file.path)).map(Cow::Borrowed);
+    Ok(build_from(candidates, active, progress, started, partial))
+}
+
+/// Take ownership of disk-backed entries so a warm build never needs two
+/// copies of the graph. The public in-memory API still borrows its input.
+pub(crate) fn build_from<'a>(
+    candidates: Vec<Candidate>,
+    previous: impl Iterator<Item = Cow<'a, FileIndex>>,
+    progress: &dyn Progress,
+    started: Instant,
+    partial: bool,
+) -> Built {
+    let total = candidates.len();
+    let mut prev: HashMap<_, _> = previous.map(|file| (file.path.clone(), Some(file))).collect();
+    let jobs: Vec<_> = candidates
+        .into_iter()
         .map(|c| {
+            let old = prev.get_mut(&c.rel).and_then(Option::take);
+            (c, old)
+        })
+        .collect();
+    let done = AtomicUsize::new(0);
+    let outcomes: Vec<Outcome> = jobs
+        .into_par_iter()
+        .map(|(c, old)| {
             let outcome = match std::fs::read(&c.abs) {
                 Err(e) => Outcome::Skipped(format!("skipped {}: {e}", c.rel)),
                 Ok(bytes) => {
                     let hash = hash16(&bytes);
-                    match prev.get(c.rel.as_str()) {
+                    match old {
                         Some(old)
                             if old.hash == hash
                                 && old.language == c.language
                                 && Facts::version_of(&old.imports) == Some(EXTRACTOR_VERSION) =>
                         {
-                            Outcome::Reused((*old).clone())
+                            Outcome::Reused(old.into_owned())
                         }
                         _ if has_long_line(&bytes) => Outcome::Skipped(String::new()),
                         _ => {
                             let text = String::from_utf8_lossy(&bytes);
-                            let mut index = crate::index_file(&c.rel, &text, c.language);
-                            index.hash = hash;
-                            Outcome::Parsed(index)
+                            Outcome::Parsed(crate::index_hashed(c.rel, &text, c.language, hash))
                         }
                     }
                 }
@@ -133,16 +155,16 @@ pub fn build_matching(
             }
         }
     }
-    files.sort_by(|a, b| a.path.cmp(&b.path));
-    changed.sort();
-    let now: HashSet<&str> = files.iter().map(|f| f.path.as_str()).collect();
-    let mut removed: Vec<String> =
-        previous.files.iter().filter(|f| !now.contains(f.path.as_str())).map(|f| f.path.clone()).collect();
+    // The walk is sorted and the parallel collection preserves its order.
+    for file in &files {
+        prev.remove(&file.path);
+    }
+    let mut removed: Vec<String> = prev.into_keys().collect();
     removed.sort();
 
     progress.detail("connecting imports and calls");
     let mut graph = Graph { files };
-    crate::resolve::resolve(&mut graph, root);
+    crate::resolve::link(&mut graph, partial);
 
     let symbols: usize = graph.files.iter().map(|f| f.symbols.len()).sum();
     let parse_errors: Vec<String> = graph.files.iter().filter(|f| f.parse_errors > 0).map(|f| f.path.clone()).collect();
@@ -156,5 +178,5 @@ pub fn build_matching(
         seconds: started.elapsed().as_secs_f64(),
     };
     progress.done(&format!("{} files, {} symbols", report.files_total, report.symbols));
-    Ok(Built { graph, changed, removed, report })
+    Built { graph, changed, removed, report }
 }

@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "targets": [
+    {
+      "file": "results.css",
+      "name": "results",
+      "line": 1,
+      "parameters": ["uint", "uint"],
+      "run": ["node", "check.mjs"],
+      "generate": false,
+      "cases": [[1280, 800], [641, 900], [640, 900], [390, 844]]
+    }
+  ]
+}

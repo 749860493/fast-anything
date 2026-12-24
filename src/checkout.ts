@@ -7,12 +7,13 @@ import { Vault } from './workspace.js';
 type Snapshot = Awaited<ReturnType<Vault['snapshot']>>;
 type Request = {
   root: string;
+  temporaryStore?: string;
   reserved?: string;
   clone?: { session: Pick<Session, 'id' | 'commit' | 'modules'>; dest: string };
 };
 if (!isMainThread && workerData?.type === 'checkout') {
   const request: Request = workerData.request;
-  const vault = new Vault(request.root);
+  const vault = new Vault(request.root, request.temporaryStore);
   const result = request.clone
     ? vault.clone(request.clone.session, request.clone.dest)
     : await vault.snapshot((message) => parentPort!.postMessage({ message }), request.reserved);
@@ -50,7 +51,11 @@ export async function snapshot(vault: Vault, progress: Progress, signal?: AbortS
   signal?.throwIfAborted();
   const reserved = vault.reserve();
   try {
-    return (await run({ root: vault.root, reserved }, progress, signal))!;
+    return (await run(
+      { root: vault.root, temporaryStore: vault.temporaryStore, reserved },
+      progress,
+      signal,
+    ))!;
   } catch (error) {
     await vault.discardPending(reserved);
     throw error;
@@ -58,11 +63,19 @@ export async function snapshot(vault: Vault, progress: Progress, signal?: AbortS
 }
 export async function copy(
   vault: Vault,
-  s: Session,
+  s: Pick<Session, 'id' | 'commit' | 'modules'>,
   dest: string,
   progress: Progress,
   signal?: AbortSignal,
 ) {
   const { id, commit, modules } = s;
-  await run({ root: vault.root, clone: { session: { id, commit, modules }, dest } }, progress, signal);
+  await run(
+    {
+      root: vault.root,
+      temporaryStore: vault.temporaryStore,
+      clone: { session: { id, commit, modules }, dest },
+    },
+    progress,
+    signal,
+  );
 }

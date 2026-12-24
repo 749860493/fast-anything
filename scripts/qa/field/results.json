@@ -1,0 +1,3437 @@
+{
+  "schema": 1,
+  "pins": "06e2e9efdf4afe27406adfc145ef8a83aa913abbb3cf24034547117ea7cc123a",
+  "machines": [
+    {
+      "version": "4.0.0-alpha.1",
+      "cli": "200971a30b06fc124b53231db11c39768bc7936e81b88931ab695dd3cb451247",
+      "dist": "01bb677ef7dcfa085ab3d83821144e5df44390e0720304db6702fb3bc56177fc",
+      "worker": "ecb4b2b30b2c407d279db7b5d07b6d1193273cc6d1d1473ccbd687bef0ea557f",
+      "node": "v26.15.1",
+      "python": "Python 3.15.3",
+      "rust": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+      "platform": "win32",
+      "arch": "x64",
+      "cpu": "Intel(R) Core(TM) i5-10500 CPU @ 3.10GHz",
+      "logicalCPUs": 12,
+      "memory": 16944168960,
+      "pins": "06e2e9efdf4afe27406adfc145ef8a83aa913abbb3cf24034547117ea7cc123a",
+      "started": "2026-12-17T22:37:26.366Z",
+      "cases": [
+        {
+          "name": "semver",
+          "kind": "history"
+        },
+        {
+          "name": "semver",
+          "kind": "behavior"
+        },
+        {
+          "name": "semver",
+          "kind": "control"
+        },
+        {
+          "name": "semver",
+          "kind": "repair"
+        },
+        {
+          "name": "semver",
+          "kind": "recheck"
+        },
+        {
+          "name": "attrs",
+          "kind": "as-submitted"
+        },
+        {
+          "name": "attrs",
+          "kind": "history"
+        },
+        {
+          "name": "attrs",
+          "kind": "control"
+        },
+        {
+          "name": "shrink",
+          "kind": "as-submitted"
+        },
+        {
+          "name": "shrink",
+          "kind": "strict"
+        },
+        {
+          "name": "shrink",
+          "kind": "history"
+        },
+        {
+          "name": "shrink",
+          "kind": "control"
+        }
+      ]
+    },
+    {
+      "version": "4.0.0-alpha.1",
+      "cli": "200971a30b06fc124b53231db11c39768bc7936e81b88931ab695dd3cb451247",
+      "dist": "01bb677ef7dcfa085ab3d83821144e5df44390e0720304db6702fb3bc56177fc",
+      "worker": "ecb4b2b30b2c407d279db7b5d07b6d1193273cc6d1d1473ccbd687bef0ea557f",
+      "node": "v26.15.1",
+      "platform": "win32",
+      "arch": "x64",
+      "cpu": "Intel(R) Core(TM) i5-10500 CPU @ 3.10GHz",
+      "logicalCPUs": 12,
+      "memory": 16944168960,
+      "pins": "06e2e9efdf4afe27406adfc145ef8a83aa913abbb3cf24034547117ea7cc123a",
+      "started": "2026-12-17T22:46:03.095Z",
+      "cases": [
+        {
+          "name": "semver",
+          "kind": "long-control"
+        },
+        {
+          "name": "semver",
+          "kind": "long-recheck"
+        }
+      ]
+    },
+    {
+      "version": "4.0.0-alpha.1",
+      "cli": "200971a30b06fc124b53231db11c39768bc7936e81b88931ab695dd3cb451247",
+      "dist": "01bb677ef7dcfa085ab3d83821144e5df44390e0720304db6702fb3bc56177fc",
+      "worker": "ecb4b2b30b2c407d279db7b5d07b6d1193273cc6d1d1473ccbd687bef0ea557f",
+      "node": "v26.15.1",
+      "platform": "win32",
+      "arch": "x64",
+      "cpu": "Intel(R) Core(TM) i5-10500 CPU @ 3.10GHz",
+      "logicalCPUs": 12,
+      "memory": 16944168960,
+      "pins": "06e2e9efdf4afe27406adfc145ef8a83aa913abbb3cf24034547117ea7cc123a",
+      "started": "2026-12-17T22:48:35.752Z",
+      "cases": [
+        {
+          "name": "semver",
+          "kind": "refined-repair"
+        },
+        {
+          "name": "semver",
+          "kind": "refined-recheck"
+        },
+        {
+          "name": "semver",
+          "kind": "long-refined-recheck"
+        }
+      ]
+    }
+  ],
+  "comparison": {
+    "cases": 84200,
+    "resolved": 1670,
+    "requests": 2874,
+    "exactRequests": 120,
+    "padded": 1670,
+    "original": "bed6711fff88584a69d43c5066f5ee8355f1d8ec179af3148b7f3e744c50cfc2",
+    "candidate": "240cdaed0f30f1b418ba7df9c83ce737f0cfb9787e660a2d1f44cbc0562341e6",
+    "patch": "2490dad2055725811884dae3ee5cbf5f52208b0d74171413366fb369251467f0"
+  },
+  "refinement": {
+    "cases": 84200,
+    "coreCases": 2160,
+    "resolved": 1670,
+    "requests": 2874,
+    "exactRequests": 120,
+    "padded": 1670,
+    "original": "bed6711fff88584a69d43c5066f5ee8355f1d8ec179af3148b7f3e744c50cfc2",
+    "candidate": "0723bba082e078bc1831fa3aa676379b0d2e71662a6aca031f8270972a673deb",
+    "patch": "8bc3873aa83bdaa658abeb3144fd6f8e1d0c7e5bd393f34a547d5adabcfc78e2"
+  },
+  "reviews": [
+    {
+      "inputs": {
+        "project": "semver",
+        "kind": "history",
+        "before": "796cbe29b06d102e1b16f3ed78eaba210ece951e",
+        "after": "f8b8b619e71746a47852a9d301f3087ab311444f",
+        "changed": ["functions/parse.js"],
+        "plan": {
+          "schema": 1,
+          "project": ".",
+          "runs": 9,
+          "timeout": 45,
+          "test": ["node", "field-semver.cjs", "test"],
+          "protect": ["field-lock.json"],
+          "workloads": [
+            {
+              "id": "semver-resolved",
+              "run": ["node", "field-semver.cjs", "resolved"],
+              "maxIncreasePercent": {
+                "time": 15,
+                "memory": 20,
+                "cpu": 25
+              }
+            },
+            {
+              "id": "semver-requests",
+              "run": ["node", "field-semver.cjs", "requests"],
+              "maxIncreasePercent": {
+                "time": 15,
+                "memory": 20,
+                "cpu": 25
+              }
+            }
+          ]
+        },
+        "driver": "2ccebd2ed91391268a4bc2450815a74de88df5fc076005a7448785b643b3fb84",
+        "preview": {
+          "schema": 1,
+          "action": "pr",
+          "base": "3d43fa72f733401d4bcb7e28def59180a41786a7",
+          "baseline": "3d43fa72f733401d4bcb7e28def59180a41786a7",
+          "head": "dbd02a25e4eec34a71727e673a1d03f111f3e181",
+          "policyHash": "ca0ef04e080def75337abf6b8feb55515698596734b947f1c3b849fe16238471",
+          "changedFiles": 1,
+          "outsideProject": 0,
+          "status": "preview",
+          "project": ".",
+          "platform": "win32",
+          "runs": 9,
+          "protectedInput": false,
+          "omitted": [],
+          "workloads": [
+            {
+              "id": "semver-resolved",
+              "maxIncreasePercent": {
+                "time": 15,
+                "memory": 20,
+                "cpu": 25
+              }
+            },
+            {
+              "id": "semver-requests",
+              "maxIncreasePercent": {
+                "time": 15,
+                "memory": 20,
+                "cpu": 25
+              }
+            }
+          ],
+          "checks": []
+        }
+      },
+      "code": 3,
+      "report": {
+        "schema": 1,
+        "action": "pr",
+        "base": "3d43fa72f733401d4bcb7e28def59180a41786a7",
+        "baseline": "3d43fa72f733401d4bcb7e28def59180a41786a7",
+        "head": "dbd02a25e4eec34a71727e673a1d03f111f3e181",
+        "policyHash": "ca0ef04e080def75337abf6b8feb55515698596734b947f1c3b849fe16238471",
+        "changedFiles": 1,
+        "outsideProject": 0,
+        "status": "regression",
+        "project": ".",
+        "platform": "win32",
+        "runs": 9,
+        "protectedInput": false,
+        "omitted": [],
+        "workloads": [
+          {
+            "id": "semver-resolved",
+            "maxIncreasePercent": {
+              "time": 15,
+              "memory": 20,
+              "cpu": 25
+            }
+          },
+          {
+            "id": "semver-requests",
+            "maxIncreasePercent": {
+              "time": 15,
+              "memory": 20,
+              "cpu": 25
+            }
+          }
+        ],
+        "checks": [
+          {
+            "id": "semver-resolved",
+            "status": "inconclusive",
+            "rows": [
+              {
+                "metric": "time",
+                "unit": "seconds",
+                "status": "inconclusive",
+                "limit": 0.15,
+                "before": 0.7005553,
+                "after": 0.4892171,
+                "change": -0.3016724018789094,
+                "low": -0.40029185213983964,
+                "high": -0.1855731792516513,
+                "noise": 0.27791025227480026,
+                "samples": {
+                  "base": [
+                    0.7937581, 0.6623462, 0.7005553, 0.6676476, 0.9277039, 0.8783104, 0.7072552, 0.6900407,
+                    0.6773204
+                  ],
+                  "trial": [
+                    0.843552, 0.4706943, 0.4892171, 0.5405497, 0.5516279, 0.4765074, 0.5522444, 0.4760232,
+                    0.4657665
+                  ],
+                  "control": [
+                    0.9347282, 0.8286315, 0.6821271, 0.664289, 0.6658353, 0.6653097, 0.6714805, 0.6873021,
+                    0.765822
+                  ]
+                }
+              },
+              {
+                "metric": "memory",
+                "unit": "bytes",
+                "limit": 0.2,
+                "status": "pass",
+                "before": 36265984,
+                "after": 35586048,
+                "change": -0.018748588208719275,
+                "low": -0.03524818739542668,
+                "high": -0.009429726088908796,
+                "noise": 0.015967153284671465,
+                "samples": {
+                  "base": [
+                    36773888, 36487168, 35864576, 36835328, 36265984, 36110336, 36225024, 36237312, 36720640
+                  ],
+                  "trial": [
+                    35586048, 35241984, 36265984, 35717120, 35700736, 35426304, 35250176, 36143104, 35446784
+                  ],
+                  "control": [
+                    36651008, 35913728, 36696064, 35467264, 36757504, 36581376, 36278272, 36126720, 36630528
+                  ]
+                }
+              },
+              {
+                "metric": "cpu",
+                "unit": "seconds",
+                "limit": 0.25,
+                "status": "pass",
+                "before": 0.75,
+                "after": 0.53125,
+                "change": -0.29166666666666663,
+                "low": -0.4,
+                "high": -0.19565217391304346,
+                "noise": 0.1785714285714286,
+                "samples": {
+                  "base": [0.828125, 0.71875, 0.71875, 0.6875, 0.9375, 0.953125, 0.734375, 0.75, 0.765625],
+                  "trial": [0.78125, 0.484375, 0.53125, 0.5625, 0.59375, 0.46875, 0.578125, 0.53125, 0.5],
+                  "control": [1, 0.890625, 0.75, 0.71875, 0.84375, 0.765625, 0.734375, 0.734375, 0.875]
+                }
+              }
+            ],
+            "runs": 9,
+            "observed": {
+              "files": 0,
+              "state": 0,
+              "stdout": "exact"
+            },
+            "tested": true
+          },
+          {
+            "id": "semver-requests",
+            "status": "regression",
+            "rows": [
+              {
+                "metric": "time",
+                "unit": "seconds",
+                "status": "regression",
+                "limit": 0.15,
+                "before": 0.0965331,
+                "after": 1.4943999,
+                "change": 14.48069936633134,
+                "low": 13.32643207355819,
+                "high": 15.34599152045184,
+                "noise": 0.10993206034854719,
+                "samples": {
+                  "base": [
+                    0.0973656, 0.0930191, 0.0965331, 0.0993524, 0.0950469, 0.0932361, 0.0932006, 0.1132467,
+                    0.1001824
+                  ],
+                  "trial": [
+                    1.3700904, 1.4978266, 1.3829749, 1.4943999, 1.5606468, 1.4382015, 1.4576925, 1.5681303,
+                    1.5240365
+                  ],
+                  "control": [
+                    0.09151, 0.0950039, 0.0935867, 0.1093912, 0.1008853, 0.0993887, 0.1175715, 0.096674,
+                    0.0970889
+                  ]
+                }
+              },
+              {
+                "metric": "memory",
+                "unit": "bytes",
+                "limit": 0.2,
+                "status": "pass",
+                "before": 35356672,
+                "after": 34340864,
+                "change": -0.02873030583873959,
+                "low": -0.03583775063378669,
+                "high": -0.023668639053254337,
+                "noise": 0.010813953488371997,
+                "samples": {
+                  "base": [
+                    35454976, 35651584, 35356672, 35303424, 34979840, 35545088, 35295232, 35606528, 35143680
+                  ],
+                  "trial": [
+                    34271232, 34291712, 34340864, 34435072, 34471936, 34230272, 34369536, 34467840, 34164736
+                  ],
+                  "control": [
+                    35225600, 35205120, 35221504, 35422208, 35659776, 34971648, 35237888, 35352576, 35041280
+                  ]
+                }
+              },
+              {
+                "metric": "cpu",
+                "unit": "seconds",
+                "limit": 0.25,
+                "status": "regression",
+                "before": 0.125,
+                "after": 1.484375,
+                "change": 10.875,
+                "low": 10.624999999999998,
+                "high": 14.5,
+                "noise": 0.2222222222222222,
+                "samples": {
+                  "base": [0.09375, 0.125, 0.09375, 0.125, 0.125, 0.109375, 0.109375, 0.15625, 0.125],
+                  "trial": [
+                    1.390625, 1.484375, 1.390625, 1.484375, 1.5625, 1.453125, 1.453125, 1.59375, 1.515625
+                  ],
+                  "control": [0.09375, 0.109375, 0.09375, 0.15625, 0.125, 0.109375, 0.140625, 0.125, 0.125]
+                }
+              }
+            ],
+            "runs": 9,
+            "observed": {
+              "files": 0,
+              "state": 0,
+              "stdout": "exact"
+            },
+            "tested": true
+          }
+        ],
+        "diagnosis": {
+          "id": "semver-requests",
+          "metric": "time",
+          "boundary": {
+            "from": "3d43fa72f733401d4bcb7e28def59180a41786a7",
+            "to": "dbd02a25e4eec34a71727e673a1d03f111f3e181",
+            "adjacent": true,
+            "probes": []
+          },
+          "hotspot": {
+            "file": "functions/parse.js",
+            "name": "parse",
+            "line": 3,
+            "share": 0.011462197982038258,
+            "calls": 520194
+          }
+        },
+        "suggestion": {
+          "status": "withheld",
+          "reason": "disabled"
+        }
+      }
+    },
+    {
+      "inputs": {
+        "project": "semver",
+        "kind": "behavior",
+        "before": "796cbe29b06d102e1b16f3ed78eaba210ece951e",
+        "after": "f8b8b619e71746a47852a9d301f3087ab311444f",
+        "changed": ["functions/parse.js"],
+        "plan": {
+          "schema": 1,
+          "project": ".",
+          "runs": 9,
+          "timeout": 45,
+          "test": ["node", "field-semver.cjs", "test"],
+          "protect": ["field-lock.json"],
+          "workloads": [
+            {
+              "id": "semver-whitespace",
+              "run": ["node", "field-semver.cjs", "whitespace"],
+              "maxIncreasePercent": {
+                "time": 15,
+                "memory": 20,
+                "cpu": 25
+              }
+            }
+          ]
+        },
+        "driver": "2ccebd2ed91391268a4bc2450815a74de88df5fc076005a7448785b643b3fb84",
+        "preview": {
+          "schema": 1,
+          "action": "pr",
+          "base": "8e06cfe6d751d2f743464bcc2479eb4db453daab",
+          "baseline": "8e06cfe6d751d2f743464bcc2479eb4db453daab",
+          "head": "960e25d617d90c8c7de981724c09b4e5b4c4557f",
+          "policyHash": "9567b4b585164d096c5fbed0da6b602a5a07ef6635b892989bcefee08916681c",
+          "changedFiles": 1,
+          "outsideProject": 0,
+          "status": "preview",
+          "project": ".",
+          "platform": "win32",
+          "runs": 9,
+          "protectedInput": false,
+          "omitted": [],
+          "workloads": [
+            {
+              "id": "semver-whitespace",
+              "maxIncreasePercent": {
+                "time": 15,
+                "memory": 20,
+                "cpu": 25
+              }
+            }
+          ],
+          "checks": []
+        }
+      },
+      "code": 3,
+      "report": {
+        "schema": 1,
+        "action": "pr",
+        "base": "8e06cfe6d751d2f743464bcc2479eb4db453daab",
+        "baseline": "8e06cfe6d751d2f743464bcc2479eb4db453daab",
+        "head": "960e25d617d90c8c7de981724c09b4e5b4c4557f",
+        "policyHash": "9567b4b585164d096c5fbed0da6b602a5a07ef6635b892989bcefee08916681c",
+        "changedFiles": 1,
+        "outsideProject": 0,
+        "status": "mismatch",
+        "project": ".",
+        "platform": "win32",
+        "runs": 9,
+        "protectedInput": false,
+        "omitted": [],
+        "workloads": [
+          {
+            "id": "semver-whitespace",
+            "maxIncreasePercent": {
+              "time": 15,
+              "memory": 20,
+              "cpu": 25
+            }
+          }
+        ],
+        "checks": [
+          {
+            "id": "semver-whitespace",
+            "reason": "mismatch",
+            "status": "mismatch",
+            "rows": []
+          }
+        ]
+      }
+    },
+    {
+      "inputs": {
+        "project": "semver",
+        "kind": "control",
+        "before": "796cbe29b06d102e1b16f3ed78eaba210ece951e",
+        "after": "796cbe29b06d102e1b16f3ed78eaba210ece951e",
+        "changed": ["FIELD.md"],
+        "plan": {
+          "schema": 1,
+          "project": ".",
+          "runs": 9,
+          "timeout": 45,
+          "test": ["node", "field-semver.cjs", "test"],
+          "protect": ["field-lock.json"],
+          "workloads": [
+            {
+              "id": "semver-resolved",
+              "run": ["node", "field-semver.cjs", "resolved"],
+              "maxIncreasePercent": {
+                "time": 15,
+                "memory": 20,
+                "cpu": 25
+              }
+            },
+            {
+              "id": "semver-requests",
+              "run": ["node", "field-semver.cjs", "requests"],
+              "maxIncreasePercent": {
+                "time": 15,
+                "memory": 20,
+                "cpu": 25
+              }
+            }
+          ]
+        },
+        "driver": "2ccebd2ed91391268a4bc2450815a74de88df5fc076005a7448785b643b3fb84",
+        "preview": {
+          "schema": 1,
+          "action": "pr",
+          "base": "3d43fa72f733401d4bcb7e28def59180a41786a7",
+          "baseline": "3d43fa72f733401d4bcb7e28def59180a41786a7",
+          "head": "19c5ba3d9ea8cc75e20f4794fcc3193c6baa0ecb",
+          "policyHash": "ca0ef04e080def75337abf6b8feb55515698596734b947f1c3b849fe16238471",
+          "changedFiles": 1,
+          "outsideProject": 0,
+          "status": "preview",
+          "project": ".",
+          "platform": "win32",
+          "runs": 9,
+          "protectedInput": false,
+          "omitted": [],
+          "workloads": [
+            {
+              "id": "semver-resolved",
+              "maxIncreasePercent": {
+                "time": 15,
+                "memory": 20,
+                "cpu": 25
+              }
+            },
+            {
+              "id": "semver-requests",
+              "maxIncreasePercent": {
+                "time": 15,
+                "memory": 20,
+                "cpu": 25
+              }
+            }
+          ],
+          "checks": []
+        }
+      },
+      "code": 3,
+      "report": {
+        "schema": 1,
+        "action": "pr",
+        "base": "3d43fa72f733401d4bcb7e28def59180a41786a7",
+        "baseline": "3d43fa72f733401d4bcb7e28def59180a41786a7",
+        "head": "19c5ba3d9ea8cc75e20f4794fcc3193c6baa0ecb",
+        "policyHash": "ca0ef04e080def75337abf6b8feb55515698596734b947f1c3b849fe16238471",
+        "changedFiles": 1,
+        "outsideProject": 0,
+        "status": "inconclusive",
+        "project": ".",
+        "platform": "win32",
+        "runs": 9,
+        "protectedInput": false,
+        "omitted": [],
+        "workloads": [
+          {
+            "id": "semver-resolved",
+            "maxIncreasePercent": {
+              "time": 15,
+              "memory": 20,
+              "cpu": 25
+            }
+          },
+          {
+            "id": "semver-requests",
+            "maxIncreasePercent": {
+              "time": 15,
+              "memory": 20,
+              "cpu": 25
+            }
+          }
+        ],
+        "checks": [
+          {
+            "id": "semver-resolved",
+            "status": "pass",
+            "rows": [
+              {
+                "metric": "time",
+                "unit": "seconds",
+                "status": "pass",
+                "limit": 0.15,
+                "before": 0.6594022,
+                "after": 0.6463555,
+                "change": -0.019785648273542455,
+                "low": -0.04226186847699398,
+                "high": 0.0808948717288771,
+                "noise": 0.04380291922454127,
+                "samples": {
+                  "base": [
+                    0.6594022, 0.6886424, 0.6911064, 0.6676657, 0.6388124, 0.6370168, 0.6353089, 0.6488483,
+                    0.6636799
+                  ],
+                  "trial": [
+                    0.697945, 0.6874704, 0.7013368, 0.7064593, 0.6422231, 0.6421683, 0.6394489, 0.6364387,
+                    0.6463555
+                  ],
+                  "control": [
+                    0.6626365, 0.6576615, 0.6814058, 0.67297, 0.6597437, 0.6386139, 0.6583175, 0.6450654,
+                    0.6377838
+                  ]
+                }
+              },
+              {
+                "metric": "memory",
+                "unit": "bytes",
+                "limit": 0.2,
+                "status": "pass",
+                "before": 36519936,
+                "after": 36687872,
+                "change": 0.004598474652310447,
+                "low": -0.00335008375209378,
+                "high": 0.015329125338142457,
+                "noise": 0.009924438930867252,
+                "samples": {
+                  "base": [
+                    36425728, 36605952, 36757504, 36732928, 36519936, 36679680, 36147200, 36261888, 36339712
+                  ],
+                  "trial": [
+                    36896768, 37011456, 36511744, 37056512, 36786176, 36605952, 36253696, 36687872, 36556800
+                  ],
+                  "control": [
+                    36483072, 36855808, 36564992, 36208640, 36163584, 36319232, 36511744, 36466688, 36597760
+                  ]
+                }
+              },
+              {
+                "metric": "cpu",
+                "unit": "seconds",
+                "limit": 0.25,
+                "status": "pass",
+                "before": 0.71875,
+                "after": 0.703125,
+                "change": -0.021739130434782594,
+                "low": -0.06521739130434778,
+                "high": 0.045454545454545414,
+                "noise": 0.09090909090909083,
+                "samples": {
+                  "base": [0.734375, 0.75, 0.765625, 0.6875, 0.6875, 0.6875, 0.6875, 0.71875, 0.71875],
+                  "trial": [
+                    0.734375, 0.703125, 0.796875, 0.703125, 0.671875, 0.6875, 0.71875, 0.6875, 0.671875
+                  ],
+                  "control": [
+                    0.703125, 0.71875, 0.78125, 0.6875, 0.6875, 0.71875, 0.703125, 0.65625, 0.65625
+                  ]
+                }
+              }
+            ],
+            "runs": 9,
+            "observed": {
+              "files": 0,
+              "state": 0,
+              "stdout": "exact"
+            },
+            "tested": true
+          },
+          {
+            "id": "semver-requests",
+            "status": "inconclusive",
+            "rows": [
+              {
+                "metric": "time",
+                "unit": "seconds",
+                "status": "pass",
+                "limit": 0.15,
+                "before": 0.0938608,
+                "after": 0.0923137,
+                "change": -0.016482919387007078,
+                "low": -0.06342032805592346,
+                "high": 0.01671530451900316,
+                "noise": 0.07479044036673477,
+                "samples": {
+                  "base": [
+                    0.1056323, 0.0962458, 0.0926576, 0.0938608, 0.0944538, 0.0933307, 0.0913394, 0.0995501,
+                    0.0912655
+                  ],
+                  "trial": [
+                    0.0922423, 0.0946636, 0.0921892, 0.0923137, 0.0995769, 0.0942064, 0.0913202, 0.0932366,
+                    0.0921054
+                  ],
+                  "control": [
+                    0.0920596, 0.0926228, 0.0938016, 0.0952444, 0.0918359, 0.0921128, 0.0915687, 0.0916657,
+                    0.0955855
+                  ]
+                }
+              },
+              {
+                "metric": "memory",
+                "unit": "bytes",
+                "limit": 0.2,
+                "status": "pass",
+                "before": 35323904,
+                "after": 35209216,
+                "change": -0.0032467532467532756,
+                "low": -0.0052089362194698285,
+                "high": 0.011186203682125306,
+                "noise": 0.006378290618114346,
+                "samples": {
+                  "base": [
+                    35188736, 35344384, 35323904, 34951168, 35094528, 35377152, 35385344, 35151872, 35397632
+                  ],
+                  "trial": [
+                    35225600, 35721216, 35639296, 35201024, 35151872, 35545088, 35209216, 35176448, 35176448
+                  ],
+                  "control": [
+                    35368960, 35213312, 35303424, 35495936, 35188736, 35217408, 35319808, 35483648, 35328000
+                  ]
+                }
+              },
+              {
+                "metric": "cpu",
+                "unit": "seconds",
+                "limit": 0.25,
+                "status": "inconclusive",
+                "before": 0.109375,
+                "after": 0.09375,
+                "change": -0.1428571428571429,
+                "low": -0.33333333333333337,
+                "high": 0.16666666666666674,
+                "noise": 0.2857142857142858,
+                "samples": {
+                  "base": [0.125, 0.09375, 0.09375, 0.09375, 0.09375, 0.109375, 0.15625, 0.125, 0.140625],
+                  "trial": [
+                    0.09375, 0.078125, 0.125, 0.09375, 0.09375, 0.09375, 0.09375, 0.109375, 0.171875
+                  ],
+                  "control": [
+                    0.125, 0.15625, 0.109375, 0.109375, 0.09375, 0.109375, 0.140625, 0.109375, 0.109375
+                  ]
+                }
+              }
+            ],
+            "runs": 9,
+            "observed": {
+              "files": 0,
+              "state": 0,
+              "stdout": "exact"
+            },
+            "tested": true
+          }
+        ]
+      }
+    },
+    {
+      "inputs": {
+        "project": "semver",
+        "kind": "repair",
+        "before": "f8b8b619e71746a47852a9d301f3087ab311444f",
+        "patch": "2490dad2055725811884dae3ee5cbf5f52208b0d74171413366fb369251467f0",
+        "author": "coding agent",
+        "after": "f8b8b619e71746a47852a9d301f3087ab311444f",
+        "changed": ["functions/parse.js"],
+        "plan": {
+          "schema": 1,
+          "project": ".",
+          "runs": 9,
+          "timeout": 45,
+          "test": ["node", "field-semver.cjs", "test"],
+          "protect": ["field-lock.json"],
+          "workloads": [
+            {
+              "id": "semver-resolved",
+              "run": ["node", "field-semver.cjs", "resolved"],
+              "maxIncreasePercent": {
+                "time": 15,
+                "memory": 20,
+                "cpu": 25
+              }
+            },
+            {
+              "id": "semver-requests",
+              "run": ["node", "field-semver.cjs", "requests"],
+              "maxIncreasePercent": {
+                "time": 15,
+                "memory": 20,
+                "cpu": 25
+              }
+            }
+          ]
+        },
+        "driver": "2ccebd2ed91391268a4bc2450815a74de88df5fc076005a7448785b643b3fb84",
+        "preview": {
+          "schema": 1,
+          "action": "pr",
+          "base": "ba291c50833007c4e67e9808a271e28fa561465e",
+          "baseline": "ba291c50833007c4e67e9808a271e28fa561465e",
+          "head": "90ca6005e0695e3613d584f30cd4423ec4778767",
+          "policyHash": "ca0ef04e080def75337abf6b8feb55515698596734b947f1c3b849fe16238471",
+          "changedFiles": 1,
+          "outsideProject": 0,
+          "status": "preview",
+          "project": ".",
+          "platform": "win32",
+          "runs": 9,
+          "protectedInput": false,
+          "omitted": [],
+          "workloads": [
+            {
+              "id": "semver-resolved",
+              "maxIncreasePercent": {
+                "time": 15,
+                "memory": 20,
+                "cpu": 25
+              }
+            },
+            {
+              "id": "semver-requests",
+              "maxIncreasePercent": {
+                "time": 15,
+                "memory": 20,
+                "cpu": 25
+              }
+            }
+          ],
+          "checks": []
+        }
+      },
+      "code": 0,
+      "report": {
+        "schema": 1,
+        "action": "pr",
+        "base": "ba291c50833007c4e67e9808a271e28fa561465e",
+        "baseline": "ba291c50833007c4e67e9808a271e28fa561465e",
+        "head": "90ca6005e0695e3613d584f30cd4423ec4778767",
+        "policyHash": "ca0ef04e080def75337abf6b8feb55515698596734b947f1c3b849fe16238471",
+        "changedFiles": 1,
+        "outsideProject": 0,
+        "status": "pass",
+        "project": ".",
+        "platform": "win32",
+        "runs": 9,
+        "protectedInput": false,
+        "omitted": [],
+        "workloads": [
+          {
+            "id": "semver-resolved",
+            "maxIncreasePercent": {
+              "time": 15,
+              "memory": 20,
+              "cpu": 25
+            }
+          },
+          {
+            "id": "semver-requests",
+            "maxIncreasePercent": {
+              "time": 15,
+              "memory": 20,
+              "cpu": 25
+            }
+          }
+        ],
+        "checks": [
+          {
+            "id": "semver-resolved",
+            "status": "pass",
+            "rows": [
+              {
+                "metric": "time",
+                "unit": "seconds",
+                "status": "pass",
+                "limit": 0.15,
+                "before": 0.4444393,
+                "after": 0.478089,
+                "change": 0.07571270137451847,
+                "low": 0.05924361615859719,
+                "high": 0.10200614155015808,
+                "noise": 0.0390101822965534,
+                "samples": {
+                  "base": [
+                    0.4621315, 0.4414195, 0.4459589, 0.4399076, 0.43689, 0.4371968, 0.4488229, 0.4489969,
+                    0.4444393
+                  ],
+                  "trial": [
+                    0.4755971, 0.478089, 0.4801356, 0.4741778, 0.4864709, 0.486447, 0.4858454, 0.4748014,
+                    0.4700891
+                  ],
+                  "control": [
+                    0.461381, 0.4412269, 0.4416734, 0.4423442, 0.4428219, 0.4671362, 0.4577651, 0.4365354,
+                    0.4405086
+                  ]
+                }
+              },
+              {
+                "metric": "memory",
+                "unit": "bytes",
+                "limit": 0.2,
+                "status": "pass",
+                "before": 35762176,
+                "after": 35586048,
+                "change": -0.004924979956476894,
+                "low": -0.013386727688787237,
+                "high": 0.006618548592845164,
+                "noise": 0.012438097431763273,
+                "samples": {
+                  "base": [
+                    35196928, 35819520, 35762176, 35385344, 36339712, 35565568, 35799040, 35323904, 36007936
+                  ],
+                  "trial": [
+                    35319808, 35352576, 35287040, 35610624, 35586048, 36249600, 35692544, 35368960, 35618816
+                  ],
+                  "control": [
+                    35852288, 35680256, 35282944, 35774464, 35565568, 35520512, 35950592, 35627008, 35209216
+                  ]
+                }
+              },
+              {
+                "metric": "cpu",
+                "unit": "seconds",
+                "limit": 0.25,
+                "status": "pass",
+                "before": 0.484375,
+                "after": 0.515625,
+                "change": 0.06451612903225801,
+                "low": -0.08823529411764697,
+                "high": 0.10000000000000009,
+                "noise": 0.1333333333333333,
+                "samples": {
+                  "base": [0.484375, 0.4375, 0.484375, 0.53125, 0.46875, 0.5, 0.546875, 0.53125, 0.46875],
+                  "trial": [
+                    0.46875, 0.53125, 0.484375, 0.453125, 0.515625, 0.53125, 0.53125, 0.515625, 0.46875
+                  ],
+                  "control": [
+                    0.46875, 0.46875, 0.546875, 0.515625, 0.4375, 0.546875, 0.453125, 0.53125, 0.46875
+                  ]
+                }
+              }
+            ],
+            "runs": 9,
+            "observed": {
+              "files": 0,
+              "state": 0,
+              "stdout": "exact"
+            },
+            "tested": true
+          },
+          {
+            "id": "semver-requests",
+            "status": "pass",
+            "rows": [
+              {
+                "metric": "time",
+                "unit": "seconds",
+                "status": "pass",
+                "limit": 0.15,
+                "before": 1.4181198,
+                "after": 0.1021038,
+                "change": -0.9280005821793053,
+                "low": -0.9299698249883135,
+                "high": -0.9259135579375232,
+                "noise": 0.012805958571040055,
+                "samples": {
+                  "base": [
+                    1.4452372, 1.4275422, 1.4195852, 1.4147663, 1.4069969, 1.4280173, 1.4181198, 1.4128469,
+                    1.4068285
+                  ],
+                  "trial": [
+                    0.0981815, 0.1009581, 0.1051056, 0.0998496, 0.1057358, 0.1021038, 0.1046728, 0.0994138,
+                    0.102838
+                  ],
+                  "control": [
+                    1.4012768, 1.4326796, 1.4289614, 1.4002741, 1.4611698, 1.4244564, 1.4094923, 1.4146974,
+                    1.4309251
+                  ]
+                }
+              },
+              {
+                "metric": "memory",
+                "unit": "bytes",
+                "limit": 0.2,
+                "status": "pass",
+                "before": 34299904,
+                "after": 35024896,
+                "change": 0.021136852161452113,
+                "low": 0.014628924833491874,
+                "high": 0.02665386000720371,
+                "noise": 0.00986685687113642,
+                "samples": {
+                  "base": [
+                    34299904, 34762752, 34385920, 34197504, 34439168, 34283520, 34086912, 34332672, 34115584
+                  ],
+                  "trial": [
+                    34652160, 35237888, 35041280, 34877440, 35057664, 35180544, 35024896, 34942976, 34873344
+                  ],
+                  "control": [
+                    34668544, 34537472, 34361344, 34344960, 34131968, 34627584, 34107392, 34455552, 34533376
+                  ]
+                }
+              },
+              {
+                "metric": "cpu",
+                "unit": "seconds",
+                "limit": 0.25,
+                "status": "pass",
+                "before": 1.4375,
+                "after": 0.109375,
+                "change": -0.9239130434782609,
+                "low": -0.9347826086956522,
+                "high": -0.9230769230769231,
+                "noise": 0.022222222222222143,
+                "samples": {
+                  "base": [1.40625, 1.4375, 1.4375, 1.4375, 1.390625, 1.4375, 1.421875, 1.484375, 1.421875],
+                  "trial": [
+                    0.109375, 0.15625, 0.109375, 0.109375, 0.09375, 0.09375, 0.109375, 0.078125, 0.09375
+                  ],
+                  "control": [
+                    1.375, 1.46875, 1.4375, 1.453125, 1.46875, 1.40625, 1.421875, 1.40625, 1.421875
+                  ]
+                }
+              }
+            ],
+            "runs": 9,
+            "observed": {
+              "files": 0,
+              "state": 0,
+              "stdout": "exact"
+            },
+            "tested": true
+          }
+        ]
+      },
+      "patch": "diff --git a/functions/parse.js b/functions/parse.js\nindex 42ac5ddbbc0129cd7438e9f84ef7e20fb641a474..0ebfa59fe7af4d0a8636dad7315af40334dcd876 100644\n--- a/functions/parse.js\n+++ b/functions/parse.js\n@@ -13,6 +13,11 @@ const parse = (version, options) => {\n     return null\n   }\n \n+  // Skip constructor exceptions for range operators and names.\n+  if (options === undefined && /^[^0-9v=\\s]/.test(version)) {\n+    return null\n+  }\n+\n   try {\n     return new SemVer(version, options)\n   } catch (er) {\n"
+    },
+    {
+      "inputs": {
+        "project": "semver",
+        "kind": "recheck",
+        "before": "796cbe29b06d102e1b16f3ed78eaba210ece951e",
+        "patch": "e7fffd847e6adeda9872df77805fc1fad76bb30e0da09b1484701b23d09da598",
+        "author": "coding agent",
+        "after": "f8b8b619e71746a47852a9d301f3087ab311444f",
+        "changed": ["functions/parse.js"],
+        "plan": {
+          "schema": 1,
+          "project": ".",
+          "runs": 9,
+          "timeout": 45,
+          "test": ["node", "field-semver.cjs", "test"],
+          "protect": ["field-lock.json"],
+          "workloads": [
+            {
+              "id": "semver-resolved",
+              "run": ["node", "field-semver.cjs", "resolved"],
+              "maxIncreasePercent": {
+                "time": 15,
+                "memory": 20,
+                "cpu": 25
+              }
+            },
+            {
+              "id": "semver-requests",
+              "run": ["node", "field-semver.cjs", "requests"],
+              "maxIncreasePercent": {
+                "time": 15,
+                "memory": 20,
+                "cpu": 25
+              }
+            }
+          ]
+        },
+        "driver": "2ccebd2ed91391268a4bc2450815a74de88df5fc076005a7448785b643b3fb84",
+        "preview": {
+          "schema": 1,
+          "action": "pr",
+          "base": "3d43fa72f733401d4bcb7e28def59180a41786a7",
+          "baseline": "3d43fa72f733401d4bcb7e28def59180a41786a7",
+          "head": "04d9096c1ea2b0d2b1cd03dd91c292ceb8f97b67",
+          "policyHash": "ca0ef04e080def75337abf6b8feb55515698596734b947f1c3b849fe16238471",
+          "changedFiles": 1,
+          "outsideProject": 0,
+          "status": "preview",
+          "project": ".",
+          "platform": "win32",
+          "runs": 9,
+          "protectedInput": false,
+          "omitted": [],
+          "workloads": [
+            {
+              "id": "semver-resolved",
+              "maxIncreasePercent": {
+                "time": 15,
+                "memory": 20,
+                "cpu": 25
+              }
+            },
+            {
+              "id": "semver-requests",
+              "maxIncreasePercent": {
+                "time": 15,
+                "memory": 20,
+                "cpu": 25
+              }
+            }
+          ],
+          "checks": []
+        }
+      },
+      "code": 3,
+      "report": {
+        "schema": 1,
+        "action": "pr",
+        "base": "3d43fa72f733401d4bcb7e28def59180a41786a7",
+        "baseline": "3d43fa72f733401d4bcb7e28def59180a41786a7",
+        "head": "04d9096c1ea2b0d2b1cd03dd91c292ceb8f97b67",
+        "policyHash": "ca0ef04e080def75337abf6b8feb55515698596734b947f1c3b849fe16238471",
+        "changedFiles": 1,
+        "outsideProject": 0,
+        "status": "inconclusive",
+        "project": ".",
+        "platform": "win32",
+        "runs": 9,
+        "protectedInput": false,
+        "omitted": [],
+        "workloads": [
+          {
+            "id": "semver-resolved",
+            "maxIncreasePercent": {
+              "time": 15,
+              "memory": 20,
+              "cpu": 25
+            }
+          },
+          {
+            "id": "semver-requests",
+            "maxIncreasePercent": {
+              "time": 15,
+              "memory": 20,
+              "cpu": 25
+            }
+          }
+        ],
+        "checks": [
+          {
+            "id": "semver-resolved",
+            "status": "pass",
+            "rows": [
+              {
+                "metric": "time",
+                "unit": "seconds",
+                "status": "pass",
+                "limit": 0.15,
+                "before": 0.6422533,
+                "after": 0.4799771,
+                "change": -0.25266697734367427,
+                "low": -0.266120807782671,
+                "high": -0.22781930431497988,
+                "noise": 0.019365944562120818,
+                "samples": {
+                  "base": [
+                    0.6431005, 0.6364147, 0.6540274, 0.6422533, 0.6587277, 0.6397634, 0.649456, 0.6334354,
+                    0.6399809
+                  ],
+                  "trial": [
+                    0.4791292, 0.4778651, 0.4799771, 0.475147, 0.4959356, 0.4808276, 0.4743646, 0.4924157,
+                    0.5026246
+                  ],
+                  "control": [
+                    0.6558007, 0.6400142, 0.6443008, 0.6340071, 0.6428472, 0.6341354, 0.6411171, 0.6395426,
+                    0.6769067
+                  ]
+                }
+              },
+              {
+                "metric": "memory",
+                "unit": "bytes",
+                "limit": 0.2,
+                "status": "pass",
+                "before": 36474880,
+                "after": 35520512,
+                "change": -0.026165075800112292,
+                "low": -0.037649424645290974,
+                "high": -0.012074023922365007,
+                "noise": 0.012700534759358284,
+                "samples": {
+                  "base": [
+                    36298752, 36474880, 36577280, 36663296, 36294656, 36323328, 36925440, 36782080, 36204544
+                  ],
+                  "trial": [
+                    35860480, 35921920, 35688448, 35172352, 35266560, 35282944, 35520512, 35397632, 36036608
+                  ],
+                  "control": [
+                    36372480, 36114432, 37015552, 36384768, 36569088, 36429824, 36765696, 36847616, 36564992
+                  ]
+                }
+              },
+              {
+                "metric": "cpu",
+                "unit": "seconds",
+                "limit": 0.25,
+                "status": "pass",
+                "before": 0.6875,
+                "after": 0.515625,
+                "change": -0.25,
+                "low": -0.32608695652173914,
+                "high": -0.2142857142857143,
+                "noise": 0.09523809523809534,
+                "samples": {
+                  "base": [
+                    0.625, 0.734375, 0.71875, 0.671875, 0.671875, 0.703125, 0.71875, 0.65625, 0.6875
+                  ],
+                  "trial": [0.515625, 0.46875, 0.4375, 0.484375, 0.515625, 0.515625, 0.53125, 0.5, 0.59375],
+                  "control": [0.75, 0.65625, 0.6875, 0.65625, 0.671875, 0.65625, 0.75, 0.640625, 0.703125]
+                }
+              }
+            ],
+            "runs": 9,
+            "observed": {
+              "files": 0,
+              "state": 0,
+              "stdout": "exact"
+            },
+            "tested": true
+          },
+          {
+            "id": "semver-requests",
+            "status": "inconclusive",
+            "rows": [
+              {
+                "metric": "time",
+                "unit": "seconds",
+                "status": "pass",
+                "limit": 0.15,
+                "before": 0.095468,
+                "after": 0.1033886,
+                "change": 0.08296602002765319,
+                "low": 0.05451818398056396,
+                "high": 0.13470660244355814,
+                "noise": 0.05043774467657958,
+                "samples": {
+                  "base": [
+                    0.0920449, 0.095468, 0.0926354, 0.0918546, 0.0999347, 0.0975965, 0.0960627, 0.0962743,
+                    0.0907659
+                  ],
+                  "trial": [
+                    0.1050908, 0.1007445, 0.105114, 0.101523, 0.1021695, 0.1065594, 0.1036938, 0.1033886,
+                    0.1010542
+                  ],
+                  "control": [
+                    0.094202, 0.0914773, 0.0922132, 0.0956734, 0.0928989, 0.0956228, 0.0939543, 0.0916516,
+                    0.0910121
+                  ]
+                }
+              },
+              {
+                "metric": "memory",
+                "unit": "bytes",
+                "limit": 0.2,
+                "status": "pass",
+                "before": 35246080,
+                "after": 34996224,
+                "change": -0.007088901801278302,
+                "low": -0.014758861127251555,
+                "high": 0.0016360874138132697,
+                "noise": 0.00842203766522398,
+                "samples": {
+                  "base": [
+                    35246080, 35467264, 35061760, 34951168, 35307520, 35311616, 35241984, 35049472, 36102144
+                  ],
+                  "trial": [
+                    34926592, 35209216, 34648064, 35160064, 34996224, 35336192, 34975744, 35106816, 34725888
+                  ],
+                  "control": [
+                    34934784, 35016704, 35307520, 35241984, 35172352, 35328000, 34996224, 35573760, 35426304
+                  ]
+                }
+              },
+              {
+                "metric": "cpu",
+                "unit": "seconds",
+                "limit": 0.25,
+                "status": "inconclusive",
+                "before": 0.109375,
+                "after": 0.109375,
+                "change": 0,
+                "low": -0.25,
+                "high": 0.33333333333333326,
+                "noise": 0.6000000000000001,
+                "samples": {
+                  "base": [
+                    0.171875, 0.09375, 0.078125, 0.125, 0.109375, 0.09375, 0.109375, 0.125, 0.140625
+                  ],
+                  "trial": [0.09375, 0.125, 0.09375, 0.125, 0.125, 0.125, 0.09375, 0.09375, 0.109375],
+                  "control": [
+                    0.140625, 0.078125, 0.125, 0.078125, 0.078125, 0.09375, 0.140625, 0.140625, 0.140625
+                  ]
+                }
+              }
+            ],
+            "runs": 9,
+            "observed": {
+              "files": 0,
+              "state": 0,
+              "stdout": "exact"
+            },
+            "tested": true
+          }
+        ]
+      },
+      "patch": "diff --git a/functions/parse.js b/functions/parse.js\nindex a66663aa5918fbda6213d37cd8b9ed8aa7741d52..0ebfa59fe7af4d0a8636dad7315af40334dcd876 100644\n--- a/functions/parse.js\n+++ b/functions/parse.js\n@@ -1,11 +1,6 @@\n const { MAX_LENGTH } = require('../internal/constants')\n-const { re, t } = require('../internal/re')\n const SemVer = require('../classes/semver')\n-\n-const parseOptions = require('../internal/parse-options')\n const parse = (version, options) => {\n-  options = parseOptions(options)\n-\n   if (version instanceof SemVer) {\n     return version\n   }\n@@ -18,8 +13,8 @@ const parse = (version, options) => {\n     return null\n   }\n \n-  const r = options.loose ? re[t.LOOSE] : re[t.FULL]\n-  if (!r.test(version)) {\n+  // Skip constructor exceptions for range operators and names.\n+  if (options === undefined && /^[^0-9v=\\s]/.test(version)) {\n     return null\n   }\n"
+    },
+    {
+      "inputs": {
+        "project": "attrs",
+        "kind": "as-submitted",
+        "before": "f830e60f9c6485aa7037a52f03fdd28428dfbfc4",
+        "after": "a35096ceada38df5009ccda51b0e5b4d45b34147",
+        "changed": ["changelog.d/1646.change.md", "src/attr/_funcs.py", "tests/test_funcs.py"],
+        "plan": {
+          "schema": 1,
+          "project": ".",
+          "runs": 9,
+          "timeout": 45,
+          "test": ["python", "-I", "-S", "-B", "field-attrs.py", "test"],
+          "protect": ["field-lock.json"],
+          "workloads": [
+            {
+              "id": "attrs-convert",
+              "run": ["python", "-I", "-S", "-B", "field-attrs.py", "convert"],
+              "maxIncreasePercent": {
+                "time": 15,
+                "memory": 20,
+                "cpu": 25
+              }
+            }
+          ]
+        },
+        "driver": "c33bd8f978f27c2a89264a5688aaa98370dd037ba10bd39caee7466704f369dd",
+        "preview": {
+          "schema": 1,
+          "action": "pr",
+          "base": "aa62a8db972a4a8810ba233bd6a158e77255d177",
+          "baseline": "aa62a8db972a4a8810ba233bd6a158e77255d177",
+          "head": "6da2149059c18e81764c35d0ae7064d1bfb5f00f",
+          "policyHash": "b70a7d4213f4e2febda0eb428e70623cad1421c1662e413d5d9cbd7eae099f6a",
+          "changedFiles": 3,
+          "outsideProject": 0,
+          "status": "preview",
+          "project": ".",
+          "platform": "win32",
+          "runs": 9,
+          "protectedInput": true,
+          "omitted": [],
+          "workloads": [
+            {
+              "id": "attrs-convert",
+              "maxIncreasePercent": {
+                "time": 15,
+                "memory": 20,
+                "cpu": 25
+              }
+            }
+          ],
+          "checks": []
+        }
+      },
+      "code": 3,
+      "report": {
+        "schema": 1,
+        "action": "pr",
+        "base": "aa62a8db972a4a8810ba233bd6a158e77255d177",
+        "baseline": "aa62a8db972a4a8810ba233bd6a158e77255d177",
+        "head": "6da2149059c18e81764c35d0ae7064d1bfb5f00f",
+        "policyHash": "b70a7d4213f4e2febda0eb428e70623cad1421c1662e413d5d9cbd7eae099f6a",
+        "changedFiles": 3,
+        "outsideProject": 0,
+        "status": "inconclusive",
+        "project": ".",
+        "platform": "win32",
+        "runs": 9,
+        "protectedInput": true,
+        "omitted": [],
+        "workloads": [
+          {
+            "id": "attrs-convert",
+            "maxIncreasePercent": {
+              "time": 15,
+              "memory": 20,
+              "cpu": 25
+            }
+          }
+        ],
+        "checks": [
+          {
+            "id": "attrs-convert",
+            "status": "inconclusive",
+            "reason": "inputs",
+            "rows": []
+          }
+        ]
+      }
+    },
+    {
+      "inputs": {
+        "project": "attrs",
+        "kind": "history",
+        "before": "f830e60f9c6485aa7037a52f03fdd28428dfbfc4",
+        "after": "a35096ceada38df5009ccda51b0e5b4d45b34147",
+        "changed": ["changelog.d/1646.change.md", "src/attr/_funcs.py"],
+        "plan": {
+          "schema": 1,
+          "project": ".",
+          "runs": 9,
+          "timeout": 45,
+          "test": ["python", "-I", "-S", "-B", "field-attrs.py", "test"],
+          "protect": ["field-lock.json"],
+          "workloads": [
+            {
+              "id": "attrs-convert",
+              "run": ["python", "-I", "-S", "-B", "field-attrs.py", "convert"],
+              "maxIncreasePercent": {
+                "time": 15,
+                "memory": 20,
+                "cpu": 25
+              }
+            }
+          ]
+        },
+        "driver": "c33bd8f978f27c2a89264a5688aaa98370dd037ba10bd39caee7466704f369dd",
+        "preview": {
+          "schema": 1,
+          "action": "pr",
+          "base": "2fe379a0fd082510e9512bdbed9cef15fa3a864b",
+          "baseline": "2fe379a0fd082510e9512bdbed9cef15fa3a864b",
+          "head": "1521a2b702d6911a9010ce11e19904e9d9107468",
+          "policyHash": "b70a7d4213f4e2febda0eb428e70623cad1421c1662e413d5d9cbd7eae099f6a",
+          "changedFiles": 2,
+          "outsideProject": 0,
+          "status": "preview",
+          "project": ".",
+          "platform": "win32",
+          "runs": 9,
+          "protectedInput": false,
+          "omitted": [],
+          "workloads": [
+            {
+              "id": "attrs-convert",
+              "maxIncreasePercent": {
+                "time": 15,
+                "memory": 20,
+                "cpu": 25
+              }
+            }
+          ],
+          "checks": []
+        }
+      },
+      "code": 0,
+      "report": {
+        "schema": 1,
+        "action": "pr",
+        "base": "2fe379a0fd082510e9512bdbed9cef15fa3a864b",
+        "baseline": "2fe379a0fd082510e9512bdbed9cef15fa3a864b",
+        "head": "1521a2b702d6911a9010ce11e19904e9d9107468",
+        "policyHash": "b70a7d4213f4e2febda0eb428e70623cad1421c1662e413d5d9cbd7eae099f6a",
+        "changedFiles": 2,
+        "outsideProject": 0,
+        "status": "pass",
+        "project": ".",
+        "platform": "win32",
+        "runs": 9,
+        "protectedInput": false,
+        "omitted": [],
+        "workloads": [
+          {
+            "id": "attrs-convert",
+            "maxIncreasePercent": {
+              "time": 15,
+              "memory": 20,
+              "cpu": 25
+            }
+          }
+        ],
+        "checks": [
+          {
+            "id": "attrs-convert",
+            "status": "pass",
+            "rows": [
+              {
+                "metric": "time",
+                "unit": "seconds",
+                "status": "pass",
+                "limit": 0.15,
+                "before": 0.3660064,
+                "after": 0.2912148,
+                "change": -0.20434506063281954,
+                "low": -0.20676573218713157,
+                "high": -0.19817550143148144,
+                "noise": 0.01953113806212481,
+                "samples": {
+                  "base": [
+                    0.3669877, 0.3620839, 0.3681884, 0.3661007, 0.3667068, 0.3639895, 0.3647248, 0.3660064,
+                    0.3631902
+                  ],
+                  "trial": [
+                    0.2927387, 0.2912417, 0.2906453, 0.290893, 0.2912148, 0.2908844, 0.2901292, 0.2924876,
+                    0.2918322
+                  ],
+                  "control": [
+                    0.3733935, 0.3751919, 0.3669389, 0.3655263, 0.3645943, 0.3632518, 0.3669616, 0.3637707,
+                    0.3632573
+                  ]
+                }
+              },
+              {
+                "metric": "memory",
+                "unit": "bytes",
+                "limit": 0.2,
+                "status": "pass",
+                "before": 16642048,
+                "after": 16683008,
+                "change": 0.0024612355402411357,
+                "low": -0.03385049365303239,
+                "high": 0.04402361042793901,
+                "noise": 0.04103773584905657,
+                "samples": {
+                  "base": [
+                    16498688, 16637952, 16654336, 16683008, 17424384, 16642048, 17502208, 16629760, 16637952
+                  ],
+                  "trial": [
+                    16617472, 16834560, 16642048, 16875520, 17387520, 17489920, 16617472, 16674816, 16683008
+                  ],
+                  "control": [
+                    17321984, 16633856, 17448960, 16965632, 16633856, 17367040, 16637952, 16646144, 16629760
+                  ]
+                }
+              },
+              {
+                "metric": "cpu",
+                "unit": "seconds",
+                "limit": 0.25,
+                "status": "pass",
+                "before": 0.359375,
+                "after": 0.296875,
+                "change": -0.17391304347826086,
+                "low": -0.21739130434782605,
+                "high": -0.13636363636363635,
+                "noise": 0.045454545454545414,
+                "samples": {
+                  "base": [
+                    0.375, 0.34375, 0.359375, 0.359375, 0.34375, 0.359375, 0.359375, 0.34375, 0.359375
+                  ],
+                  "trial": [
+                    0.28125, 0.296875, 0.296875, 0.25, 0.296875, 0.3125, 0.28125, 0.296875, 0.28125
+                  ],
+                  "control": [
+                    0.359375, 0.375, 0.34375, 0.359375, 0.34375, 0.359375, 0.359375, 0.359375, 0.359375
+                  ]
+                }
+              }
+            ],
+            "runs": 9,
+            "observed": {
+              "files": 0,
+              "state": 0,
+              "stdout": "exact"
+            },
+            "tested": true
+          }
+        ]
+      }
+    },
+    {
+      "inputs": {
+        "project": "attrs",
+        "kind": "control",
+        "before": "f830e60f9c6485aa7037a52f03fdd28428dfbfc4",
+        "after": "f830e60f9c6485aa7037a52f03fdd28428dfbfc4",
+        "changed": ["FIELD.md"],
+        "plan": {
+          "schema": 1,
+          "project": ".",
+          "runs": 9,
+          "timeout": 45,
+          "test": ["python", "-I", "-S", "-B", "field-attrs.py", "test"],
+          "protect": ["field-lock.json"],
+          "workloads": [
+            {
+              "id": "attrs-convert",
+              "run": ["python", "-I", "-S", "-B", "field-attrs.py", "convert"],
+              "maxIncreasePercent": {
+                "time": 15,
+                "memory": 20,
+                "cpu": 25
+              }
+            }
+          ]
+        },
+        "driver": "c33bd8f978f27c2a89264a5688aaa98370dd037ba10bd39caee7466704f369dd",
+        "preview": {
+          "schema": 1,
+          "action": "pr",
+          "base": "2fe379a0fd082510e9512bdbed9cef15fa3a864b",
+          "baseline": "2fe379a0fd082510e9512bdbed9cef15fa3a864b",
+          "head": "9e2236d674652b9b835afbb85027c83ad7879002",
+          "policyHash": "b70a7d4213f4e2febda0eb428e70623cad1421c1662e413d5d9cbd7eae099f6a",
+          "changedFiles": 1,
+          "outsideProject": 0,
+          "status": "preview",
+          "project": ".",
+          "platform": "win32",
+          "runs": 9,
+          "protectedInput": false,
+          "omitted": [],
+          "workloads": [
+            {
+              "id": "attrs-convert",
+              "maxIncreasePercent": {
+                "time": 15,
+                "memory": 20,
+                "cpu": 25
+              }
+            }
+          ],
+          "checks": []
+        }
+      },
+      "code": 0,
+      "report": {
+        "schema": 1,
+        "action": "pr",
+        "base": "2fe379a0fd082510e9512bdbed9cef15fa3a864b",
+        "baseline": "2fe379a0fd082510e9512bdbed9cef15fa3a864b",
+        "head": "9e2236d674652b9b835afbb85027c83ad7879002",
+        "policyHash": "b70a7d4213f4e2febda0eb428e70623cad1421c1662e413d5d9cbd7eae099f6a",
+        "changedFiles": 1,
+        "outsideProject": 0,
+        "status": "pass",
+        "project": ".",
+        "platform": "win32",
+        "runs": 9,
+        "protectedInput": false,
+        "omitted": [],
+        "workloads": [
+          {
+            "id": "attrs-convert",
+            "maxIncreasePercent": {
+              "time": 15,
+              "memory": 20,
+              "cpu": 25
+            }
+          }
+        ],
+        "checks": [
+          {
+            "id": "attrs-convert",
+            "status": "pass",
+            "rows": [
+              {
+                "metric": "time",
+                "unit": "seconds",
+                "status": "pass",
+                "limit": 0.15,
+                "before": 0.3652149,
+                "after": 0.3690052,
+                "change": 0.010378273175601471,
+                "low": -0.04356445129174469,
+                "high": 0.0279398102918329,
+                "noise": 0.06794673155467057,
+                "samples": {
+                  "base": [
+                    0.3638089, 0.3786119, 0.3862025, 0.3632736, 0.3626883, 0.3669531, 0.3652149, 0.3633274,
+                    0.3906856
+                  ],
+                  "trial": [
+                    0.3690052, 0.3814093, 0.3772057, 0.3693778, 0.3695791, 0.3659894, 0.3662842, 0.3590277,
+                    0.3648204
+                  ],
+                  "control": [
+                    0.3938397, 0.393704, 0.3778594, 0.3624965, 0.3723871, 0.3645982, 0.3663777, 0.3676609,
+                    0.3682058
+                  ]
+                }
+              },
+              {
+                "metric": "memory",
+                "unit": "bytes",
+                "limit": 0.2,
+                "status": "pass",
+                "before": 17121280,
+                "after": 17104896,
+                "change": -0.000956937799043045,
+                "low": -0.0271996215704825,
+                "high": 0.04158512720156571,
+                "noise": 0.04872139267786957,
+                "samples": {
+                  "base": [
+                    17317888, 17440768, 17121280, 16744448, 16629760, 17461248, 17498112, 16625664, 16744448
+                  ],
+                  "trial": [
+                    17104896, 16846848, 17469440, 16932864, 17301504, 17043456, 17510400, 16621568, 17440768
+                  ],
+                  "control": [
+                    16637952, 16650240, 16642048, 16633856, 17444864, 17436672, 16629760, 16633856, 17448960
+                  ]
+                }
+              },
+              {
+                "metric": "cpu",
+                "unit": "seconds",
+                "limit": 0.25,
+                "status": "pass",
+                "before": 0.359375,
+                "after": 0.359375,
+                "change": 0,
+                "low": -0.07999999999999996,
+                "high": 0.04347826086956519,
+                "noise": 0.04166666666666674,
+                "samples": {
+                  "base": [
+                    0.359375, 0.359375, 0.390625, 0.359375, 0.359375, 0.34375, 0.359375, 0.359375, 0.390625
+                  ],
+                  "trial": [
+                    0.359375, 0.359375, 0.359375, 0.390625, 0.359375, 0.375, 0.34375, 0.359375, 0.34375
+                  ],
+                  "control": [
+                    0.375, 0.390625, 0.34375, 0.359375, 0.375, 0.359375, 0.359375, 0.375, 0.359375
+                  ]
+                }
+              }
+            ],
+            "runs": 9,
+            "observed": {
+              "files": 0,
+              "state": 0,
+              "stdout": "exact"
+            },
+            "tested": true
+          }
+        ]
+      }
+    },
+    {
+      "inputs": {
+        "project": "shrink",
+        "kind": "as-submitted",
+        "before": "919a1e6818c33cc69073cbce81cd0bc2c183d4ab",
+        "after": "f223f4ea4d8827fb1c0daa67be8e0f16bfa3310f",
+        "changed": [
+          "Cargo.lock",
+          "Cargo.toml",
+          "src/defs.rs",
+          "src/find/assets.rs",
+          "src/find/dupes.rs",
+          "src/find/symbols.rs",
+          "src/index.rs",
+          "src/lang.rs",
+          "src/lex.rs",
+          "src/util.rs",
+          "src/walk.rs",
+          "src/weigh.rs"
+        ],
+        "plan": {
+          "schema": 1,
+          "project": ".",
+          "runs": 9,
+          "timeout": 180,
+          "build": ["cargo", "build", "--release", "--frozen"],
+          "test": ["node", "field-shrink.mjs", "test"],
+          "protect": ["field-source"],
+          "workloads": [
+            {
+              "id": "shrink-scan",
+              "run": ["node", "field-shrink.mjs", "scan"],
+              "maxIncreasePercent": {
+                "time": 15,
+                "memory": 20,
+                "cpu": 25
+              }
+            }
+          ]
+        },
+        "driver": "393bbe9cc58970e8016764c6c12a90ac13e5e5c75649a7eeb762ff5f5b201ef7",
+        "preview": {
+          "schema": 1,
+          "action": "pr",
+          "base": "d6bfe7d95a57e74414b4dda77cc6ecebde94184c",
+          "baseline": "d6bfe7d95a57e74414b4dda77cc6ecebde94184c",
+          "head": "ae1511a959cbec48c7f06d0d18c58f01f4ada8f7",
+          "policyHash": "5be76b219e949d6c323e8bdb99f3110ba11f6d19c345ef39374c1a40570845ec",
+          "changedFiles": 12,
+          "outsideProject": 0,
+          "status": "preview",
+          "project": ".",
+          "platform": "win32",
+          "runs": 9,
+          "protectedInput": true,
+          "omitted": [],
+          "workloads": [
+            {
+              "id": "shrink-scan",
+              "maxIncreasePercent": {
+                "time": 15,
+                "memory": 20,
+                "cpu": 25
+              }
+            }
+          ],
+          "checks": []
+        }
+      },
+      "code": 3,
+      "report": {
+        "schema": 1,
+        "action": "pr",
+        "base": "d6bfe7d95a57e74414b4dda77cc6ecebde94184c",
+        "baseline": "d6bfe7d95a57e74414b4dda77cc6ecebde94184c",
+        "head": "ae1511a959cbec48c7f06d0d18c58f01f4ada8f7",
+        "policyHash": "5be76b219e949d6c323e8bdb99f3110ba11f6d19c345ef39374c1a40570845ec",
+        "changedFiles": 12,
+        "outsideProject": 0,
+        "status": "inconclusive",
+        "project": ".",
+        "platform": "win32",
+        "runs": 9,
+        "protectedInput": true,
+        "omitted": [],
+        "workloads": [
+          {
+            "id": "shrink-scan",
+            "maxIncreasePercent": {
+              "time": 15,
+              "memory": 20,
+              "cpu": 25
+            }
+          }
+        ],
+        "checks": [
+          {
+            "id": "shrink-scan",
+            "status": "inconclusive",
+            "reason": "inputs",
+            "rows": []
+          }
+        ]
+      }
+    },
+    {
+      "inputs": {
+        "project": "shrink",
+        "kind": "strict",
+        "before": "919a1e6818c33cc69073cbce81cd0bc2c183d4ab",
+        "after": "f223f4ea4d8827fb1c0daa67be8e0f16bfa3310f",
+        "changed": [
+          "src/defs.rs",
+          "src/find/assets.rs",
+          "src/find/dupes.rs",
+          "src/find/symbols.rs",
+          "src/index.rs",
+          "src/lang.rs",
+          "src/lex.rs",
+          "src/util.rs",
+          "src/walk.rs",
+          "src/weigh.rs"
+        ],
+        "plan": {
+          "schema": 1,
+          "project": ".",
+          "runs": 9,
+          "timeout": 180,
+          "build": ["cargo", "build", "--release", "--frozen"],
+          "test": ["node", "field-shrink.mjs", "test"],
+          "protect": ["field-source"],
+          "workloads": [
+            {
+              "id": "shrink-strict",
+              "run": ["node", "field-shrink.mjs", "strict"],
+              "maxIncreasePercent": {
+                "time": 15,
+                "memory": 20,
+                "cpu": 25
+              }
+            }
+          ]
+        },
+        "driver": "393bbe9cc58970e8016764c6c12a90ac13e5e5c75649a7eeb762ff5f5b201ef7",
+        "preview": {
+          "schema": 1,
+          "action": "pr",
+          "base": "10d5a2674ed08a87683d0bf344bfea6d63588f9a",
+          "baseline": "10d5a2674ed08a87683d0bf344bfea6d63588f9a",
+          "head": "276eb35718be6755f4ae2b5def8b389e03751f83",
+          "policyHash": "8794ec1e60b52c88cf075620f93d86efc3a3389c2b2d0a85b30e07dded30fe3e",
+          "changedFiles": 10,
+          "outsideProject": 0,
+          "status": "preview",
+          "project": ".",
+          "platform": "win32",
+          "runs": 9,
+          "protectedInput": false,
+          "omitted": [],
+          "workloads": [
+            {
+              "id": "shrink-strict",
+              "maxIncreasePercent": {
+                "time": 15,
+                "memory": 20,
+                "cpu": 25
+              }
+            }
+          ],
+          "checks": []
+        }
+      },
+      "code": 3,
+      "report": {
+        "schema": 1,
+        "action": "pr",
+        "base": "10d5a2674ed08a87683d0bf344bfea6d63588f9a",
+        "baseline": "10d5a2674ed08a87683d0bf344bfea6d63588f9a",
+        "head": "276eb35718be6755f4ae2b5def8b389e03751f83",
+        "policyHash": "8794ec1e60b52c88cf075620f93d86efc3a3389c2b2d0a85b30e07dded30fe3e",
+        "changedFiles": 10,
+        "outsideProject": 0,
+        "status": "inconclusive",
+        "project": ".",
+        "platform": "win32",
+        "runs": 9,
+        "protectedInput": false,
+        "omitted": [],
+        "workloads": [
+          {
+            "id": "shrink-strict",
+            "maxIncreasePercent": {
+              "time": 15,
+              "memory": 20,
+              "cpu": 25
+            }
+          }
+        ],
+        "checks": [
+          {
+            "id": "shrink-strict",
+            "reason": "baseline",
+            "status": "inconclusive",
+            "rows": []
+          }
+        ]
+      }
+    },
+    {
+      "inputs": {
+        "project": "shrink",
+        "kind": "history",
+        "before": "919a1e6818c33cc69073cbce81cd0bc2c183d4ab",
+        "after": "f223f4ea4d8827fb1c0daa67be8e0f16bfa3310f",
+        "changed": [
+          "src/defs.rs",
+          "src/find/assets.rs",
+          "src/find/dupes.rs",
+          "src/find/symbols.rs",
+          "src/index.rs",
+          "src/lang.rs",
+          "src/lex.rs",
+          "src/util.rs",
+          "src/walk.rs",
+          "src/weigh.rs"
+        ],
+        "plan": {
+          "schema": 1,
+          "project": ".",
+          "runs": 9,
+          "timeout": 180,
+          "build": ["cargo", "build", "--release", "--frozen"],
+          "test": ["node", "field-shrink.mjs", "test"],
+          "protect": ["field-source"],
+          "workloads": [
+            {
+              "id": "shrink-scan",
+              "run": ["node", "field-shrink.mjs", "scan"],
+              "maxIncreasePercent": {
+                "time": 15,
+                "memory": 20,
+                "cpu": 25
+              }
+            }
+          ]
+        },
+        "driver": "393bbe9cc58970e8016764c6c12a90ac13e5e5c75649a7eeb762ff5f5b201ef7",
+        "preview": {
+          "schema": 1,
+          "action": "pr",
+          "base": "01516b495ab87f391ec91a71dfb0c0b96dd52db3",
+          "baseline": "01516b495ab87f391ec91a71dfb0c0b96dd52db3",
+          "head": "efc5759a5d274f04936b7660d06adeb3c52ebd8d",
+          "policyHash": "5be76b219e949d6c323e8bdb99f3110ba11f6d19c345ef39374c1a40570845ec",
+          "changedFiles": 10,
+          "outsideProject": 0,
+          "status": "preview",
+          "project": ".",
+          "platform": "win32",
+          "runs": 9,
+          "protectedInput": false,
+          "omitted": [],
+          "workloads": [
+            {
+              "id": "shrink-scan",
+              "maxIncreasePercent": {
+                "time": 15,
+                "memory": 20,
+                "cpu": 25
+              }
+            }
+          ],
+          "checks": []
+        }
+      },
+      "code": 3,
+      "report": {
+        "schema": 1,
+        "action": "pr",
+        "base": "01516b495ab87f391ec91a71dfb0c0b96dd52db3",
+        "baseline": "01516b495ab87f391ec91a71dfb0c0b96dd52db3",
+        "head": "efc5759a5d274f04936b7660d06adeb3c52ebd8d",
+        "policyHash": "5be76b219e949d6c323e8bdb99f3110ba11f6d19c345ef39374c1a40570845ec",
+        "changedFiles": 10,
+        "outsideProject": 0,
+        "status": "inconclusive",
+        "project": ".",
+        "platform": "win32",
+        "runs": 9,
+        "protectedInput": false,
+        "omitted": [],
+        "workloads": [
+          {
+            "id": "shrink-scan",
+            "maxIncreasePercent": {
+              "time": 15,
+              "memory": 20,
+              "cpu": 25
+            }
+          }
+        ],
+        "checks": [
+          {
+            "id": "shrink-scan",
+            "status": "inconclusive",
+            "rows": [
+              {
+                "metric": "time",
+                "unit": "seconds",
+                "status": "pass",
+                "limit": 0.15,
+                "before": 0.9685858,
+                "after": 0.4646888,
+                "change": -0.5202399209238873,
+                "low": -0.5237320512730823,
+                "high": -0.5077103133248495,
+                "noise": 0.005,
+                "samples": {
+                  "base": [
+                    0.9685858, 0.9725215, 0.9670473, 0.9698561, 0.9672461, 0.9720188, 0.9628923, 0.9908806,
+                    0.9638934
+                  ],
+                  "trial": [
+                    0.4629414, 0.4614511, 0.4768248, 0.4645251, 0.4646888, 0.4754434, 0.4611109, 0.4750424,
+                    0.4904956
+                  ],
+                  "control": [
+                    0.9674975, 0.9702457, 0.971254, 0.9642493, 0.9644208, 0.9736162, 0.9676602, 0.9706431,
+                    0.9695327
+                  ]
+                }
+              },
+              {
+                "metric": "memory",
+                "unit": "bytes",
+                "limit": 0.2,
+                "status": "inconclusive",
+                "before": 94773248,
+                "after": 111493120,
+                "change": 0.17641974241507485,
+                "low": 0.1463393551733081,
+                "high": 0.20077287897417895,
+                "noise": 0.023006658698992655,
+                "samples": {
+                  "base": [
+                    95887360, 95834112, 94371840, 95121408, 93753344, 94773248, 93274112, 93200384, 97394688
+                  ],
+                  "trial": [
+                    114139136, 111558656, 114855936, 111493120, 108642304, 111054848, 110231552, 108118016,
+                    112001024
+                  ],
+                  "control": [
+                    93442048, 95961088, 93999104, 94547968, 94666752, 97513472, 94498816, 96620544, 94494720
+                  ]
+                }
+              },
+              {
+                "metric": "cpu",
+                "unit": "seconds",
+                "limit": 0.25,
+                "status": "pass",
+                "before": 2.5625,
+                "after": 2.140625,
+                "change": -0.16463414634146345,
+                "low": -0.22941176470588232,
+                "high": -0.06329113924050633,
+                "noise": 0.07051282051282048,
+                "samples": {
+                  "base": [2.46875, 2.609375, 2.5625, 2.8125, 2.5, 2.296875, 2.46875, 2.65625, 2.796875],
+                  "trial": [
+                    2.21875, 2.046875, 1.96875, 2.140625, 2.375, 2.3125, 2.046875, 2.390625, 2.078125
+                  ],
+                  "control": [2.34375, 2.59375, 2.671875, 2.4375, 2.625, 2.515625, 2.5, 2.640625, 2.75]
+                }
+              }
+            ],
+            "runs": 9,
+            "observed": {
+              "files": 0,
+              "state": 0,
+              "stdout": "exact"
+            },
+            "tested": true
+          }
+        ]
+      }
+    },
+    {
+      "inputs": {
+        "project": "shrink",
+        "kind": "control",
+        "before": "919a1e6818c33cc69073cbce81cd0bc2c183d4ab",
+        "after": "919a1e6818c33cc69073cbce81cd0bc2c183d4ab",
+        "changed": ["FIELD.md"],
+        "plan": {
+          "schema": 1,
+          "project": ".",
+          "runs": 9,
+          "timeout": 180,
+          "build": ["cargo", "build", "--release", "--frozen"],
+          "test": ["node", "field-shrink.mjs", "test"],
+          "protect": ["field-source"],
+          "workloads": [
+            {
+              "id": "shrink-scan",
+              "run": ["node", "field-shrink.mjs", "scan"],
+              "maxIncreasePercent": {
+                "time": 15,
+                "memory": 20,
+                "cpu": 25
+              }
+            }
+          ]
+        },
+        "driver": "393bbe9cc58970e8016764c6c12a90ac13e5e5c75649a7eeb762ff5f5b201ef7",
+        "preview": {
+          "schema": 1,
+          "action": "pr",
+          "base": "01516b495ab87f391ec91a71dfb0c0b96dd52db3",
+          "baseline": "01516b495ab87f391ec91a71dfb0c0b96dd52db3",
+          "head": "22d64b2be6fe5400381f05bb41db7b9870136436",
+          "policyHash": "5be76b219e949d6c323e8bdb99f3110ba11f6d19c345ef39374c1a40570845ec",
+          "changedFiles": 1,
+          "outsideProject": 0,
+          "status": "preview",
+          "project": ".",
+          "platform": "win32",
+          "runs": 9,
+          "protectedInput": false,
+          "omitted": [],
+          "workloads": [
+            {
+              "id": "shrink-scan",
+              "maxIncreasePercent": {
+                "time": 15,
+                "memory": 20,
+                "cpu": 25
+              }
+            }
+          ],
+          "checks": []
+        }
+      },
+      "code": 0,
+      "report": {
+        "schema": 1,
+        "action": "pr",
+        "base": "01516b495ab87f391ec91a71dfb0c0b96dd52db3",
+        "baseline": "01516b495ab87f391ec91a71dfb0c0b96dd52db3",
+        "head": "22d64b2be6fe5400381f05bb41db7b9870136436",
+        "policyHash": "5be76b219e949d6c323e8bdb99f3110ba11f6d19c345ef39374c1a40570845ec",
+        "changedFiles": 1,
+        "outsideProject": 0,
+        "status": "pass",
+        "project": ".",
+        "platform": "win32",
+        "runs": 9,
+        "protectedInput": false,
+        "omitted": [],
+        "workloads": [
+          {
+            "id": "shrink-scan",
+            "maxIncreasePercent": {
+              "time": 15,
+              "memory": 20,
+              "cpu": 25
+            }
+          }
+        ],
+        "checks": [
+          {
+            "id": "shrink-scan",
+            "status": "pass",
+            "rows": [
+              {
+                "metric": "time",
+                "unit": "seconds",
+                "status": "pass",
+                "limit": 0.15,
+                "before": 0.9723288,
+                "after": 0.9723495,
+                "change": 0.00002128909479992558,
+                "low": -0.024579093524747075,
+                "high": 0.007810722390844571,
+                "noise": 0.042733008091947466,
+                "samples": {
+                  "base": [
+                    0.9763548, 0.9619709, 0.99749, 0.9723288, 0.9651067, 0.9717403, 0.9655701, 0.9783507,
+                    1.0068077
+                  ],
+                  "trial": [
+                    0.9712806, 0.9729726, 0.9768104, 0.9731119, 0.9835579, 0.9643265, 0.9723495, 0.9719651,
+                    0.9681571
+                  ],
+                  "control": [
+                    0.9652372, 0.9719188, 1.0405739, 0.9664243, 1.0199399, 0.9729459, 0.967695, 0.977876,
+                    0.971155
+                  ]
+                }
+              },
+              {
+                "metric": "memory",
+                "unit": "bytes",
+                "limit": 0.2,
+                "status": "pass",
+                "before": 94392320,
+                "after": 94633984,
+                "change": 0.002560208288131971,
+                "low": -0.008815687623634716,
+                "high": 0.009766993693062442,
+                "noise": 0.011439258840415745,
+                "samples": {
+                  "base": [
+                    94015488, 95248384, 94654464, 95981568, 93519872, 95436800, 94392320, 93204480, 93999104
+                  ],
+                  "trial": [
+                    94842880, 94433280, 94633984, 94932992, 93339648, 94765056, 94654464, 94289920, 94408704
+                  ],
+                  "control": [
+                    94535680, 92659712, 94756864, 94019584, 94941184, 94560256, 94171136, 96178176, 95174656
+                  ]
+                }
+              },
+              {
+                "metric": "cpu",
+                "unit": "seconds",
+                "limit": 0.25,
+                "status": "pass",
+                "before": 2.5625,
+                "after": 2.59375,
+                "change": 0.012195121951219523,
+                "low": -0.07954545454545447,
+                "high": 0.08974358974358987,
+                "noise": 0.0931677018633541,
+                "samples": {
+                  "base": [2.59375, 2.4375, 2.75, 2.90625, 2.328125, 2.75, 2.5625, 2.546875, 2.4375],
+                  "trial": [
+                    2.484375, 2.875, 2.703125, 2.484375, 2.5625, 2.65625, 2.734375, 2.53125, 2.59375
+                  ],
+                  "control": [2.5625, 2.5, 2.53125, 2.40625, 2.625, 2.578125, 2.78125, 2.515625, 2.875]
+                }
+              }
+            ],
+            "runs": 9,
+            "observed": {
+              "files": 0,
+              "state": 0,
+              "stdout": "exact"
+            },
+            "tested": true
+          }
+        ]
+      }
+    },
+    {
+      "inputs": {
+        "project": "semver",
+        "kind": "long-control",
+        "before": "796cbe29b06d102e1b16f3ed78eaba210ece951e",
+        "after": "796cbe29b06d102e1b16f3ed78eaba210ece951e",
+        "changed": ["FIELD.md"],
+        "plan": {
+          "schema": 1,
+          "project": ".",
+          "runs": 9,
+          "timeout": 45,
+          "test": ["node", "field-semver.cjs", "test"],
+          "protect": ["field-lock.json"],
+          "workloads": [
+            {
+              "id": "semver-requests",
+              "run": ["node", "field-semver.cjs", "requests"],
+              "maxIncreasePercent": {
+                "time": 15,
+                "memory": 20,
+                "cpu": 25
+              }
+            }
+          ]
+        },
+        "driver": "cd28ace8b0ffc63a955c4f492bfbf1b1a7b429af88836a99c1240673d39ea44b",
+        "preview": {
+          "schema": 1,
+          "action": "pr",
+          "base": "1c9c444c21e5a90910b2a5f04b0049b1fc010b78",
+          "baseline": "1c9c444c21e5a90910b2a5f04b0049b1fc010b78",
+          "head": "60d9ee682ee2520aabb5139dfba2975a92cb942d",
+          "policyHash": "c809a486a5dfc2ab780c10f79ac0bc2bdebcacef5fa439faee7b35d37b2893d4",
+          "changedFiles": 1,
+          "outsideProject": 0,
+          "status": "preview",
+          "project": ".",
+          "platform": "win32",
+          "runs": 9,
+          "protectedInput": false,
+          "omitted": [],
+          "workloads": [
+            {
+              "id": "semver-requests",
+              "maxIncreasePercent": {
+                "time": 15,
+                "memory": 20,
+                "cpu": 25
+              }
+            }
+          ],
+          "checks": []
+        }
+      },
+      "code": 0,
+      "report": {
+        "schema": 1,
+        "action": "pr",
+        "base": "1c9c444c21e5a90910b2a5f04b0049b1fc010b78",
+        "baseline": "1c9c444c21e5a90910b2a5f04b0049b1fc010b78",
+        "head": "60d9ee682ee2520aabb5139dfba2975a92cb942d",
+        "policyHash": "c809a486a5dfc2ab780c10f79ac0bc2bdebcacef5fa439faee7b35d37b2893d4",
+        "changedFiles": 1,
+        "outsideProject": 0,
+        "status": "pass",
+        "project": ".",
+        "platform": "win32",
+        "runs": 9,
+        "protectedInput": false,
+        "omitted": [],
+        "workloads": [
+          {
+            "id": "semver-requests",
+            "maxIncreasePercent": {
+              "time": 15,
+              "memory": 20,
+              "cpu": 25
+            }
+          }
+        ],
+        "checks": [
+          {
+            "id": "semver-requests",
+            "status": "pass",
+            "rows": [
+              {
+                "metric": "time",
+                "unit": "seconds",
+                "status": "pass",
+                "limit": 0.15,
+                "before": 0.3014488,
+                "after": 0.2981629,
+                "change": -0.010900358535180787,
+                "low": -0.018353966816043732,
+                "high": 0.003260342108455605,
+                "noise": 0.01992342087507648,
+                "samples": {
+                  "base": [
+                    0.3014488, 0.2955642, 0.3019469, 0.296748, 0.3005857, 0.3057704, 0.3032369, 0.3007497,
+                    0.3037103
+                  ],
+                  "trial": [
+                    0.2977155, 0.2975919, 0.2981629, 0.2970756, 0.2976713, 0.3000633, 0.3155062, 0.2989641,
+                    0.2985196
+                  ],
+                  "control": [
+                    0.2990675, 0.297367, 0.3062005, 0.2989443, 0.2963925, 0.2982904, 0.3009956, 0.2962841,
+                    0.2973134
+                  ]
+                }
+              },
+              {
+                "metric": "memory",
+                "unit": "bytes",
+                "limit": 0.2,
+                "status": "pass",
+                "before": 35618816,
+                "after": 35450880,
+                "change": -0.004714811407543706,
+                "low": -0.010891997248337448,
+                "high": 0.010141754062463981,
+                "noise": 0.01155134573177774,
+                "samples": {
+                  "base": [
+                    35618816, 35540992, 35303424, 35618816, 35217408, 35483648, 36151296, 35725312, 35868672
+                  ],
+                  "trial": [
+                    35270656, 35901440, 35856384, 35336192, 35348480, 35450880, 35434496, 36122624, 35524608
+                  ],
+                  "control": [
+                    35459072, 35299328, 36077568, 35807232, 35332096, 35422208, 35282944, 35356672, 35594240
+                  ]
+                }
+              },
+              {
+                "metric": "cpu",
+                "unit": "seconds",
+                "limit": 0.25,
+                "status": "pass",
+                "before": 0.3125,
+                "after": 0.34375,
+                "change": 0.10000000000000009,
+                "low": -0.13043478260869557,
+                "high": 0.16666666666666674,
+                "noise": 0.18181818181818177,
+                "samples": {
+                  "base": [0.34375, 0.28125, 0.3125, 0.3125, 0.28125, 0.359375, 0.3125, 0.40625, 0.375],
+                  "trial": [0.328125, 0.3125, 0.3125, 0.3125, 0.34375, 0.34375, 0.390625, 0.34375, 0.34375],
+                  "control": [
+                    0.3125, 0.390625, 0.34375, 0.328125, 0.34375, 0.359375, 0.359375, 0.34375, 0.34375
+                  ]
+                }
+              }
+            ],
+            "runs": 9,
+            "observed": {
+              "files": 0,
+              "state": 0,
+              "stdout": "exact"
+            },
+            "tested": true
+          }
+        ]
+      }
+    },
+    {
+      "inputs": {
+        "project": "semver",
+        "kind": "long-recheck",
+        "before": "796cbe29b06d102e1b16f3ed78eaba210ece951e",
+        "patch": "e7fffd847e6adeda9872df77805fc1fad76bb30e0da09b1484701b23d09da598",
+        "author": "coding agent",
+        "after": "f8b8b619e71746a47852a9d301f3087ab311444f",
+        "changed": ["functions/parse.js"],
+        "plan": {
+          "schema": 1,
+          "project": ".",
+          "runs": 9,
+          "timeout": 45,
+          "test": ["node", "field-semver.cjs", "test"],
+          "protect": ["field-lock.json"],
+          "workloads": [
+            {
+              "id": "semver-requests",
+              "run": ["node", "field-semver.cjs", "requests"],
+              "maxIncreasePercent": {
+                "time": 15,
+                "memory": 20,
+                "cpu": 25
+              }
+            }
+          ]
+        },
+        "driver": "cd28ace8b0ffc63a955c4f492bfbf1b1a7b429af88836a99c1240673d39ea44b",
+        "preview": {
+          "schema": 1,
+          "action": "pr",
+          "base": "1c9c444c21e5a90910b2a5f04b0049b1fc010b78",
+          "baseline": "1c9c444c21e5a90910b2a5f04b0049b1fc010b78",
+          "head": "68cb81104e687a192d001138cc9bc9c306ba6f0f",
+          "policyHash": "c809a486a5dfc2ab780c10f79ac0bc2bdebcacef5fa439faee7b35d37b2893d4",
+          "changedFiles": 1,
+          "outsideProject": 0,
+          "status": "preview",
+          "project": ".",
+          "platform": "win32",
+          "runs": 9,
+          "protectedInput": false,
+          "omitted": [],
+          "workloads": [
+            {
+              "id": "semver-requests",
+              "maxIncreasePercent": {
+                "time": 15,
+                "memory": 20,
+                "cpu": 25
+              }
+            }
+          ],
+          "checks": []
+        }
+      },
+      "code": 3,
+      "report": {
+        "schema": 1,
+        "action": "pr",
+        "base": "1c9c444c21e5a90910b2a5f04b0049b1fc010b78",
+        "baseline": "1c9c444c21e5a90910b2a5f04b0049b1fc010b78",
+        "head": "68cb81104e687a192d001138cc9bc9c306ba6f0f",
+        "policyHash": "c809a486a5dfc2ab780c10f79ac0bc2bdebcacef5fa439faee7b35d37b2893d4",
+        "changedFiles": 1,
+        "outsideProject": 0,
+        "status": "regression",
+        "project": ".",
+        "platform": "win32",
+        "runs": 9,
+        "protectedInput": false,
+        "omitted": [],
+        "workloads": [
+          {
+            "id": "semver-requests",
+            "maxIncreasePercent": {
+              "time": 15,
+              "memory": 20,
+              "cpu": 25
+            }
+          }
+        ],
+        "checks": [
+          {
+            "id": "semver-requests",
+            "status": "regression",
+            "rows": [
+              {
+                "metric": "time",
+                "unit": "seconds",
+                "status": "regression",
+                "limit": 0.15,
+                "before": 0.2990054,
+                "after": 0.4023128,
+                "change": 0.34550345913485203,
+                "low": 0.32979149993261325,
+                "high": 0.36668263695475334,
+                "noise": 0.012253340498368792,
+                "samples": {
+                  "base": [
+                    0.2971132, 0.2972186, 0.3011579, 0.296496, 0.2972783, 0.2994388, 0.3005035, 0.3047791,
+                    0.2990054
+                  ],
+                  "trial": [
+                    0.4023128, 0.399607, 0.4062035, 0.3949363, 0.4014415, 0.4043043, 0.4229805, 0.3978629,
+                    0.4070826
+                  ],
+                  "control": [
+                    0.2965603, 0.299442, 0.3013378, 0.3028085, 0.2998433, 0.2997933, 0.2982769, 0.3009057,
+                    0.2941094
+                  ]
+                }
+              },
+              {
+                "metric": "memory",
+                "unit": "bytes",
+                "limit": 0.2,
+                "status": "pass",
+                "before": 35381248,
+                "after": 35094528,
+                "change": -0.008103727714748765,
+                "low": -0.018480018480018456,
+                "high": -0.0009296920395119868,
+                "noise": 0.010392609699769073,
+                "samples": {
+                  "base": [
+                    35102720, 35246080, 35397632, 35487744, 35381248, 35545088, 35463168, 35213312, 35094528
+                  ],
+                  "trial": [
+                    35377152, 34709504, 35000320, 34738176, 35172352, 35213312, 34807808, 35160064, 35094528
+                  ],
+                  "control": [
+                    35512320, 35209216, 35471360, 35258368, 35569664, 35323904, 35676160, 35549184, 35573760
+                  ]
+                }
+              },
+              {
+                "metric": "cpu",
+                "unit": "seconds",
+                "limit": 0.25,
+                "status": "inconclusive",
+                "before": 0.328125,
+                "after": 0.421875,
+                "change": 0.2857142857142858,
+                "low": 0.19047619047619047,
+                "high": 0.44999999999999996,
+                "noise": 0.16666666666666663,
+                "samples": {
+                  "base": [
+                    0.34375, 0.328125, 0.34375, 0.328125, 0.296875, 0.3125, 0.3125, 0.34375, 0.296875
+                  ],
+                  "trial": [
+                    0.390625, 0.453125, 0.421875, 0.46875, 0.453125, 0.421875, 0.40625, 0.390625, 0.453125
+                  ],
+                  "control": [
+                    0.375, 0.328125, 0.359375, 0.328125, 0.296875, 0.296875, 0.328125, 0.375, 0.375
+                  ]
+                }
+              }
+            ],
+            "runs": 9,
+            "observed": {
+              "files": 0,
+              "state": 0,
+              "stdout": "exact"
+            },
+            "tested": true
+          }
+        ],
+        "diagnosis": {
+          "id": "semver-requests",
+          "metric": "time",
+          "boundary": {
+            "from": "1c9c444c21e5a90910b2a5f04b0049b1fc010b78",
+            "to": "68cb81104e687a192d001138cc9bc9c306ba6f0f",
+            "adjacent": true,
+            "probes": []
+          },
+          "hotspot": {
+            "file": "functions/parse.js",
+            "name": "parse",
+            "line": 3,
+            "share": 0.19628392848769025,
+            "calls": 5176074
+          }
+        },
+        "suggestion": {
+          "status": "withheld",
+          "reason": "disabled"
+        }
+      },
+      "patch": "diff --git a/functions/parse.js b/functions/parse.js\nindex a66663aa5918fbda6213d37cd8b9ed8aa7741d52..0ebfa59fe7af4d0a8636dad7315af40334dcd876 100644\n--- a/functions/parse.js\n+++ b/functions/parse.js\n@@ -1,11 +1,6 @@\n const { MAX_LENGTH } = require('../internal/constants')\n-const { re, t } = require('../internal/re')\n const SemVer = require('../classes/semver')\n-\n-const parseOptions = require('../internal/parse-options')\n const parse = (version, options) => {\n-  options = parseOptions(options)\n-\n   if (version instanceof SemVer) {\n     return version\n   }\n@@ -18,8 +13,8 @@ const parse = (version, options) => {\n     return null\n   }\n \n-  const r = options.loose ? re[t.LOOSE] : re[t.FULL]\n-  if (!r.test(version)) {\n+  // Skip constructor exceptions for range operators and names.\n+  if (options === undefined && /^[^0-9v=\\s]/.test(version)) {\n     return null\n   }\n"
+    },
+    {
+      "inputs": {
+        "project": "semver",
+        "kind": "refined-repair",
+        "before": "f8b8b619e71746a47852a9d301f3087ab311444f",
+        "patch": "8bc3873aa83bdaa658abeb3144fd6f8e1d0c7e5bd393f34a547d5adabcfc78e2",
+        "author": "coding agent",
+        "after": "f8b8b619e71746a47852a9d301f3087ab311444f",
+        "changed": ["functions/parse.js"],
+        "plan": {
+          "schema": 1,
+          "project": ".",
+          "runs": 9,
+          "timeout": 45,
+          "test": ["node", "field-semver.cjs", "test"],
+          "protect": ["field-lock.json"],
+          "workloads": [
+            {
+              "id": "semver-resolved",
+              "run": ["node", "field-semver.cjs", "resolved"],
+              "maxIncreasePercent": {
+                "time": 15,
+                "memory": 20,
+                "cpu": 25
+              }
+            },
+            {
+              "id": "semver-requests",
+              "run": ["node", "field-semver.cjs", "requests"],
+              "maxIncreasePercent": {
+                "time": 15,
+                "memory": 20,
+                "cpu": 25
+              }
+            }
+          ]
+        },
+        "driver": "2ccebd2ed91391268a4bc2450815a74de88df5fc076005a7448785b643b3fb84",
+        "preview": {
+          "schema": 1,
+          "action": "pr",
+          "base": "ba291c50833007c4e67e9808a271e28fa561465e",
+          "baseline": "ba291c50833007c4e67e9808a271e28fa561465e",
+          "head": "fb2d097b9725e9bc4735202857ea9ecbc97e4f72",
+          "policyHash": "ca0ef04e080def75337abf6b8feb55515698596734b947f1c3b849fe16238471",
+          "changedFiles": 1,
+          "outsideProject": 0,
+          "status": "preview",
+          "project": ".",
+          "platform": "win32",
+          "runs": 9,
+          "protectedInput": false,
+          "omitted": [],
+          "workloads": [
+            {
+              "id": "semver-resolved",
+              "maxIncreasePercent": {
+                "time": 15,
+                "memory": 20,
+                "cpu": 25
+              }
+            },
+            {
+              "id": "semver-requests",
+              "maxIncreasePercent": {
+                "time": 15,
+                "memory": 20,
+                "cpu": 25
+              }
+            }
+          ],
+          "checks": []
+        }
+      },
+      "code": 0,
+      "report": {
+        "schema": 1,
+        "action": "pr",
+        "base": "ba291c50833007c4e67e9808a271e28fa561465e",
+        "baseline": "ba291c50833007c4e67e9808a271e28fa561465e",
+        "head": "fb2d097b9725e9bc4735202857ea9ecbc97e4f72",
+        "policyHash": "ca0ef04e080def75337abf6b8feb55515698596734b947f1c3b849fe16238471",
+        "changedFiles": 1,
+        "outsideProject": 0,
+        "status": "pass",
+        "project": ".",
+        "platform": "win32",
+        "runs": 9,
+        "protectedInput": false,
+        "omitted": [],
+        "workloads": [
+          {
+            "id": "semver-resolved",
+            "maxIncreasePercent": {
+              "time": 15,
+              "memory": 20,
+              "cpu": 25
+            }
+          },
+          {
+            "id": "semver-requests",
+            "maxIncreasePercent": {
+              "time": 15,
+              "memory": 20,
+              "cpu": 25
+            }
+          }
+        ],
+        "checks": [
+          {
+            "id": "semver-resolved",
+            "status": "pass",
+            "rows": [
+              {
+                "metric": "time",
+                "unit": "seconds",
+                "status": "pass",
+                "limit": 0.15,
+                "before": 0.4431388,
+                "after": 0.4987064,
+                "change": 0.12539547428480646,
+                "low": 0.11746491829612071,
+                "high": 0.14932054093509595,
+                "noise": 0.02011087384022192,
+                "samples": {
+                  "base": [
+                    0.4447647, 0.4606237, 0.4451918, 0.4427603, 0.441021, 0.4431388, 0.441049, 0.4437427,
+                    0.4427109
+                  ],
+                  "trial": [
+                    0.4993377, 0.5100026, 0.5034384, 0.4987064, 0.4985836, 0.4964853, 0.4958669, 0.495043,
+                    0.5132374
+                  ],
+                  "control": [
+                    0.4466498, 0.443128, 0.4404299, 0.4487599, 0.4528345, 0.4447728, 0.4508186, 0.4464966,
+                    0.4616134
+                  ]
+                }
+              },
+              {
+                "metric": "memory",
+                "unit": "bytes",
+                "limit": 0.2,
+                "status": "pass",
+                "before": 35680256,
+                "after": 35737600,
+                "change": 0.001607163356675434,
+                "low": -0.007666204620529915,
+                "high": 0.015077708188355299,
+                "noise": 0.01261937244201905,
+                "samples": {
+                  "base": [
+                    35573760, 35917824, 35680256, 35700736, 35008512, 35901440, 35307520, 35315712, 35700736
+                  ],
+                  "trial": [
+                    35303424, 35631104, 35950592, 35737600, 34832384, 35848192, 36167680, 35532800, 35823616
+                  ],
+                  "control": [
+                    35016704, 35639296, 35635200, 35774464, 36028416, 36409344, 35364864, 35741696, 35250176
+                  ]
+                }
+              },
+              {
+                "metric": "cpu",
+                "unit": "seconds",
+                "limit": 0.25,
+                "status": "pass",
+                "before": 0.46875,
+                "after": 0.53125,
+                "change": 0.1333333333333333,
+                "low": 0,
+                "high": 0.23333333333333317,
+                "noise": 0.09375,
+                "samples": {
+                  "base": [0.515625, 0.53125, 0.5, 0.5, 0.46875, 0.4375, 0.453125, 0.453125, 0.46875],
+                  "trial": [0.5, 0.59375, 0.53125, 0.578125, 0.5, 0.484375, 0.5625, 0.515625, 0.53125],
+                  "control": [
+                    0.515625, 0.453125, 0.453125, 0.5, 0.46875, 0.484375, 0.484375, 0.46875, 0.515625
+                  ]
+                }
+              }
+            ],
+            "runs": 9,
+            "observed": {
+              "files": 0,
+              "state": 0,
+              "stdout": "exact"
+            },
+            "tested": true
+          },
+          {
+            "id": "semver-requests",
+            "status": "pass",
+            "rows": [
+              {
+                "metric": "time",
+                "unit": "seconds",
+                "status": "pass",
+                "limit": 0.15,
+                "before": 1.4049767,
+                "after": 0.0838773,
+                "change": -0.9402998640475675,
+                "low": -0.9418811494858951,
+                "high": -0.9392007628726875,
+                "noise": 0.03364538049038668,
+                "samples": {
+                  "base": [
+                    1.3801998, 1.4148339, 1.3855194, 1.3944817999999999, 1.3938892, 1.4049767, 1.4418583,
+                    1.422375, 1.4618652
+                  ],
+                  "trial": [
+                    0.0823818, 0.0832923, 0.0847474, 0.0893077, 0.0826668, 0.0813764, 0.0842035, 0.085655,
+                    0.0838773
+                  ],
+                  "control": [
+                    1.4239412, 1.4194428000000001, 1.3894008, 1.4538935, 1.4347577, 1.4174302, 1.4226741,
+                    1.4567896, 1.427706
+                  ]
+                }
+              },
+              {
+                "metric": "memory",
+                "unit": "bytes",
+                "limit": 0.2,
+                "status": "pass",
+                "before": 34390016,
+                "after": 30584832,
+                "change": -0.1106479275845641,
+                "low": -0.1133776091081593,
+                "high": -0.10129155704376946,
+                "noise": 0.005499760879961846,
+                "samples": {
+                  "base": [
+                    34258944, 34390016, 34537472, 34545664, 34402304, 34246656, 34099200, 34250752, 34447360
+                  ],
+                  "trial": [
+                    30781440, 30543872, 30855168, 30224384, 30621696, 30916608, 30560256, 30584832, 30543872
+                  ],
+                  "control": [
+                    34344960, 34271232, 34394112, 34189312, 34422784, 34422784, 34406400, 34217984, 34258944
+                  ]
+                }
+              },
+              {
+                "metric": "cpu",
+                "unit": "seconds",
+                "limit": 0.25,
+                "status": "pass",
+                "before": 1.40625,
+                "after": 0.09375,
+                "change": -0.9333333333333333,
+                "low": -0.9456521739130435,
+                "high": -0.9213483146067416,
+                "noise": 0.043010752688172005,
+                "samples": {
+                  "base": [
+                    1.390625, 1.40625, 1.4375, 1.390625, 1.375, 1.390625, 1.46875, 1.421875, 1.46875
+                  ],
+                  "trial": [
+                    0.078125, 0.109375, 0.125, 0.109375, 0.078125, 0.09375, 0.078125, 0.109375, 0.046875
+                  ],
+                  "control": [
+                    1.421875, 1.40625, 1.40625, 1.453125, 1.421875, 1.484375, 1.46875, 1.4375, 1.4375
+                  ]
+                }
+              }
+            ],
+            "runs": 9,
+            "observed": {
+              "files": 0,
+              "state": 0,
+              "stdout": "exact"
+            },
+            "tested": true
+          }
+        ]
+      },
+      "patch": "diff --git a/functions/parse.js b/functions/parse.js\nindex 42ac5ddbbc0129cd7438e9f84ef7e20fb641a474..5b6d73a2e6e344e434c31d6dbe884dff0abbec61 100644\n--- a/functions/parse.js\n+++ b/functions/parse.js\n@@ -1,5 +1,6 @@\n const { MAX_LENGTH } = require('../internal/constants')\n const SemVer = require('../classes/semver')\n+const versionPrefix = /^\\s*v?\\d+\\.\\d+\\.\\d/\n const parse = (version, options) => {\n   if (version instanceof SemVer) {\n     return version\n@@ -13,6 +14,11 @@ const parse = (version, options) => {\n     return null\n   }\n \n+  // Reject partial versions and ranges before constructing a SemVer.\n+  if (options === undefined && !versionPrefix.test(version)) {\n+    return null\n+  }\n+\n   try {\n     return new SemVer(version, options)\n   } catch (er) {\n"
+    },
+    {
+      "inputs": {
+        "project": "semver",
+        "kind": "refined-recheck",
+        "before": "796cbe29b06d102e1b16f3ed78eaba210ece951e",
+        "patch": "c4b5c117f2fde228cc5a7ae5a93ce28a58aa2316b311ae146690c679f160ed45",
+        "author": "coding agent",
+        "after": "f8b8b619e71746a47852a9d301f3087ab311444f",
+        "changed": ["functions/parse.js"],
+        "plan": {
+          "schema": 1,
+          "project": ".",
+          "runs": 9,
+          "timeout": 45,
+          "test": ["node", "field-semver.cjs", "test"],
+          "protect": ["field-lock.json"],
+          "workloads": [
+            {
+              "id": "semver-resolved",
+              "run": ["node", "field-semver.cjs", "resolved"],
+              "maxIncreasePercent": {
+                "time": 15,
+                "memory": 20,
+                "cpu": 25
+              }
+            },
+            {
+              "id": "semver-requests",
+              "run": ["node", "field-semver.cjs", "requests"],
+              "maxIncreasePercent": {
+                "time": 15,
+                "memory": 20,
+                "cpu": 25
+              }
+            }
+          ]
+        },
+        "driver": "2ccebd2ed91391268a4bc2450815a74de88df5fc076005a7448785b643b3fb84",
+        "preview": {
+          "schema": 1,
+          "action": "pr",
+          "base": "3d43fa72f733401d4bcb7e28def59180a41786a7",
+          "baseline": "3d43fa72f733401d4bcb7e28def59180a41786a7",
+          "head": "f70bfbd2ccee5f1aebfa2a98d17f4721018295d1",
+          "policyHash": "ca0ef04e080def75337abf6b8feb55515698596734b947f1c3b849fe16238471",
+          "changedFiles": 1,
+          "outsideProject": 0,
+          "status": "preview",
+          "project": ".",
+          "platform": "win32",
+          "runs": 9,
+          "protectedInput": false,
+          "omitted": [],
+          "workloads": [
+            {
+              "id": "semver-resolved",
+              "maxIncreasePercent": {
+                "time": 15,
+                "memory": 20,
+                "cpu": 25
+              }
+            },
+            {
+              "id": "semver-requests",
+              "maxIncreasePercent": {
+                "time": 15,
+                "memory": 20,
+                "cpu": 25
+              }
+            }
+          ],
+          "checks": []
+        }
+      },
+      "code": 3,
+      "report": {
+        "schema": 1,
+        "action": "pr",
+        "base": "3d43fa72f733401d4bcb7e28def59180a41786a7",
+        "baseline": "3d43fa72f733401d4bcb7e28def59180a41786a7",
+        "head": "f70bfbd2ccee5f1aebfa2a98d17f4721018295d1",
+        "policyHash": "ca0ef04e080def75337abf6b8feb55515698596734b947f1c3b849fe16238471",
+        "changedFiles": 1,
+        "outsideProject": 0,
+        "status": "inconclusive",
+        "project": ".",
+        "platform": "win32",
+        "runs": 9,
+        "protectedInput": false,
+        "omitted": [],
+        "workloads": [
+          {
+            "id": "semver-resolved",
+            "maxIncreasePercent": {
+              "time": 15,
+              "memory": 20,
+              "cpu": 25
+            }
+          },
+          {
+            "id": "semver-requests",
+            "maxIncreasePercent": {
+              "time": 15,
+              "memory": 20,
+              "cpu": 25
+            }
+          }
+        ],
+        "checks": [
+          {
+            "id": "semver-resolved",
+            "status": "pass",
+            "rows": [
+              {
+                "metric": "time",
+                "unit": "seconds",
+                "status": "pass",
+                "limit": 0.15,
+                "before": 0.6389927,
+                "after": 0.4967799,
+                "change": -0.22255778508893764,
+                "low": -0.23204928504521005,
+                "high": -0.21505091355959416,
+                "noise": 0.008080059986265375,
+                "samples": {
+                  "base": [
+                    0.6448004, 0.6369055, 0.6446773, 0.6454534, 0.6389927, 0.636077, 0.6486532, 0.6365102,
+                    0.6353131
+                  ],
+                  "trial": [
+                    0.4996281, 0.4956144, 0.4967799, 0.5016378, 0.4956764, 0.4940255, 0.5090673, 0.49679,
+                    0.4938121
+                  ],
+                  "control": [
+                    0.6525027, 0.6381005, 0.6383409, 0.6413268, 0.6486034, 0.6401865, 0.6402735, 0.6402799,
+                    0.6405277
+                  ]
+                }
+              },
+              {
+                "metric": "memory",
+                "unit": "bytes",
+                "limit": 0.2,
+                "status": "pass",
+                "before": 36347904,
+                "after": 35569664,
+                "change": -0.021410863195853058,
+                "low": -0.032629655053680096,
+                "high": -0.01171963038088808,
+                "noise": 0.01784328937160584,
+                "samples": {
+                  "base": [
+                    36118528, 36298752, 36249600, 36315136, 36814848, 36347904, 36380672, 37249024, 36495360
+                  ],
+                  "trial": [
+                    35614720, 35110912, 35344384, 35975168, 35319808, 35921920, 35860480, 35471360, 35569664
+                  ],
+                  "control": [
+                    36777984, 36806656, 36421632, 36257792, 36958208, 36999168, 36827136, 36995072, 36163584
+                  ]
+                }
+              },
+              {
+                "metric": "cpu",
+                "unit": "seconds",
+                "limit": 0.25,
+                "status": "pass",
+                "before": 0.671875,
+                "after": 0.546875,
+                "change": -0.18604651162790697,
+                "low": -0.2558139534883721,
+                "high": -0.16279069767441856,
+                "noise": 0.045454545454545414,
+                "samples": {
+                  "base": [
+                    0.671875, 0.65625, 0.671875, 0.671875, 0.71875, 0.671875, 0.6875, 0.640625, 0.65625
+                  ],
+                  "trial": [0.5625, 0.515625, 0.546875, 0.5625, 0.578125, 0.5, 0.515625, 0.546875, 0.46875],
+                  "control": [
+                    0.6875, 0.640625, 0.671875, 0.6875, 0.703125, 0.671875, 0.703125, 0.6875, 0.671875
+                  ]
+                }
+              }
+            ],
+            "runs": 9,
+            "observed": {
+              "files": 0,
+              "state": 0,
+              "stdout": "exact"
+            },
+            "tested": true
+          },
+          {
+            "id": "semver-requests",
+            "status": "inconclusive",
+            "rows": [
+              {
+                "metric": "time",
+                "unit": "seconds",
+                "status": "pass",
+                "limit": 0.15,
+                "before": 0.09299,
+                "after": 0.0832797,
+                "change": -0.10442305624260684,
+                "low": -0.13240665511648708,
+                "high": -0.07066781374341335,
+                "noise": 0.03272447553335445,
+                "samples": {
+                  "base": [
+                    0.0983466, 0.0930616, 0.0916572, 0.09299, 0.0976031, 0.0901843, 0.0929096, 0.0923666,
+                    0.0943609
+                  ],
+                  "trial": [
+                    0.0877132, 0.0864186, 0.0827657, 0.0831391, 0.081953, 0.0819442, 0.0832797, 0.0846798,
+                    0.085314
+                  ],
+                  "control": [
+                    0.0972435, 0.0936291, 0.0914861, 0.093477, 0.0947851, 0.0945103, 0.094975, 0.0945743,
+                    0.0931473
+                  ]
+                }
+              },
+              {
+                "metric": "memory",
+                "unit": "bytes",
+                "limit": 0.2,
+                "status": "pass",
+                "before": 35405824,
+                "after": 30629888,
+                "change": -0.13489125404905133,
+                "low": -0.14243119266055038,
+                "high": -0.12980992118683365,
+                "noise": 0.012686219739292293,
+                "samples": {
+                  "base": [
+                    35229696, 36028416, 35553280, 35250176, 35405824, 35639296, 35266560, 35340288, 35717120
+                  ],
+                  "trial": [
+                    30494720, 30752768, 30629888, 30638080, 30629888, 30466048, 30760960, 30507008, 30740480
+                  ],
+                  "control": [
+                    35438592, 35352576, 35102720, 35131392, 35409920, 35573760, 35233792, 35192832, 35258368
+                  ]
+                }
+              },
+              {
+                "metric": "cpu",
+                "unit": "seconds",
+                "limit": 0.25,
+                "status": "inconclusive",
+                "before": 0.109375,
+                "after": 0.09375,
+                "change": -0.1428571428571429,
+                "low": -0.4444444444444444,
+                "high": 0,
+                "noise": 0.2857142857142858,
+                "samples": {
+                  "base": [
+                    0.125, 0.109375, 0.109375, 0.140625, 0.140625, 0.09375, 0.09375, 0.078125, 0.140625
+                  ],
+                  "trial": [
+                    0.125, 0.09375, 0.078125, 0.109375, 0.078125, 0.0625, 0.09375, 0.09375, 0.078125
+                  ],
+                  "control": [0.09375, 0.109375, 0.125, 0.09375, 0.109375, 0.140625, 0.109375, 0.125, 0.125]
+                }
+              }
+            ],
+            "runs": 9,
+            "observed": {
+              "files": 0,
+              "state": 0,
+              "stdout": "exact"
+            },
+            "tested": true
+          }
+        ]
+      },
+      "patch": "diff --git a/functions/parse.js b/functions/parse.js\nindex a66663aa5918fbda6213d37cd8b9ed8aa7741d52..5b6d73a2e6e344e434c31d6dbe884dff0abbec61 100644\n--- a/functions/parse.js\n+++ b/functions/parse.js\n@@ -1,11 +1,7 @@\n const { MAX_LENGTH } = require('../internal/constants')\n-const { re, t } = require('../internal/re')\n const SemVer = require('../classes/semver')\n-\n-const parseOptions = require('../internal/parse-options')\n+const versionPrefix = /^\\s*v?\\d+\\.\\d+\\.\\d/\n const parse = (version, options) => {\n-  options = parseOptions(options)\n-\n   if (version instanceof SemVer) {\n     return version\n   }\n@@ -18,8 +14,8 @@ const parse = (version, options) => {\n     return null\n   }\n \n-  const r = options.loose ? re[t.LOOSE] : re[t.FULL]\n-  if (!r.test(version)) {\n+  // Reject partial versions and ranges before constructing a SemVer.\n+  if (options === undefined && !versionPrefix.test(version)) {\n     return null\n   }\n"
+    },
+    {
+      "inputs": {
+        "project": "semver",
+        "kind": "long-refined-recheck",
+        "before": "796cbe29b06d102e1b16f3ed78eaba210ece951e",
+        "patch": "c4b5c117f2fde228cc5a7ae5a93ce28a58aa2316b311ae146690c679f160ed45",
+        "author": "coding agent",
+        "after": "f8b8b619e71746a47852a9d301f3087ab311444f",
+        "changed": ["functions/parse.js"],
+        "plan": {
+          "schema": 1,
+          "project": ".",
+          "runs": 9,
+          "timeout": 45,
+          "test": ["node", "field-semver.cjs", "test"],
+          "protect": ["field-lock.json"],
+          "workloads": [
+            {
+              "id": "semver-requests",
+              "run": ["node", "field-semver.cjs", "requests"],
+              "maxIncreasePercent": {
+                "time": 15,
+                "memory": 20,
+                "cpu": 25
+              }
+            }
+          ]
+        },
+        "driver": "cd28ace8b0ffc63a955c4f492bfbf1b1a7b429af88836a99c1240673d39ea44b",
+        "preview": {
+          "schema": 1,
+          "action": "pr",
+          "base": "1c9c444c21e5a90910b2a5f04b0049b1fc010b78",
+          "baseline": "1c9c444c21e5a90910b2a5f04b0049b1fc010b78",
+          "head": "f134c5603f679dca5daaaa6eae860714c54f7502",
+          "policyHash": "c809a486a5dfc2ab780c10f79ac0bc2bdebcacef5fa439faee7b35d37b2893d4",
+          "changedFiles": 1,
+          "outsideProject": 0,
+          "status": "preview",
+          "project": ".",
+          "platform": "win32",
+          "runs": 9,
+          "protectedInput": false,
+          "omitted": [],
+          "workloads": [
+            {
+              "id": "semver-requests",
+              "maxIncreasePercent": {
+                "time": 15,
+                "memory": 20,
+                "cpu": 25
+              }
+            }
+          ],
+          "checks": []
+        }
+      },
+      "code": 0,
+      "report": {
+        "schema": 1,
+        "action": "pr",
+        "base": "1c9c444c21e5a90910b2a5f04b0049b1fc010b78",
+        "baseline": "1c9c444c21e5a90910b2a5f04b0049b1fc010b78",
+        "head": "f134c5603f679dca5daaaa6eae860714c54f7502",
+        "policyHash": "c809a486a5dfc2ab780c10f79ac0bc2bdebcacef5fa439faee7b35d37b2893d4",
+        "changedFiles": 1,
+        "outsideProject": 0,
+        "status": "pass",
+        "project": ".",
+        "platform": "win32",
+        "runs": 9,
+        "protectedInput": false,
+        "omitted": [],
+        "workloads": [
+          {
+            "id": "semver-requests",
+            "maxIncreasePercent": {
+              "time": 15,
+              "memory": 20,
+              "cpu": 25
+            }
+          }
+        ],
+        "checks": [
+          {
+            "id": "semver-requests",
+            "status": "pass",
+            "rows": [
+              {
+                "metric": "time",
+                "unit": "seconds",
+                "status": "pass",
+                "limit": 0.15,
+                "before": 0.3040143,
+                "after": 0.2305067,
+                "change": -0.24178994211785432,
+                "low": -0.25217122188050056,
+                "high": -0.22412851247331445,
+                "noise": 0.024324458962260875,
+                "samples": {
+                  "base": [
+                    0.2975108, 0.3040143, 0.2957623, 0.305654, 0.3091272, 0.3050241, 0.3016178, 0.3075389,
+                    0.3003973
+                  ],
+                  "trial": [
+                    0.2281058, 0.2283652, 0.2350389, 0.2440761, 0.2301621, 0.2306056, 0.2279245, 0.2305067,
+                    0.2330697
+                  ],
+                  "control": [
+                    0.2961932, 0.2988203, 0.3091374, 0.3103229, 0.3039194, 0.2982737, 0.3060225, 0.3037972,
+                    0.3057446
+                  ]
+                }
+              },
+              {
+                "metric": "memory",
+                "unit": "bytes",
+                "limit": 0.2,
+                "status": "pass",
+                "before": 35434496,
+                "after": 35078144,
+                "change": -0.010056640850768739,
+                "low": -0.013738166705148824,
+                "high": -0.0018555027252695755,
+                "noise": 0.009988518943742863,
+                "samples": {
+                  "base": [
+                    35586048, 35282944, 35508224, 35319808, 34971648, 35319808, 35450880, 35434496, 35479552
+                  ],
+                  "trial": [
+                    35033088, 34992128, 35254272, 35405824, 35172352, 34951168, 35078144, 34705408, 35287040
+                  ],
+                  "control": [
+                    35397632, 35676160, 35295232, 35405824, 35250176, 35086336, 35221504, 35917824, 35790848
+                  ]
+                }
+              },
+              {
+                "metric": "cpu",
+                "unit": "seconds",
+                "limit": 0.25,
+                "status": "pass",
+                "before": 0.328125,
+                "after": 0.25,
+                "change": -0.23809523809523814,
+                "low": -0.3181818181818181,
+                "high": -0.1428571428571429,
+                "noise": 0.10000000000000009,
+                "samples": {
+                  "base": [
+                    0.34375, 0.328125, 0.328125, 0.34375, 0.296875, 0.296875, 0.359375, 0.328125, 0.328125
+                  ],
+                  "trial": [
+                    0.234375, 0.234375, 0.234375, 0.296875, 0.265625, 0.265625, 0.28125, 0.234375, 0.25
+                  ],
+                  "control": [
+                    0.3125, 0.3125, 0.359375, 0.375, 0.328125, 0.3125, 0.328125, 0.328125, 0.28125
+                  ]
+                }
+              }
+            ],
+            "runs": 9,
+            "observed": {
+              "files": 0,
+              "state": 0,
+              "stdout": "exact"
+            },
+            "tested": true
+          }
+        ]
+      },
+      "patch": "diff --git a/functions/parse.js b/functions/parse.js\nindex a66663aa5918fbda6213d37cd8b9ed8aa7741d52..5b6d73a2e6e344e434c31d6dbe884dff0abbec61 100644\n--- a/functions/parse.js\n+++ b/functions/parse.js\n@@ -1,11 +1,7 @@\n const { MAX_LENGTH } = require('../internal/constants')\n-const { re, t } = require('../internal/re')\n const SemVer = require('../classes/semver')\n-\n-const parseOptions = require('../internal/parse-options')\n+const versionPrefix = /^\\s*v?\\d+\\.\\d+\\.\\d/\n const parse = (version, options) => {\n-  options = parseOptions(options)\n-\n   if (version instanceof SemVer) {\n     return version\n   }\n@@ -18,8 +14,8 @@ const parse = (version, options) => {\n     return null\n   }\n \n-  const r = options.loose ? re[t.LOOSE] : re[t.FULL]\n-  if (!r.test(version)) {\n+  // Reject partial versions and ranges before constructing a SemVer.\n+  if (options === undefined && !versionPrefix.test(version)) {\n     return null\n   }\n"
+    }
+  ]
+}

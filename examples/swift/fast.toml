@@ -1,4 +1,8 @@
 [[workload]]
 name = "catalog"
-run = ["swift","run","-c","release","Catalog"]
+run = ["./Catalog"]
+profile = ["swift", "run", "-c", "release", "Catalog"]
 timeout = "150s"
+
+[checks]
+build = ["swiftc", "-O", "main.swift", "-o", "Catalog"]

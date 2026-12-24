@@ -1,6 +1,8 @@
 //! New inputs from recorded ones, on wire values and with no knowledge of the language.
 //!
-//! A generated case is a recorded one with one to three mutations at random places in its
+//! For a repeated (string, start, end) shape, the first few cases also exercise
+//! empty and one-character subranges over nonempty storage. Otherwise a
+//! generated case is a recorded one with one to three mutations at random places in its
 //! arguments (and, less often, in the receiver). A mutation keeps the type of what it changes, so
 //! most calls stay meaningful and reach deep into the code instead of failing at the door. About
 //! 70% of the mutations are neighbours of the value (likely valid), 30% are boundaries.
@@ -72,11 +74,14 @@ pub fn generated<'a>(target: &'a str, seeds: &'a [Case], count: u32, seed: u64) 
         seeds.iter().filter(|c| c.target == target && c.usable() && !c.has_effects() && !has_opaque(c)).collect();
     let mut seen: std::collections::HashSet<String> = seeds.iter().map(Case::input_hash).collect();
     let mut fuzzer = Fuzzer { rng: fastrand::Rng::with_seed(seed), seeds: usable.clone() };
+    let columns = if count >= 4 { text_ranges(&usable) } else { Vec::new() };
+    let mut ranges = 0u32;
+    let limit = if columns.is_empty() { 0 } else { (count / 2).min(4) };
     let mut produced = 0;
     std::iter::from_fn(move || {
         let mut stale = 0;
         while !usable.is_empty() && produced < count && stale < STALE_LIMIT {
-            let base = usable[fuzzer.rng.usize(..usable.len())];
+            let base = if ranges < limit { usable[0] } else { usable[fuzzer.rng.usize(..usable.len())] };
             let mut case = Case {
                 id: format!("f{}", produced + 1),
                 target: target.to_string(),
@@ -87,11 +92,18 @@ pub fn generated<'a>(target: &'a str, seeds: &'a [Case], count: u32, seed: u64) 
                 origin: CaseOrigin::Fuzz,
                 ..Case::default()
             };
-            let rounds = fuzzer.mutation_count();
-            let mut changed = false;
-            for _ in 0..rounds {
-                changed |= fuzzer.mutate_case(&mut case);
-            }
+            let changed = if ranges < limit {
+                bounded_text(&mut case, &columns, ranges);
+                ranges += 1;
+                true
+            } else {
+                let rounds = fuzzer.mutation_count();
+                let mut changed = false;
+                for _ in 0..rounds {
+                    changed |= fuzzer.mutate_case(&mut case);
+                }
+                changed
+            };
             if !changed || input_size(&case) > MAX_INPUT_BYTES || !seen.insert(case.input_hash()) {
                 stale += 1;
                 continue;
@@ -101,6 +113,51 @@ pub fn generated<'a>(target: &'a str, seeds: &'a [Case], count: u32, seed: u64) 
         }
         None
     })
+}
+
+// A short range over longer backing text can expose a changed < versus <=
+// even when full-length calls have the same answer. Restrict inference to
+// repeatedly observed argument triples. ASCII indices agree for UTF-8 bytes,
+// Unicode scalars and UTF-16 units. No function or parameter names are used.
+fn text_ranges(seeds: &[&Case]) -> Vec<usize> {
+    if seeds.len() < 3 {
+        return Vec::new();
+    }
+    (0..seeds[0].args.len().saturating_sub(2).min(32))
+        .filter(|&i| {
+            seeds.iter().all(|case| {
+                let Some([Value::String(text), start, end]) = case.args.get(i..i + 3) else { return false };
+                !text.is_empty()
+                    && text.is_ascii()
+                    && text.len() <= MAX_STRING
+                    && end.as_u64() == Some(text.len() as u64)
+                    && start.as_u64().is_some_and(|s| s <= text.len() as u64)
+            })
+        })
+        .take(2)
+        .collect()
+}
+
+fn bounded_text(case: &mut Case, columns: &[usize], variant: u32) {
+    // Both ranges use the same backing string. Start with one empty range,
+    // alternate which one, then check an interior point and a nonzero offset.
+    let Some(ch) = columns.first().and_then(|i| case.args.get(*i)).and_then(Value::as_str).and_then(|s| s.get(..1))
+    else {
+        return;
+    };
+    let text = Value::String(ch.repeat(3));
+    for (n, &i) in columns.iter().enumerate() {
+        let (start, end) = match variant {
+            0 | 1 if u32::try_from(n) == Ok(variant) => (0, 0),
+            0 | 1 => (0, 1),
+            2 if n == 0 => (1, 1),
+            2 => (0, 2),
+            _ => (1, 2),
+        };
+        case.args[i] = text.clone();
+        case.args[i + 1] = Value::from(start);
+        case.args[i + 2] = Value::from(end);
+    }
 }
 
 fn has_opaque(case: &Case) -> bool {

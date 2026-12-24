@@ -606,6 +606,9 @@ export class Repo {
   findUser(id: number): any { return this.db.prepare("SELECT * FROM users WHERE id = " + id).get(); }
 }
 export function slow(n: number): number { let s = 0; for (let i = 0; i < n; i++) s += i % 3; return s; }
+// Loading it must take long enough to be listed on a fast machine too.
+let warm = 0;
+for (let i = 0; i < 1e6; i++) warm += i % 5;
 "#;
 
 pub(crate) fn esm_project() -> Project {
@@ -1389,6 +1392,8 @@ fn the_harness_passes_special_values_through_in_both_directions() {
         json!({"$t": "datetime", "v": "2020-01-02T03:04:05.678Z"}),
         json!({"$t": "bytes", "b64": "AQID"}),
         json!("h\u{e9}llo \u{1f44d}"),
+        json!("text\rupdate\u{2028}another\u{2029}end"),
+        json!(format!("{}\u{2028}end", "界".repeat(22000))),
         json!({"a": [1, {"$t": "float", "v": "Infinity"}]}),
     ] {
         let reply = h.call(echo, input(vec![value.clone()]));
@@ -1587,6 +1592,12 @@ module.exports = { stamp, nameOf, both };
         "bob",
         "the recording was for another question: the real database answered"
     );
+    // A literal and a bound parameter can have the same normalized SQL key.
+    let mut changed = name_of.effects.clone();
+    changed[0].request["sql"] = json!("SELECT name FROM users WHERE id = 1");
+    let reply = replay(&mut h, &name_of, changed);
+    assert_eq!(reply.effects_unused, vec![0], "{reply:?}");
+    assert_eq!(reply.result.unwrap()["name"], "bob");
     // pure mode asks the real database and says whether anything was refused
     let handle = h.load("lib.cjs", "nameOf");
     let pure = h.call(handle, input(vec![json!(1)]));
@@ -1824,6 +1835,70 @@ const server = http.createServer((req, res) => { res.statusCode = 201; res.end('
         let reply = h.call_with(handle, ci, ReplayMode::Stubbed, 20.0);
         assert_eq!(reply.effects_ok, Some(true), "{reply:?}");
         assert_eq!(reply.result, case.result, "{}", case.target);
+    }
+    h.bye();
+}
+
+#[test]
+fn http_replay_checks_every_buffer_and_chunk_without_storing_the_request_body() {
+    let lib = r#"
+const http = require('node:http');
+async function binary(url, body) {
+  const r = await fetch(url, { method: 'POST', body: Buffer.from(body) });
+  return r.text();
+}
+function chunks(url, body) {
+  return new Promise((resolve, reject) => {
+    const req = http.request(url, { method: 'POST' }, res => {
+      let text = '';
+      res.on('data', data => { text += data; });
+      res.on('end', () => resolve(text));
+    });
+    req.on('error', reject);
+    req.write(Buffer.from(body.slice(0, 3)));
+    req.write(body.slice(3, 5));
+    req.end(body.slice(5));
+  });
+}
+module.exports = { binary, chunks };
+"#;
+    let run = r#"
+const { binary, chunks } = require('./lib.cjs');
+const server = require('node:http').createServer((req, res) => {
+  let body = '';
+  req.on('data', data => { body += data; });
+  req.on('end', () => res.end(String(body.length)));
+}).listen(0, '127.0.0.1', async () => {
+  const url = 'http://127.0.0.1:' + server.address().port + '/orders/8?active=1';
+  await binary(url, 'alpha123');
+  await chunks(url, 'alpha123');
+  server.close();
+});
+"#;
+    let p = Project::new(&[("lib.cjs", lib), ("run.cjs", run)]);
+    let mut spec = capture_spec(&p, &[("lib.cjs", "binary"), ("lib.cjs", "chunks")], 10);
+    spec.edge_cases = false;
+    let out = p.run(&spec, &["run.cjs"]);
+    assert_eq!(out.code, Some(0), "{}", out.stderr);
+    let cases = p.cases(&spec);
+    let mut h = p.harness();
+    h.hello();
+    for target in ["binary", "chunks"] {
+        let case = recorded(&cases, &format!("lib.cjs::{target}"))[0].clone();
+        assert_eq!(case.effects.len(), 1, "{case:?}");
+        let req = &case.effects[0].request;
+        assert!(!req.to_string().contains("alpha123"));
+        assert_eq!(req["bodySha256"].as_str().map(str::len), Some(64), "{req}");
+        let handle = h.load("lib.cjs", target);
+        let reply = h.call_with(handle, case.input(0), ReplayMode::Stubbed, 20.0);
+        assert_eq!((reply.effects_ok, reply.result.clone()), (Some(true), Some(json!("8"))), "{target}: {reply:?}");
+        for replacement in ["omega123", "alpha124"] {
+            let mut changed = case.input(0);
+            changed.args[1] = json!(replacement);
+            let reply = h.call_with(handle, changed, ReplayMode::Stubbed, 20.0);
+            assert_eq!(reply.effects_ok, Some(false), "{target}: {reply:?}");
+            assert_eq!(reply.effects_unused, vec![0]);
+        }
     }
     h.bye();
 }

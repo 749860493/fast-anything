@@ -1,0 +1,12 @@
+[[workload]]
+name = "collaboration-report"
+run = ["python", "-B", "analyze.py"]
+outputs = ["clustering.json"]
+timeout = "150s"
+
+[checks]
+test = ["python", "-B", "-m", "pytest", "-q", "-p", "no:cacheprovider", "--doctest-modules", "networkx/algorithms/tests/test_cluster.py", "networkx/algorithms/cluster.py"]
+
+[proof]
+runs = 11
+max_memory_growth = "10%"

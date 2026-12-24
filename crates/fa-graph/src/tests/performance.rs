@@ -74,3 +74,60 @@ fn the_generated_modules_are_about_two_hundred_lines() {
     let lines = ts_module(0).lines().count();
     assert!((150..=300).contains(&lines), "{lines}");
 }
+
+/// Run explicitly in release mode. Generate snapshots in a temporary directory
+/// and read this project's real TypeScript sources in place without editing them.
+#[test]
+#[ignore = "local benchmark, run with --release --ignored --nocapture"]
+fn incremental_index_benchmark() {
+    use crate::{CacheStatus, Scope, build_cached};
+    let generated = big_project(2_000);
+    let typescript = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src");
+    for (name, root) in [("typescript", typescript.as_path()), ("mixed", generated.root())] {
+        let home = Project::new();
+        let index =
+            || build_cached(root, &IndexOptions::default(), home.root(), &NoProgress, Scope::Full).expect("scan");
+        let (cold, status) = index();
+        assert_eq!(status, CacheStatus::Cold);
+        let size = std::fs::metadata(home.root().join("index-full.faidx")).expect("saved").len();
+        eprintln!("{name}: {} files, {} symbols, {size} bytes", cold.report.files_total, cold.report.symbols);
+        let mut empty = Vec::new();
+        let mut initial = vec![cold.report.seconds];
+        for i in 0..3 {
+            let fresh = build(root, &IndexOptions::default(), &Graph::default(), &NoProgress).unwrap();
+            assert_eq!(fresh.graph, cold.graph);
+            empty.push(fresh.report.seconds);
+            if i < 2 {
+                let alternate = Project::new();
+                let (first, status) =
+                    build_cached(root, &IndexOptions::default(), alternate.root(), &NoProgress, Scope::Full).unwrap();
+                assert_eq!(status, CacheStatus::Cold);
+                initial.push(first.report.seconds);
+            }
+        }
+        empty.sort_by(f64::total_cmp);
+        initial.sort_by(f64::total_cmp);
+        eprintln!("{name}: uncached median {:.4}s, cold median {:.4}s", empty[1], initial[1]);
+        let mut times = Vec::new();
+        for _ in 0..5 {
+            let (warm, status) = index();
+            assert_eq!(status, CacheStatus::Warm);
+            assert_eq!(warm.report.files_reused, cold.report.files_total);
+            assert_eq!(warm.graph, cold.graph);
+            times.push(warm.report.seconds);
+        }
+        times.sort_by(f64::total_cmp);
+        eprintln!("{name}: unchanged median {:.4}s, samples {times:?}", times[2]);
+        if root == generated.root() {
+            let mut edits = Vec::new();
+            for n in 1..=3 {
+                generated.write("pkg0/mod_0.py", &format!("{}\nnew_value = {n}\n", python_module(0)));
+                let (edited, _) = index();
+                assert_eq!(edited.changed, ["pkg0/mod_0.py"]);
+                edits.push(edited.report.seconds);
+            }
+            edits.sort_by(f64::total_cmp);
+            eprintln!("{name}: one edit median {:.4}s", edits[1]);
+        }
+    }
+}

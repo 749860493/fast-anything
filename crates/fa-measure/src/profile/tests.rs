@@ -1,7 +1,7 @@
 use super::*;
 use crate::testkit::{Sandbox, graph, need_python, py, read_in, report_with, write_in};
 use fa_core::config::Config;
-use fa_core::graph::{Symbol, SymbolKind};
+use fa_core::graph::{CallSite, Symbol, SymbolKind};
 use fa_core::progress::Recorded;
 use fa_core::protocol::{ProbeAlloc, ProbeFunction, ProbeImport, ProbeIo};
 use fa_core::{Fault, NoProgress};
@@ -476,6 +476,68 @@ fn the_census_watches_the_busiest_callable_project_functions_of_the_map() {
 }
 
 #[test]
+fn memory_census_checks_only_unambiguous_sites_in_observed_modules_and_respects_the_cap() {
+    let mut g = graph("data.py", &[("slow", 1, 2), ("fast", 3, 5), ("dup", 6, 8), ("dup", 10, 11), ("known", 12, 13)]);
+    for symbol in &mut g.files[0].symbols {
+        symbol.calls.push(CallSite {
+            callee: if symbol.name == "slow" { "sorted" } else { "text.split" }.into(),
+            ..Default::default()
+        });
+    }
+    let mut hidden = g.files[0].clone();
+    hidden.path = "not_loaded.py".into();
+    g.files.push(hidden);
+    let mut p = report(vec![pf("main.py", "<module>", 1, 1.0, 1.0)]);
+    p.imports.push(ProbeImport { file: Some("data.py".into()), project: true, ..Default::default() });
+    let profile = Profile {
+        functions: vec![FunctionStat {
+            symbol: SymbolRef::new("data.py", "known", 12),
+            origin: Origin::Project,
+            ..Default::default()
+        }],
+        ..Default::default()
+    };
+    let reports = [p];
+    let targets = |n| memory_targets(&profile, &reports, Some(&g), n);
+    assert!(memory_targets(&profile, &reports, None, 10).is_empty());
+    assert!(targets(0).is_empty());
+    assert_eq!(targets(1), [SymbolRef::new("data.py", "fast", 3)]);
+    assert_eq!(targets(10), [SymbolRef::new("data.py", "fast", 3), SymbolRef::new("data.py", "slow", 1)]);
+    g.files[0].parse_errors = 1;
+    assert!(memory_targets(&profile, &reports, Some(&g), 10).is_empty());
+}
+
+#[test]
+fn memory_census_needs_positive_exact_hits_and_does_not_invent_samples_or_input_diversity() {
+    let mut profile = Profile::default();
+    let targets = ["fast", "cold", "wrong", "other"].map(|name| SymbolRef::new("a.py", name, 2));
+    let hit = |name, line, calls| ProbeFunction {
+        calls: Some(calls),
+        distinct_args: Some(1),
+        ..pf("a.py", name, line, 5.0, 8.0)
+    };
+    let reports = [
+        report(vec![
+            hit("fast", 2, 4),
+            hit("cold", 2, 0),
+            hit("wrong", 3, 10),
+            ProbeFunction { project: false, ..hit("other", 2, 9) },
+            hit("outside", 2, 7),
+        ]),
+        report(vec![hit("fast", 2, 2)]),
+    ];
+    include_confirmed_calls(&mut profile, &reports, targets.to_vec());
+    assert_eq!(profile.functions.len(), 1);
+    let f = &profile.functions[0];
+    assert_eq!(f.symbol, targets[0]);
+    assert_eq!((f.calls, f.distinct_args, f.self_s, f.total_s), (Some(6), None, 0.0, 0.0));
+    assert!(profile.edges.is_empty() && profile.stacks.is_empty());
+    include_confirmed_calls(&mut profile, &reports, targets.to_vec());
+    assert_eq!(profile.functions.len(), 1);
+    assert_eq!(profile.functions[0].calls, Some(6));
+}
+
+#[test]
 fn a_tree_is_dirty_when_something_besides_our_own_folder_changed() {
     let sandbox = Sandbox::new(&[("a.txt", "1")]);
     let (commit, dirty) = git_state(&sandbox.root);
@@ -575,6 +637,43 @@ fn measuring_runs_clean_runs_a_profile_run_and_a_census() {
     assert!(again.dirty && again.id != profile.id);
     assert!(!project.layout.run_dir(&again.id).join("census").exists(), "no census when it is off");
     assert!(again.function("app.py::main").unwrap().calls.is_none());
+}
+
+#[test]
+fn memory_census_can_recover_a_short_call_but_drops_it_when_the_counted_output_changes() {
+    let python = need_python!();
+    let sandbox = Sandbox::new(&[("app.py", APP_PY)]);
+    let mut census = report_with(&[("app.py", "fast", 3, 0.0, 0.0)]);
+    census["functions"][0]["calls"] = json!(2);
+    let reports = json!({
+        "profile": {"report":report_with(&[("app.py", "<module>", 1, 0.01, 0.01)])},
+        "census": {"report":census},
+    });
+    let project = sandbox.project(Config::default(), reports);
+    let work = Workload::new("main", py(&python, "app.py", &[]));
+    let mut g = graph("app.py", &[("fast", 3, 5)]);
+    g.files[0].symbols[0].calls.push(CallSite { callee: "rows.split".into(), ..Default::default() });
+    let measure_one = |memory_census| {
+        let opts = MeasureOptions { clean_runs: 1, memory_census, ..Default::default() };
+        measure(&project, &work, &sandbox.root, Some(&g), &opts, &NoProgress).unwrap()
+    };
+    let plain = measure_one(false);
+    assert!(plain.function("app.py::fast").is_none());
+    assert!(!project.layout.run_dir(&plain.id).join("census").exists());
+    let matched = measure_one(true);
+    assert_eq!(matched.function("app.py::fast").unwrap().calls, Some(2));
+    assert_eq!(matched.stdout_checks.get("census"), Some(&true));
+    write_in(
+        &sandbox.root,
+        "app.py",
+        r#"import os, json
+spec = os.environ.get("FAST_PROBE_SPEC")
+print("different" if spec and json.load(open(spec))["mode"] == "census" else "working")
+"#,
+    );
+    let changed = measure_one(true);
+    assert_eq!(changed.stdout_checks.get("census"), Some(&false));
+    assert!(changed.function("app.py::fast").is_none());
 }
 
 #[test]

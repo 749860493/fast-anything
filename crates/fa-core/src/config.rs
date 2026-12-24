@@ -116,6 +116,9 @@ pub enum StdoutMode {
 pub struct Workload {
     pub name: String,
     pub run: Cmd,
+    /// Optional profiler argv. Measurement and verification always use run.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub profile: Option<Vec<String>>,
     #[serde(default)]
     pub kind: WorkloadKind,
     /// Relative to the project root.
@@ -168,6 +171,7 @@ impl Workload {
         Workload {
             name: name.into(),
             run,
+            profile: None,
             kind: WorkloadKind::Run,
             cwd: None,
             env: BTreeMap::new(),
@@ -448,6 +452,9 @@ impl Config {
             }
             if w.run.is_empty() {
                 return Err(bad(format!("workload `{}` has an empty `run`", w.name)).into());
+            }
+            if w.profile.as_ref().is_some_and(|argv| argv.first().is_none_or(|s| s.trim().is_empty())) {
+                return Err(bad(format!("workload `{}` needs a nonempty profile command", w.name)).into());
             }
             if w.kind == WorkloadKind::Server && w.drive.is_none() && w.duration.is_none() {
                 return Err(bad(format!(

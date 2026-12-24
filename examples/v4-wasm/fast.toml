@@ -1,0 +1,10 @@
+[[workload]]
+name = "signatures"
+run = ["node", "check.mjs"]
+
+[checks]
+build = ["wat2wasm", "distance.wat", "-o", "distance.wasm"]
+test = ["node", "check.mjs", "--test"]
+
+[proof]
+runs = 5

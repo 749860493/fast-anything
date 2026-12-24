@@ -1692,6 +1692,48 @@ fn collect_local_fns(n: Node<'_>, src: &str, out: &mut HashSet<String>) {
     }
 }
 
+/// True when the statement holding `n` is a `return` or `throw`, or the statement right after it in the
+/// same block is one: the call then runs at most once per call of its function, loop or not. A
+/// `throw` inside a `try` may be caught by a handler in the loop, so it counts only outside one.
+fn leaves_function(n: Node<'_>) -> bool {
+    let mut cur = n;
+    let stmt = loop {
+        let Some(p) = cur.parent() else { return false };
+        match p.kind() {
+            "statement_block" | "program" | "switch_case" | "switch_default" => break cur,
+            "for_statement" | "for_in_statement" | "while_statement" | "do_statement" => return false,
+            "function_declaration" | "generator_function_declaration" | "method_definition" => return false,
+            k if is_function_node(k) => return false,
+            _ => cur = p,
+        }
+    };
+    let mut exit = Some(stmt);
+    if !matches!(stmt.kind(), "return_statement" | "throw_statement") {
+        let mut next = stmt.next_named_sibling();
+        while next.is_some_and(|s| s.kind() == "comment") {
+            next = next.and_then(|s| s.next_named_sibling());
+        }
+        exit = next;
+    }
+    let Some(exit) = exit else { return false };
+    match exit.kind() {
+        "return_statement" => true,
+        "throw_statement" => {
+            let mut up = exit.parent();
+            while let Some(p) = up {
+                match p.kind() {
+                    "try_statement" => return false,
+                    "function_declaration" | "generator_function_declaration" | "method_definition" => break,
+                    k if is_function_node(k) => break,
+                    _ => up = p.parent(),
+                }
+            }
+            true
+        }
+        _ => false,
+    }
+}
+
 fn contains_exit(n: Node<'_>) -> bool {
     match n.kind() {
         "break_statement" | "return_statement" => true,
@@ -2276,6 +2318,7 @@ impl<'w, 'a> FnScan<'w, 'a> {
             root,
             recv_literal: input.recv_literal,
             io: input.io,
+            leaves: self.fn_depth == 0 && leaves_function(n),
             is_new: input.is_new,
             source: one_line(txt(n, src), 100),
         });

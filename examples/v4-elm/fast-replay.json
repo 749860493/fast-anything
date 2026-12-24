@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "targets": [
+    {
+      "file": "src/Usage.elm",
+      "name": "countAbove",
+      "line": 5,
+      "parameters": ["ints", "int"],
+      "run": ["node", "check.mjs"]
+    }
+  ]
+}

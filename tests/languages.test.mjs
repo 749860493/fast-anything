@@ -1,11 +1,11 @@
 import { test } from 'node:test';
+import { spawnSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
-import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, writeFileSync, rmSync, mkdirSync, cpSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync, rmSync, mkdirSync, cpSync } from 'node:fs';
 import { Engine } from '../dist/engine.js';
-import { coverage, language } from '../dist/languages.js';
+import { coverage, language, languageInfo } from '../dist/languages.js';
 import { indexedCollection } from '../dist/collections.js';
 import { advise, question } from '../dist/advisor.js';
 import { targets } from '../dist/planner.js';
@@ -13,6 +13,96 @@ import { bin } from '../dist/system.js';
 const home = mkdtempSync(join(tmpdir(), 'fa matrix-'));
 process.env.FAST_ANYTHING_HOME = join(home, 'artifacts');
 test.after(() => rmSync(home, { recursive: true, force: true, maxRetries: 5 }));
+test('source support matrix distinguishes installed launchers, profiles, automatic probes and drivers', () => {
+  const all = languageInfo(undefined, { node: 'v26', clang: 'test', python: 'test' });
+  assert.deepEqual(
+    all.map((r) => r.language),
+    coverage.sources,
+  );
+  assert.ok(all.every((r) => r.stdin && r.workload && r.extensions.length && r.note));
+  for (const row of all) {
+    if (row.replay === 'driver') assert.ok(row.example, row.language);
+    if (!row.example) continue;
+    const root = resolve(row.example.match(/--cwd (\S+)/)[1]);
+    assert.ok(existsSync(root), row.example);
+    if (row.replay === 'driver') {
+      const inputs = row.example.match(/--inputs (\S+)/);
+      assert.ok(existsSync(join(root, inputs ? inputs[1] : 'fast-replay.json')), row.example);
+    }
+  }
+  for (const row of all)
+    for (const ext of row.extensions) assert.equal(language('src/sample.' + ext), row.language);
+  for (const [query, name, replay] of [
+    ['python', 'python', 'integrated'],
+    ['.TSX', 'typescript', 'integrated'],
+    ['c++', 'cpp', 'automatic'],
+    ['C#', 'csharp', 'automatic'],
+    ['F#', 'fsharp', 'automatic'],
+    ['Objective-C', 'objectivec', 'automatic'],
+    ['src/a.rs', 'rust', 'automatic'],
+    ['test.sv', 'verilog', 'driver'],
+    ['.v', 'v', 'automatic'],
+    ['SQL', 'sql', 'driver'],
+  ]) {
+    const [row] = languageInfo(query, {});
+    assert.equal(row.language, name);
+    assert.equal(row.replay, replay);
+    assert.deepEqual(row.onPath, []);
+  }
+  assert.equal(languageInfo('Rust', {})[0].profile, 'optional');
+  assert.equal(languageInfo('Zig', {})[0].profile, 'custom');
+  assert.equal(languageInfo('Go', {})[0].profile, 'optional');
+  assert.deepEqual(languageInfo('d', { ldc2: 'yes' })[0].onPath, ['ldc2']);
+  assert.throws(() => languageInfo('__proto__', {}), /unknown language/i);
+});
+test('a configured profiling command attributes a separate timed executable, and --whole bypasses it', async () => {
+  const root = join(home, 'configured-profile');
+  mkdirSync(root);
+  writeFileSync(join(root, 'calc.foo'), 'code');
+  const payload = { functions: [{ file: 'calc.foo', name: 'entry', line: 1, self: 0.2, calls: 3 }] };
+  const profile = [
+    '@json',
+    'node',
+    '-e',
+    'process.stdin.resume(); console.log(' + JSON.stringify(JSON.stringify(payload)) + ')',
+  ];
+  writeFileSync(
+    join(root, 'fast.toml'),
+    '[[workload]]\nname="calc"\nrun=["node","-e","console.log(42)"]\nprofile=' +
+      JSON.stringify(profile) +
+      '\n',
+  );
+  const e = new Engine(root);
+  const scan = await e.execute('scan');
+  assert.equal(scan.scan.level, 'profile');
+  assert.equal(scan.scan.hot[0].symbol.name, 'entry');
+  assert.ok(!scan.scan.command.includes('@json'));
+  const whole = await e.execute('scan', { whole: true });
+  assert.equal(whole.scan.level, 'workload');
+  assert.equal(whole.scan.callReplay, undefined);
+});
+test(
+  'the Windows batch example runs when the current folder is hidden from cmd.exe',
+  { skip: process.platform === 'win32' ? false : 'Requires Windows cmd.exe' },
+  () => {
+    const [row] = languageInfo('batch', {});
+    const argv = row.example.split(' -- ')[1].split(' ');
+    assert.equal(argv[0], 'cmd.exe');
+    // Windows can be configured to leave the current folder out of the search path.
+    const run = spawnSync(argv[0], argv.slice(1), {
+      cwd: resolve('examples/v4-batch'),
+      env: { ...process.env, NoDefaultCurrentDirectoryInExePath: '1' },
+      input: 'IT-0421\n',
+      encoding: 'utf8',
+      windowsHide: true,
+      timeout: 10000,
+    });
+    assert.equal(run.status, 0, run.stderr);
+    assert.equal(run.stdout.trim(), 'IT');
+    const doc = readFileSync(resolve('docs/calls-command.md'), 'utf8');
+    assert.ok(doc.includes('-- ' + argv.join(' ')), 'the guide shows the same command');
+  },
+);
 test('advice can reorder eligible strategies but never add a command or change scope', () => {
   const p = {
     mode: 'auto',
@@ -171,7 +261,7 @@ test('Rust sources build outside the timed command and retain workload-only evid
   const root = join(home, 'compiled');
   cpSync(resolve('examples/rust'), root, { recursive: true });
   const e = new Engine(root);
-  const r = await e.execute('go', { mode: 'native', runs: 3 });
+  const r = await e.execute('go', { mode: 'native', runs: 3, whole: true });
   assert.equal(r.scan.level, 'workload');
   assert.equal(r.attempts[0].choice.language, 'rust');
   const verdict = r.attempts[0].result;

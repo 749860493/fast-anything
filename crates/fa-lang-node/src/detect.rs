@@ -32,6 +32,8 @@ pub(crate) struct Scan {
     pub js: bool,
     pub ts: bool,
     pub jsx: bool,
+    pub vue: bool,
+    pub svelte: bool,
     /// TypeScript files (not `.d.ts`), at most a few hundred.
     pub ts_files: Vec<PathBuf>,
     /// Files whose names follow the `node:test` conventions.
@@ -98,6 +100,9 @@ pub(crate) fn scan(root: &Path) -> Scan {
                     out.ts_files.push(entry.path());
                 }
             } else {
+                // Component files are indexed, never taken for tests.
+                out.vue |= ext == "vue";
+                out.svelte |= ext == "svelte";
                 continue;
             }
             if out.test_files.len() < 200 && looks_like_test_file(&rel, &name) {
@@ -457,6 +462,12 @@ pub(crate) fn detect(root: &Path) -> Result<Option<Detection>> {
     }
     if is_ts {
         languages.push(Language::TypeScript);
+    }
+    if found.vue {
+        languages.push(Language::Vue);
+    }
+    if found.svelte {
+        languages.push(Language::Svelte);
     }
 
     let (runtime_path, runtime_version) = match runtime::find_node() {

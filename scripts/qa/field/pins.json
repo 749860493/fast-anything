@@ -1,0 +1,51 @@
+{
+  "projects": {
+    "semver": {
+      "repo": "npm/node-semver",
+      "before": "796cbe29b06d102e1b16f3ed78eaba210ece951e",
+      "after": "f8b8b619e71746a47852a9d301f3087ab311444f",
+      "pr": 541,
+      "trees": ["47d7a32bdb6393a7dbd1d61e45bd199d6897f792", "afb376154020f64365fa9c5cf5a1d83f6181eeef"],
+      "freeze": [],
+      "source": ["functions/parse.js"]
+    },
+    "attrs": {
+      "repo": "python-attrs/attrs",
+      "before": "f830e60f9c6485aa7037a52f03fdd28428dfbfc4",
+      "after": "a35096ceada38df5009ccda51b0e5b4d45b34147",
+      "pr": 1646,
+      "trees": ["ac129c0e97c7486a55f031ff494a55b70edda991", "6d062c30f8b119b2c2fd450cd70d8773b79458e1"],
+      "freeze": ["tests/test_funcs.py"],
+      "source": ["src/attr/_funcs.py"]
+    },
+    "shrink": {
+      "repo": "EL4CTEO/shrink-anything",
+      "before": "919a1e6818c33cc69073cbce81cd0bc2c183d4ab",
+      "after": "f223f4ea4d8827fb1c0daa67be8e0f16bfa3310f",
+      "trees": ["f4c05d96613ea59ed5b9efbd6e1f47cd2ef71d60", "48b1b34bb2b9f8424d76afa674bcf1bd0b6843bf"],
+      "freeze": ["Cargo.lock", "Cargo.toml"],
+      "source": [
+        "src/defs.rs",
+        "src/find/assets.rs",
+        "src/find/dupes.rs",
+        "src/find/symbols.rs",
+        "src/index.rs",
+        "src/lang.rs",
+        "src/lex.rs",
+        "src/util.rs",
+        "src/walk.rs",
+        "src/weigh.rs"
+      ]
+    }
+  },
+  "lock": {
+    "repo": "microsoft/vscode",
+    "commit": "bb42e51de924404d1562cdfab8794778cfdae158",
+    "sha256": "819cbd150198a84ebe73843245f9d65de85251b917bea7b3c186886d7d3754aa"
+  },
+  "corpus": {
+    "repo": "EL4CTEO/fast-anything",
+    "commit": "77167b987b3c7a76488c108a3254a2ec99c476f5",
+    "tree": "51fb86fac5a28dc8786c4364354c1eed8778cbbc"
+  }
+}

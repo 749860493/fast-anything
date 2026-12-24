@@ -14,10 +14,11 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
+  readdirSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const args = process.argv.slice(2);
@@ -28,12 +29,15 @@ const assemble = args.includes('--assemble');
 const dry = args.includes('--dry-run');
 const stage = args.includes('--stage');
 const tag = args.includes('--tag') ? args[args.indexOf('--tag') + 1] : undefined;
+if (!assemble && !dry && version.includes('-') && (!tag || tag.startsWith('-') || tag === 'latest'))
+  throw new Error('Prereleases require an explicit non-default distribution tag such as --tag alpha.');
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const out = join(root, 'target', 'npm');
 rmSync(out, { recursive: true, force: true });
 
 export const TARGETS = {
   'x86_64-pc-windows-msvc': ['win32', 'x64'],
+  'aarch64-pc-windows-msvc': ['win32', 'arm64'],
   'x86_64-unknown-linux-gnu': ['linux', 'x64'],
   'aarch64-unknown-linux-gnu': ['linux', 'arm64'],
   'aarch64-apple-darwin': ['darwin', 'arm64'],
@@ -94,6 +98,19 @@ const files = main.files.filter((f) => f !== 'bin');
 for (const entry of files) {
   if (entry === 'LICENSE-*') {
     for (const f of ['LICENSE-MIT', 'LICENSE-APACHE']) copyFileSync(join(root, f), join(dir, f));
+  } else if (entry.includes('*')) {
+    // npm reads these as patterns. Only "folder/*.ext" is used here: copy the files it names.
+    const folder = dirname(entry);
+    const [before, after] = basename(entry).split('*');
+    if (folder.includes('*') || after === undefined || basename(entry).split('*').length !== 2)
+      throw new Error('unsupported pattern in files: ' + entry);
+    const names = readdirSync(join(root, folder)).filter(
+      (name) =>
+        name.length >= before.length + after.length && name.startsWith(before) && name.endsWith(after),
+    );
+    if (!names.length) throw new Error('no file matches ' + entry);
+    mkdirSync(join(dir, folder), { recursive: true });
+    for (const name of names) copyFileSync(join(root, folder, name), join(dir, folder, name));
   } else cpSync(join(root, entry), join(dir, entry), { recursive: true });
 }
 const { devDependencies: _dev, scripts: _scripts, ...released } = main;

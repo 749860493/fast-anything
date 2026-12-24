@@ -366,10 +366,29 @@ namespace FastAnything
             return list;
         }
 
+        // Advanced functions do not have a local $args. Splatting it there
+        // would pass the enclosing script's arguments into optional slots.
+        static bool Advanced(ScriptBlock f, List<ParameterAst> parameters)
+        {
+            FunctionDefinitionAst def = f.Ast as FunctionDefinitionAst;
+            if (def != null && def.Body != null && def.Body.ParamBlock != null)
+            {
+                foreach (AttributeAst a in def.Body.ParamBlock.Attributes)
+                    if (a.TypeName.GetReflectionAttributeType() == typeof(CmdletBindingAttribute)) return true;
+            }
+            foreach (ParameterAst p in parameters)
+                foreach (AttributeBaseAst a in p.Attributes)
+                    if (a is AttributeAst && a.TypeName.GetReflectionAttributeType() == typeof(ParameterAttribute)) return true;
+            return false;
+        }
+
         public static string Build(ScriptBlock f, string mode, int n)
         {
             string head;
             List<ParameterAst> ps = Parameters(f, out head);
+            // Only replay arguments the caller supplied. Explicitly passing an
+            // omitted [string] as "" can trigger validation in the original.
+            string forward = Advanced(f, ps) ? " @PSBoundParameters" : " @PSBoundParameters @args";
             List<string> values = new List<string>();
             foreach (ParameterAst p in ps) values.Add(p.Name.Extent.Text);
             string list = values.Count == 0 ? "@()" : values.Count == 1 ? "(," + values[0] + ")" : "(" + string.Join(", ", values.ToArray()) + ")";
@@ -377,21 +396,21 @@ namespace FastAnything
             if (mode == "profile")
             {
                 return head + nl + "[FastAnything.Prof]::Enter(" + n + ")" + nl
-                    + "try { & ([FastAnything.Prof]::F[" + n + "]) @PSBoundParameters } finally { [FastAnything.Prof]::Leave() }" + nl;
+                    + "try { & ([FastAnything.Prof]::F[" + n + "])" + forward + " } finally { [FastAnything.Prof]::Leave() }" + nl;
             }
             if (mode == "record")
             {
                 return head + nl
-                    + "if ([FastAnything.Rec]::Inside) { & ([FastAnything.Rec]::F) @PSBoundParameters; return }" + nl
+                    + "if ([FastAnything.Rec]::Inside) { & ([FastAnything.Rec]::F)" + forward + "; return }" + nl
                     + "$__fa_slot = [FastAnything.Rec]::Begin(" + list + ")" + nl
-                    + "try { $__fa_out = @(& ([FastAnything.Rec]::F) @PSBoundParameters) } catch { [FastAnything.Rec]::Raised($__fa_slot, $_); throw }" + nl
+                    + "try { $__fa_out = @(& ([FastAnything.Rec]::F)" + forward + ") } catch { [FastAnything.Rec]::Raised($__fa_slot, $_); throw }" + nl
                     + "[FastAnything.Rec]::End($__fa_slot, $__fa_out, " + list + ")" + nl
                     + "foreach ($__fa_item in $__fa_out) { ,$__fa_item }" + nl;
             }
             // the port; a value it can't take (see Json) goes to the original instead
             return head + nl
                 + "$__fa_out = [FastAnything.Port]::Call(" + n + ", " + list + ")" + nl
-                + "if ([object]::ReferenceEquals($__fa_out, [FastAnything.Port]::Original)) { & ([FastAnything.Port]::F[" + n + "]) @PSBoundParameters }" + nl
+                + "if ([object]::ReferenceEquals($__fa_out, [FastAnything.Port]::Original)) { & ([FastAnything.Port]::F[" + n + "])" + forward + " }" + nl
                 + "elseif ($null -ne $__fa_out) { if ($__fa_out -is [array] -and $__fa_out.Count -gt 1) { $__fa_out } else { ,$__fa_out } }" + nl;
         }
 

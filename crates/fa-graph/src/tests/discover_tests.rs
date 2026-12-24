@@ -148,6 +148,30 @@ fn an_empty_project_lists_nothing() {
 }
 
 #[test]
+fn package_context_has_independent_file_and_byte_limits_without_dropping_probed_files() {
+    use crate::discover::{MAX_PACKAGE_FILES, walk_selected};
+    let p = Project::new();
+    let mut files = Vec::new();
+    for i in 0..=MAX_PACKAGE_FILES {
+        let rel = format!("pkg{i}/module.py");
+        p.write(&rel, "");
+        p.write(&format!("pkg{i}/__init__.py"), "");
+        files.push(rel);
+    }
+    let paths = files.iter().map(String::as_str).collect();
+    let found = walk_selected(p.root(), &IndexOptions::default(), Some(&paths)).unwrap();
+    assert_eq!(found.len(), files.len() + MAX_PACKAGE_FILES);
+    assert!(files.iter().all(|rel| found.iter().any(|file| &file.rel == rel)));
+
+    for i in 0..3 {
+        std::fs::File::create(p.root().join(format!("pkg{i}/__init__.py"))).unwrap().set_len(1_450_000).unwrap();
+    }
+    let paths = files.iter().take(3).map(String::as_str).collect();
+    let found = walk_selected(p.root(), &IndexOptions::default(), Some(&paths)).unwrap();
+    assert_eq!(found.len(), 5);
+}
+
+#[test]
 fn a_crlf_file_with_a_line_of_exactly_the_limit_is_kept_and_one_char_more_is_not() {
     let p = Project::new();
     let exact = format!("x = '{}'", "a".repeat(5_000 - 6));

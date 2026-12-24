@@ -1,0 +1,10 @@
+[[workload]]
+name = "customers"
+run = ["node", "--no-warnings", "check.mjs"]
+
+[checks]
+test = ["node", "--no-warnings", "check.mjs", "--test"]
+
+[proof]
+runs = 5
+max_memory_growth = "40%"

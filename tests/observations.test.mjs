@@ -351,9 +351,12 @@ globalThis.__TEST__='ignore-string-flag';
 Object.defineProperty(globalThis,'__DEBUG__',{get(){throw Error('must not inspect getters')}});
 globalThis.__UNRELATED__=true;
 const {batch} = await import('./core.ts');
-const values=Array.from({length:2600},(_,i)=>(i*31)%4500);
+// The profiler samples every 2 ms, and a fast arm64 runner searches these arrays about four times
+// quicker than an x64 desktop. Keep the loop above 100 ms there, or a scan can see no sample of
+// select at all and then has nothing to focus on.
+const values=Array.from({length:4000},(_,i)=>(i*31)%4500);
 let sum=0;
-for(let i=0;i<34;i++)sum+=batch(values,values.slice(i%7)).length;
+for(let i=0;i<80;i++)sum+=batch(values,values.slice(i%7)).length;
 console.log(sum);
 `,
       'fast.toml': `[[workload]]

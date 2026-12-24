@@ -1,0 +1,6 @@
+[[workload]]
+name = "usage"
+run = ["node", "check.mjs"]
+
+[checks]
+build = ["elm", "make", "src/Main.elm", "--optimize", "--output=worker.js"]

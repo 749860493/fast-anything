@@ -714,14 +714,6 @@ fn main() {
         Command::new("cargo").arg("--version").output().is_ok_and(|o| o.status.success())
     }
 
-    /// A fresh folder for one test, removed when the test ends.
-    fn test_dir(name: &str) -> Scratch {
-        let dir = std::env::temp_dir().join(format!("fa-rust-test-{name}-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
-        fs::create_dir_all(&dir).unwrap();
-        Scratch(dir)
-    }
-
     fn git(dir: &Path) {
         for args in
             [&["init", "-q"][..], &["add", "-A"], &["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"]]
@@ -738,8 +730,8 @@ fn main() {
         if !cargo() {
             return;
         }
-        let dir = test_dir("cargo");
-        let root = dir.0.as_path();
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
         fs::create_dir_all(root.join("src")).unwrap();
         let manifest =
             "[package]\nname = \"demo\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[profile.release]\nstrip = true\n";
@@ -778,8 +770,8 @@ fn main() {
         if !cargo() {
             return;
         }
-        let dir = test_dir("rustc");
-        let root = dir.0.as_path();
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
         let source = format!("{}\n{}", LIB.replace("pub fn", "fn"), MAIN.replace("demo::", ""));
         fs::write(root.join("main.rs"), &source).unwrap();
         git(root);

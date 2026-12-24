@@ -212,7 +212,15 @@ impl Repo {
         let real = self.run.text(&["rev-parse", "--git-path", "index"])?;
         let real = self.root.join(real);
         if real.is_file() {
-            std::fs::copy(&real, &temp.0).with_context(|| format!("could not copy {}", real.display()))?;
+            // The copy keeps the time of the original, read before copying. Git compares it with the
+            // time of each file to notice an edit that kept the size and came right after the index
+            // was written. With a newer time, as a plain copy gets on Linux, that edit goes unseen.
+            let copied = || -> std::io::Result<()> {
+                let written = std::fs::metadata(&real)?.modified()?;
+                std::fs::copy(&real, &temp.0)?;
+                std::fs::File::options().write(true).open(&temp.0)?.set_modified(written)
+            };
+            copied().with_context(|| format!("could not copy {}", real.display()))?;
         }
         let with_index = |args: &[&str]| self.run.command(args).env("GIT_INDEX_FILE", &temp.0);
         // Two snapshots that write the same object at the same moment can collide on Windows ("unable

@@ -152,6 +152,27 @@ pub fn plant_bugs(text: &str, language: Language, symbol: &str, max: u32, seed: 
         Language::Python => &["m.py"],
         Language::JavaScript => &["m.js"],
         Language::TypeScript => &["m.ts", "m.tsx"],
+        // The rules below know Python and JavaScript operators only.
+        Language::Rust
+        | Language::C
+        | Language::Cpp
+        | Language::CSharp
+        | Language::Go
+        | Language::Ruby
+        | Language::Php
+        | Language::PowerShell
+        | Language::Java
+        | Language::R
+        | Language::Swift
+        | Language::Kotlin
+        | Language::Vue
+        | Language::Svelte
+        | Language::Dart
+        | Language::Scala
+        | Language::Lua
+        | Language::Shell => {
+            return Vec::new();
+        }
     };
     // A `.tsx` file only parses cleanly with the TSX grammar: take the one with fewer errors.
     let mut best: Option<(&str, crate::Parsed<'_>)> = None;

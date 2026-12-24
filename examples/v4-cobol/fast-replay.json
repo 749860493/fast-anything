@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "targets": [
+    {
+      "file": "invoice.cob",
+      "name": "price-order",
+      "line": 20,
+      "parameters": ["uint", "uint"],
+      "run": ["node", "check.mjs"],
+      "generate": false
+    }
+  ]
+}

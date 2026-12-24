@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
+const { devDependencies } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 const source = join(root, 'node_modules', 'zod');
 const path = resolve(
   process.argv.slice(2).find((a) => a !== '--no-install') ?? join(root, 'target', 'case-zod'),
@@ -48,7 +49,11 @@ put('package.json', {
     test: 'vitest run --maxWorkers=2 ' + testFiles.join(' '),
     bench: 'node bench.mjs',
   },
-  devDependencies: { typescript: '7.0.2', vitest: '5.1.2', '@types/node': '26.6.12' },
+  devDependencies: {
+    typescript: devDependencies.typescript,
+    vitest: '5.1.2',
+    '@types/node': devDependencies['@types/node'],
+  },
 });
 put('tsconfig.json', {
   compilerOptions: {

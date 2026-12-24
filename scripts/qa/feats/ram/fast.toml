@@ -1,0 +1,12 @@
+[[workload]]
+name = "export-graphml"
+run = ["python", "-B", "export_graph.py"]
+outputs = ["collaboration.graphml"]
+timeout = "150s"
+
+[checks]
+test = ["python", "-B", "-m", "pytest", "-q", "-p", "no:cacheprovider", "--doctest-modules", "networkx/readwrite/tests/test_graphml.py", "networkx/readwrite/graphml.py"]
+
+[proof]
+runs = 11
+max_memory_growth = "10%"

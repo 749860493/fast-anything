@@ -1,7 +1,7 @@
 //! fast-anything: the code map (tree-sitter index of symbols, calls, imports and effects).
 //!
-//! The map answers "what is in this repository and how does it connect" for Python, JavaScript and
-//! TypeScript:
+//! The map answers "what is in this repository and how does it connect" for Python, JavaScript,
+//! TypeScript, Rust, C, C++ and C#:
 //!
 //! - [`discover`] lists the project's source files;
 //! - [`index_file`] turns one file's text into a [`FileIndex`] (pure: no knowledge of other files);
@@ -35,22 +35,33 @@
 //!   target was written (`items.append`, `cfg.depth`, `rows[i]`).
 
 mod facts;
+mod generic;
 mod heavy;
 mod js;
+mod component;
+mod kotlin;
+mod light;
 mod model;
 mod mutate;
+mod php;
+mod powershell;
 mod py;
+mod r;
+mod ruby;
 mod smells;
+mod swift;
 mod tables;
 mod text;
 mod treediff;
 
 mod build;
+mod cache;
 mod discover;
 mod excerpt;
 mod resolve;
 
 pub use build::{Built, IndexReport, build, build_matching};
+pub use cache::{CacheStatus, Scope, build_cached};
 pub use discover::{IndexOptions, discover};
 pub use excerpt::excerpt;
 pub use facts::is_fact_import;
@@ -74,6 +85,22 @@ struct Parsers {
     javascript: Option<Parser>,
     typescript: Option<Parser>,
     tsx: Option<Parser>,
+    rust: Option<Parser>,
+    c: Option<Parser>,
+    cpp: Option<Parser>,
+    csharp: Option<Parser>,
+    go: Option<Parser>,
+    ruby: Option<Parser>,
+    php: Option<Parser>,
+    powershell: Option<Parser>,
+    java: Option<Parser>,
+    r: Option<Parser>,
+    swift: Option<Parser>,
+    kotlin: Option<Parser>,
+    dart: Option<Parser>,
+    scala: Option<Parser>,
+    lua: Option<Parser>,
+    shell: Option<Parser>,
 }
 
 thread_local! {
@@ -87,12 +114,48 @@ enum Grammar {
     JavaScript,
     TypeScript,
     Tsx,
+    Rust,
+    C,
+    Cpp,
+    CSharp,
+    Go,
+    Ruby,
+    Php,
+    PowerShell,
+    Java,
+    R,
+    Swift,
+    Kotlin,
+    Dart,
+    Scala,
+    Lua,
+    Shell,
+    /// A Vue or Svelte file: TypeScript once all but its scripts is blanked.
+    Component,
 }
 
 fn grammar_for(path: &str, language: Language) -> Grammar {
     match language {
         Language::Python => Grammar::Python,
         Language::JavaScript => Grammar::JavaScript,
+        Language::Rust => Grammar::Rust,
+        Language::C => Grammar::C,
+        Language::Cpp => Grammar::Cpp,
+        Language::CSharp => Grammar::CSharp,
+        Language::Go => Grammar::Go,
+        Language::Ruby => Grammar::Ruby,
+        Language::Php => Grammar::Php,
+        Language::PowerShell => Grammar::PowerShell,
+        Language::Java => Grammar::Java,
+        Language::R => Grammar::R,
+        Language::Swift => Grammar::Swift,
+        Language::Kotlin => Grammar::Kotlin,
+        Language::Dart => Grammar::Dart,
+        Language::Scala => Grammar::Scala,
+        Language::Lua => Grammar::Lua,
+        Language::Shell => Grammar::Shell,
+        // A component file is parsed as TypeScript once everything but its scripts is blanked.
+        Language::Vue | Language::Svelte => Grammar::Component,
         Language::TypeScript => {
             if path.to_ascii_lowercase().ends_with(".tsx") {
                 Grammar::Tsx
@@ -110,6 +173,23 @@ fn make_parser(g: Grammar) -> Option<Parser> {
         Grammar::JavaScript => tree_sitter_javascript::LANGUAGE.into(),
         Grammar::TypeScript => tree_sitter_typescript::LANGUAGE_TYPESCRIPT.into(),
         Grammar::Tsx => tree_sitter_typescript::LANGUAGE_TSX.into(),
+        Grammar::Rust => tree_sitter_rust::LANGUAGE.into(),
+        Grammar::C => tree_sitter_c::LANGUAGE.into(),
+        Grammar::Cpp => tree_sitter_cpp::LANGUAGE.into(),
+        Grammar::CSharp => tree_sitter_c_sharp::LANGUAGE.into(),
+        Grammar::Go => tree_sitter_go::LANGUAGE.into(),
+        Grammar::Ruby => tree_sitter_ruby::LANGUAGE.into(),
+        Grammar::Php => tree_sitter_php::LANGUAGE_PHP.into(),
+        Grammar::PowerShell => tree_sitter_powershell::LANGUAGE.into(),
+        Grammar::Java => tree_sitter_java::LANGUAGE.into(),
+        Grammar::R => tree_sitter_r::LANGUAGE.into(),
+        Grammar::Swift => tree_sitter_swift::LANGUAGE.into(),
+        Grammar::Kotlin => tree_sitter_kotlin_ng::LANGUAGE.into(),
+        Grammar::Dart => tree_sitter_dart::LANGUAGE.into(),
+        Grammar::Scala => tree_sitter_scala::LANGUAGE.into(),
+        Grammar::Lua => tree_sitter_lua::LANGUAGE.into(),
+        Grammar::Shell => tree_sitter_bash::LANGUAGE.into(),
+        Grammar::Component => tree_sitter_typescript::LANGUAGE_TYPESCRIPT.into(),
     };
     p.set_language(&lang).ok()?;
     Some(p)
@@ -123,11 +203,31 @@ fn parse(text: &str, g: Grammar) -> Option<Tree> {
             Grammar::JavaScript => &mut parsers.javascript,
             Grammar::TypeScript => &mut parsers.typescript,
             Grammar::Tsx => &mut parsers.tsx,
+            Grammar::Rust => &mut parsers.rust,
+            Grammar::C => &mut parsers.c,
+            Grammar::Cpp => &mut parsers.cpp,
+            Grammar::CSharp => &mut parsers.csharp,
+            Grammar::Go => &mut parsers.go,
+            Grammar::Ruby => &mut parsers.ruby,
+            Grammar::Php => &mut parsers.php,
+            Grammar::PowerShell => &mut parsers.powershell,
+            Grammar::Java => &mut parsers.java,
+            Grammar::R => &mut parsers.r,
+            Grammar::Swift => &mut parsers.swift,
+            Grammar::Kotlin => &mut parsers.kotlin,
+            Grammar::Dart => &mut parsers.dart,
+            Grammar::Scala => &mut parsers.scala,
+            Grammar::Lua => &mut parsers.lua,
+            Grammar::Shell => &mut parsers.shell,
+            Grammar::Component => &mut parsers.typescript,
         };
         if slot.is_none() {
             *slot = make_parser(g);
         }
-        slot.as_mut()?.parse(text, None)
+        match g {
+            Grammar::Component => slot.as_mut()?.parse(component::scripts_only(text), None),
+            _ => slot.as_mut()?.parse(text, None),
+        }
     })
 }
 
@@ -173,6 +273,20 @@ fn extract(root: Node<'_>, text: &str, language: Language) -> Extracted {
     match language {
         Language::Python => py::extract(root, text),
         Language::JavaScript | Language::TypeScript => js::extract(root, text),
+        Language::Rust => generic::extract(root, text, generic::Dialect::Rust),
+        Language::C => generic::extract(root, text, generic::Dialect::C),
+        Language::Cpp => generic::extract(root, text, generic::Dialect::Cpp),
+        Language::CSharp => generic::extract(root, text, generic::Dialect::CSharp),
+        Language::Go => generic::extract(root, text, generic::Dialect::Go),
+        Language::Ruby => ruby::extract(root, text),
+        Language::Php => php::extract(root, text),
+        Language::PowerShell => powershell::extract(root, text),
+        Language::Java => generic::extract(root, text, generic::Dialect::Java),
+        Language::R => r::extract(root, text),
+        Language::Swift => swift::extract(root, text),
+        Language::Kotlin => kotlin::extract(root, text),
+        Language::Vue | Language::Svelte => js::extract(root, text),
+        Language::Dart | Language::Scala | Language::Lua | Language::Shell => light::extract(root, text, language),
     }
 }
 
@@ -225,20 +339,16 @@ pub(crate) fn parse_with_spans<'a>(path: &str, text: &'a str, language: Language
 /// counts what it could not read, and the index is best-effort. A leading byte-order mark and CRLF
 /// line ends are fine. `path` is relative to the project root (backslashes are turned into slashes).
 pub fn index_file(path: &str, text: &str, language: Language) -> FileIndex {
-    let path = fa_core::norm_path(path);
-    let hash = text::hash16(text.as_bytes());
+    index_hashed(fa_core::norm_path(path), text, language, text::hash16(text.as_bytes()))
+}
+
+fn index_hashed(path: String, text: &str, language: Language, hash: String) -> FileIndex {
     let body = text.strip_prefix('\u{feff}').unwrap_or(text);
     let lines = text::u32_of(body.lines().count());
-    let mut index = FileIndex {
-        path: path.clone(),
-        language,
-        hash,
-        lines,
-        parse_errors: 0,
-        symbols: Vec::new(),
-        imports: Vec::new(),
-    };
-    let Some(tree) = parse(body, grammar_for(&path, language)) else {
+    let grammar = grammar_for(&path, language);
+    let mut index =
+        FileIndex { path, language, hash, lines, parse_errors: 0, symbols: Vec::new(), imports: Vec::new() };
+    let Some(tree) = parse(body, grammar) else {
         index.parse_errors = 1;
         index.imports.push(facts::Facts::default().into_import());
         return index;

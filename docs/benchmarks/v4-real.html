@@ -1,0 +1,1707 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-3XgUZUFd1KDrSoXfXRaIhM9QhhOKCG/mzh0u61lAHb8='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; connect-src 'none'">
+<title>Benchmark studies · Fast Anything V4</title>
+<meta name="description" content="Full-command timings, resource measurements, rejected trials and raw samples from Fast Anything V4.">
+<style>:root {
+  color-scheme: dark;
+  --bg: #0e100f;
+  --panel: #151716;
+  --soft: #1a1c1b;
+  --ink: #f3f0e7;
+  --faint: #bfc2bd;
+  --line: #343735;
+  --hot: #ff783f;
+  --cool: #91dabe;
+  --muted: #acb1ad;
+  --mono: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+  font:
+    18px/1.53 'Segoe UI Variable Text',
+    'Segoe UI',
+    Inter,
+    Helvetica,
+    Arial,
+    sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+* {
+  box-sizing: border-box;
+}
+body,
+h1,
+h2,
+h3,
+p,
+figure,
+dl,
+dd {
+  margin: 0;
+}
+::selection {
+  background: #ff783f;
+  color: #151715;
+}
+a,
+button,
+input {
+  color: inherit;
+  font: inherit;
+}
+button,
+a {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+a {
+  text-underline-offset: 4px;
+  text-decoration-color: #8f948e;
+}
+button {
+  border: 0;
+  background: none;
+  padding: 0;
+}
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+summary:focus-visible {
+  outline: 2px solid var(--cool);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+a:hover,
+button:hover,
+summary:hover {
+  color: var(--hot);
+}
+a:hover {
+  text-decoration-color: var(--hot);
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+strong {
+  font-weight: 620;
+  color: var(--ink);
+}
+.wrap {
+  width: min(1270px, 92vw);
+  margin-inline: auto;
+}
+header {
+  border-bottom: 1px solid var(--line);
+  background: #101211;
+}
+.top,
+.tools,
+nav,
+.legend,
+.actions,
+.metric,
+.eyebrow,
+.cluster {
+  display: flex;
+  align-items: center;
+}
+.top {
+  min-height: 74px;
+  gap: 15px;
+}
+.brand {
+  display: block;
+  width: 182px;
+  line-height: 0;
+  margin-right: 2px;
+}
+.brand svg {
+  width: 100%;
+  height: auto;
+}
+.edition {
+  font: 650 15px var(--mono);
+  letter-spacing: 0.03em;
+  color: var(--hot);
+  border: 1px solid #7b432c;
+  border-radius: 4px;
+  line-height: 20px;
+  padding: 0 6px;
+}
+nav {
+  margin-left: auto;
+  gap: clamp(16px, 2.6vw, 36px);
+  font-size: 16px;
+  color: var(--faint);
+}
+nav a,
+.download {
+  text-decoration: none;
+}
+.tools {
+  margin-left: 16px;
+  gap: 14px;
+  font: 15px var(--mono);
+  letter-spacing: 0.01em;
+}
+.download,
+.secondary,
+.pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  line-height: 1.2;
+}
+.download {
+  padding: 10px 15px;
+  border: 1px solid #4c504c;
+  color: var(--ink);
+  border-radius: 7px;
+  min-height: 41px;
+}
+.download:hover {
+  background: #1d201e;
+  border-color: var(--hot);
+}
+section {
+  scroll-margin: 20px;
+  border-bottom: 1px solid var(--line);
+  padding: 75px 0;
+}
+#timing {
+  padding-top: 56px;
+  padding-bottom: 72px;
+}
+.eyebrow {
+  font: 600 17px/1.4 var(--mono);
+  letter-spacing: 0.115em;
+  text-transform: uppercase;
+  gap: 12px;
+  color: var(--hot);
+}
+.eyebrow::before {
+  content: '';
+  display: block;
+  width: 26px;
+  height: 2px;
+  background: var(--hot);
+}
+.hero {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  column-gap: 40px;
+  margin-bottom: 32px;
+}
+h1,
+h2,
+h3,
+.hero-val {
+  font-family: 'Segoe UI Variable Display', 'Segoe UI', Inter, Arial, sans-serif;
+  font-weight: 625;
+  line-height: 1.05;
+  letter-spacing: -0.043em;
+  text-wrap: balance;
+}
+h1 {
+  font-size: clamp(44px, 5vw, 75px);
+  margin-top: 16px;
+}
+h2 {
+  font-size: clamp(32px, 3.8vw, 52px);
+  margin: 16px 0 15px;
+}
+h3 {
+  font-size: clamp(23px, 2.1vw, 30px);
+  line-height: 1.15;
+  letter-spacing: -0.033em;
+}
+p {
+  color: var(--faint);
+  max-width: 70ch;
+  text-wrap: pretty;
+}
+.lead {
+  font-size: clamp(15px, 1.3vw, 18px);
+  max-width: 71ch;
+  margin-top: 14px;
+}
+.stamp {
+  text-align: right;
+  font: 15px/1.85 var(--mono);
+  color: var(--faint);
+}
+.stamp b {
+  color: var(--ink);
+  font-weight: 500;
+  display: block;
+}
+.board {
+  border: 1px solid #393c39;
+  background: var(--panel);
+  border-radius: 14px;
+  overflow: hidden;
+}
+.studies {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-bottom: 1px solid var(--line);
+  background: #111312;
+}
+.studies button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 18px clamp(15px, 2.3vw, 32px);
+  font-size: 18px;
+  letter-spacing: -0.3px;
+  font-weight: 580;
+  color: var(--faint);
+  text-align: left;
+}
+.studies button + button {
+  border-left: 1px solid var(--line);
+}
+.studies button[aria-pressed='true'] {
+  color: var(--ink);
+  background: #1d201e;
+  box-shadow: inset 0 3px var(--hot);
+}
+.studies button:hover {
+  background: #222523;
+  color: var(--ink);
+}
+.studies button:focus-visible {
+  outline-offset: -4px;
+}
+.num,
+.label,
+.tag,
+.tiny,
+code,
+.index,
+.mono,
+.field label,
+.plotkeys {
+  font-family: var(--mono);
+}
+.num {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.studies b {
+  font: 600 18px var(--mono);
+  margin-left: auto;
+  color: var(--ink);
+}
+.studies [aria-pressed='true'] b,
+.studies [aria-pressed='true'] .num {
+  color: var(--hot);
+}
+.panel {
+  display: grid;
+  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.4fr);
+}
+.result {
+  padding: 32px clamp(19px, 2.5vw, 37px);
+  border-right: 1px solid var(--line);
+  background: linear-gradient(114deg, #ffffff02, transparent);
+}
+.label,
+.tag {
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--faint);
+  letter-spacing: 0.03em;
+}
+.label {
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+}
+.hero-val {
+  display: block;
+  font-size: clamp(70px, 7.2vw, 106px);
+  line-height: 1.04;
+  margin: 7px 0 9px;
+  color: var(--hot);
+  letter-spacing: -0.06em;
+  font-weight: 620;
+}
+.hero-val small {
+  font-size: 0.77em;
+  font-weight: 450;
+  margin-left: 0.025em;
+}
+.result h3 {
+  margin: 15px 0 11px;
+}
+.result p {
+  max-width: 51ch;
+  font-size: 17px;
+}
+.result .tag {
+  font-size: 15px;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--cool);
+  margin-top: 18px;
+  font: 15px/1.5 var(--mono);
+}
+.chip::before {
+  content: '✓';
+  font: 600 16px system-ui;
+}
+.plot {
+  padding: 30px clamp(19px, 2.5vw, 37px) 25px;
+  align-self: center;
+  min-width: 0;
+}
+.metric {
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.switch {
+  display: inline-flex;
+  max-width: 100%;
+  gap: 3px;
+  border: 1px solid #393d3a;
+  padding: 3px;
+  border-radius: 8px;
+  background: #0f1110;
+}
+.switch button {
+  padding: 7px 12px;
+  border-radius: 5px;
+  font-weight: 550;
+  font-size: 15px;
+  line-height: 1.3;
+  letter-spacing: -0.15px;
+  color: var(--faint);
+}
+.switch button[aria-pressed='true'] {
+  background: #363936;
+  color: var(--ink);
+}
+.switch button:hover {
+  color: var(--ink);
+}
+.legend {
+  margin: 23px 0 16px;
+  gap: 12px;
+  align-items: stretch;
+}
+.legend > div {
+  flex: 1;
+}
+.legend dt {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 15px;
+  color: var(--faint);
+}
+.key {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  display: inline-block;
+  background: var(--ink);
+}
+.key.control {
+  background: transparent;
+  height: 3px;
+  border-top: 2px dashed #939c98;
+}
+.key.trial {
+  background: var(--hot);
+}
+.legend dd {
+  font: 550 clamp(15px, 1.48vw, 21px)/1.35 var(--mono);
+  letter-spacing: -0.65px;
+  margin-top: 4px;
+}
+.legend > div:last-child dd,
+.delta {
+  color: var(--hot);
+}
+.chart {
+  height: 174px;
+  display: flex;
+  position: relative;
+  isolation: isolate;
+  gap: 1px;
+}
+.chart::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 23px;
+  background: repeating-linear-gradient(0deg, #3b403d 0 1px, transparent 1px 25%);
+  border-top: 1px solid #3b403d;
+  z-index: -1;
+}
+.barset {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  position: relative;
+  width: 100%;
+  padding: 0 0 23px;
+  gap: clamp(2px, 0.3vw, 5px);
+  height: 100%;
+}
+.barset .bar {
+  background: #d7dad0;
+  border-radius: 3px 3px 0 0;
+  width: min(31%, 17px);
+  height: var(--h);
+}
+.barset .trial {
+  background: var(--hot);
+}
+.barset .mark {
+  position: absolute;
+  height: 2px;
+  width: 86%;
+  bottom: calc(22px + (100% - 23px) * var(--n));
+  border-top: 2px dashed #8ca09b;
+  filter: drop-shadow(0 1px #141514);
+}
+.barset .index {
+  position: absolute;
+  font-size: 15px;
+  bottom: 0;
+  color: var(--faint);
+}
+.barset:hover,
+.barset:focus-visible,
+.barset[aria-pressed='true'] {
+  background: #ffffff0b;
+}
+.barset:focus-visible {
+  outline-offset: 0;
+}
+.barset[aria-pressed='true'] .index {
+  color: var(--hot);
+}
+.hint,
+.tiny {
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--faint);
+}
+.hint {
+  margin-top: 12px;
+  min-height: 20px;
+}
+.hint strong {
+  font-family: var(--mono);
+  margin-right: 4px;
+}
+.note {
+  font-size: 16px;
+  border-top: 1px solid var(--line);
+  padding: 18px clamp(19px, 2.5vw, 37px);
+}
+.note p {
+  max-width: none;
+}
+details {
+  border-top: 1px solid var(--line);
+}
+summary {
+  cursor: pointer;
+  list-style: none;
+  padding: 18px 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  font-weight: 550;
+  line-height: 1.4;
+}
+summary::-webkit-details-marker {
+  display: none;
+}
+summary::after {
+  content: '+';
+  font: 22px/1 var(--mono);
+  color: var(--hot);
+}
+details[open] summary::after {
+  content: '−';
+}
+.board summary,
+.board .more {
+  padding-inline: clamp(19px, 2.5vw, 37px);
+}
+.board summary {
+  background: #ffffff02;
+  font-size: 17px;
+}
+.more {
+  padding-bottom: 26px;
+}
+.more p,
+.more .actions {
+  margin-top: 13px;
+}
+.more p {
+  max-width: 93ch;
+  font-size: 17px;
+}
+pre,
+.digest {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  border: 1px solid var(--line);
+  background: #101211;
+  border-radius: 6px;
+  font: 15px/1.65 var(--mono);
+  margin: 14px 0 0;
+  padding: 14px;
+}
+.digest {
+  background: none;
+  color: var(--faint);
+  font-size: 15px;
+}
+.actions {
+  gap: 20px;
+  flex-wrap: wrap;
+  font-size: 16px;
+  margin-top: 20px;
+}
+.actions a {
+  color: var(--ink);
+}
+.actions a:hover {
+  color: var(--hot);
+}
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 0.93fr) minmax(0, 1.2fr);
+  gap: clamp(35px, 6.8vw, 100px);
+  align-items: center;
+}
+.split p + p {
+  margin-top: 14px;
+}
+.split .board {
+  padding: 26px 30px;
+}
+.split .legend {
+  margin-top: 0;
+}
+.split .legend dd {
+  font: 550 clamp(20px, 2vw, 29px)/1.35 var(--mono);
+}
+.split .legend > div:first-child dd {
+  color: var(--ink);
+}
+.figure {
+  margin-top: 4px;
+}
+.figure svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.plotkeys {
+  display: flex;
+  justify-content: space-between;
+  color: var(--faint);
+  font-size: 15px;
+  line-height: 1.6;
+}
+.plotkeys span:nth-child(2) {
+  text-align: center;
+}
+.plotkeys span:last-child {
+  text-align: right;
+}
+.track {
+  margin: 15px 0;
+}
+.track > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 16px;
+}
+.track b {
+  font: 500 16px var(--mono);
+}
+.track i {
+  display: block;
+  height: 8px;
+  background: #313532;
+  margin-top: 6px;
+  border-radius: 2px;
+}
+.track i::before {
+  content: '';
+  display: block;
+  width: var(--w);
+  height: 100%;
+  background: #c9ccc4;
+  border-radius: 2px;
+}
+.track.best b {
+  color: var(--hot);
+}
+.track.best i::before {
+  background: var(--hot);
+}
+.fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 15px;
+  margin-top: 22px;
+  border-top: 1px solid var(--line);
+  padding-top: 20px;
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.field label {
+  font-size: 15px;
+  color: var(--faint);
+}
+input {
+  padding: 10px 12px;
+  border-radius: 6px;
+  border: 1px solid #474c48;
+  background: #101211;
+  width: 100%;
+  min-width: 0;
+}
+input[aria-invalid='true'] {
+  border-color: #f49870;
+}
+#saving {
+  display: block;
+  min-height: 50px;
+  margin-top: 16px;
+  font-size: 17px;
+}
+#saving b {
+  color: var(--hot);
+  font-size: 20px;
+  font-weight: 620;
+}
+#saving small {
+  display: block;
+  color: var(--faint);
+}
+.fine {
+  color: var(--faint);
+  font-size: 15px;
+  line-height: 1.46;
+}
+#limits article {
+  border-top: 1px solid var(--line);
+  padding-block: 26px;
+  display: grid;
+  grid-template-columns: 1fr 1.6fr;
+  gap: 24px;
+}
+#limits article:last-child {
+  padding-bottom: 0;
+}
+#limits h2 {
+  margin-bottom: 36px;
+}
+#limits h3 {
+  font-size: 23px;
+}
+#limits h3 span {
+  display: block;
+  font: 15px var(--mono);
+  margin-bottom: 9px;
+  color: var(--hot);
+}
+#method .split {
+  align-items: flex-start;
+}
+#method details:last-child {
+  border-bottom: 1px solid var(--line);
+}
+#method summary {
+  font-size: 17px;
+}
+#method p {
+  font-size: 17px;
+}
+footer {
+  padding: 32px 0 48px;
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 17px;
+  color: var(--faint);
+  font-size: 15px;
+}
+footer a {
+  text-decoration: none;
+}
+@media (min-width: 1500px) {
+  .wrap {
+    width: min(1280px, 88vw);
+  }
+  .plot {
+    padding-block: 34px;
+  }
+  .chart {
+    height: 202px;
+  }
+}
+@media (max-width: 1140px) {
+  .studies .num {
+    display: none;
+  }
+  .studies button {
+    padding: 16px 12px;
+    gap: 6px;
+  }
+}
+@media (max-width: 980px) {
+  nav {
+    gap: 16px;
+  }
+  .tools {
+    margin-left: auto;
+  }
+  .top nav {
+    display: none;
+  }
+  .hero {
+    grid-template-columns: 1fr;
+  }
+  .stamp {
+    display: none;
+  }
+  .result {
+    padding: 27px 22px;
+  }
+  .result p {
+    font-size: 16px;
+  }
+  .plot {
+    padding: 23px 22px;
+  }
+  .switch button {
+    padding-inline: 8px;
+  }
+  .metric .label {
+    font-size: 15px;
+  }
+  .split {
+    gap: 30px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.18fr);
+  }
+  .split .board {
+    padding: 20px;
+  }
+  .legend dd {
+    font-size: 16px;
+  }
+}
+@media (max-width: 760px) {
+  .wrap {
+    width: min(92vw, 650px);
+  }
+  .top {
+    gap: 8px;
+    min-height: 62px;
+  }
+  .brand {
+    width: 157px;
+  }
+  .tools {
+    gap: 7px;
+  }
+  .download {
+    padding: 9px 10px;
+    min-height: 37px;
+  }
+  section,
+  #timing {
+    padding: 44px 0;
+  }
+  #timing {
+    padding-top: 35px;
+  }
+  .hero {
+    margin-bottom: 23px;
+  }
+  h1 {
+    font-size: clamp(39px, 8.4vw, 55px);
+  }
+  .lead {
+    font-size: 16px;
+    margin-top: 12px;
+  }
+  .eyebrow {
+    font-size: 14px;
+  }
+  .studies button {
+    padding: 14px 11px 13px;
+    font-size: 16px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+  .studies b {
+    font-size: 16px;
+    margin-left: 0;
+  }
+  .studies .num {
+    display: none;
+  }
+  .panel,
+  .split,
+  #limits article {
+    grid-template-columns: 1fr;
+  }
+  .result {
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+    padding: 23px 19px;
+  }
+  .hero-val {
+    font-size: 74px;
+  }
+  .result h3 {
+    font-size: 25px;
+    margin-top: 12px;
+  }
+  .chip {
+    margin-top: 13px;
+  }
+  .plot {
+    padding: 20px 19px;
+  }
+  .chart {
+    height: 142px;
+  }
+  .legend {
+    margin-top: 18px;
+    gap: 7px;
+  }
+  .legend dt {
+    font-size: 14px;
+    gap: 5px;
+  }
+  .legend dd {
+    font-size: 16px;
+  }
+  .plot .metric > .label {
+    display: none;
+  }
+  .switch {
+    width: 100%;
+  }
+  .switch button {
+    flex: 1;
+  }
+  .split {
+    gap: 24px;
+  }
+  .split .board {
+    padding: 19px;
+  }
+  #limits h2 {
+    margin-bottom: 24px;
+  }
+  #limits article {
+    gap: 11px;
+    padding-block: 20px;
+  }
+  #limits h3 {
+    font-size: 21px;
+  }
+  .more p {
+    font-size: 15px;
+  }
+  .hint {
+    min-height: 35px;
+  }
+  .plotkeys {
+    font-size: 14px;
+  }
+  .actions {
+    gap: 13px;
+  }
+  .board {
+    border-radius: 10px;
+  }
+}
+@media (max-width: 540px) {
+  .studies {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .studies button {
+    flex-direction: row;
+    align-items: center;
+    font-size: 16px;
+    gap: 3px;
+  }
+  .studies button:nth-child(3) {
+    border-left: 0;
+  }
+  .studies button:nth-child(n + 3) {
+    border-top: 1px solid var(--line);
+  }
+  .studies b {
+    margin-left: auto;
+    font-size: 15px;
+  }
+}
+@media (max-width: 400px) {
+  .brand {
+    width: 137px;
+  }
+  .edition {
+    font-size: 14px;
+  }
+  .tools {
+    font-size: 14px;
+  }
+  .download {
+    padding-inline: 7px;
+  }
+  .studies button {
+    font-size: 15px;
+    padding-inline: 8px;
+  }
+  .legend dd {
+    font-size: 14px;
+  }
+  .split .legend dd {
+    font-size: 19px;
+  }
+  .fields {
+    gap: 9px;
+  }
+  .field label {
+    font-size: 14px;
+  }
+  .plot,
+  .split .board {
+    padding-inline: 14px;
+  }
+  .result {
+    padding-inline: 15px;
+  }
+  .switch button {
+    font-size: 14px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  a,
+  button,
+  summary {
+    transition:
+      color 0.15s,
+      background-color 0.15s;
+  }
+  html {
+    scroll-behavior: smooth;
+  }
+}
+@media print {
+  :root {
+    color-scheme: light;
+    --bg: white;
+    --ink: #111;
+    --faint: #333;
+    --panel: white;
+    --line: #aaa;
+    --hot: #bb4618;
+  }
+  * {
+    print-color-adjust: exact;
+  }
+  header,
+  .tools,
+  footer,
+  .switch,
+  .actions,
+  .fields,
+  .hint {
+    display: none;
+  }
+  section {
+    padding-block: 26px;
+    break-inside: avoid;
+  }
+  .panel,
+  .split {
+    display: block;
+  }
+  .studies {
+    background: white;
+  }
+  .studies button[aria-pressed='true'] {
+    background: #eee;
+  }
+  .result {
+    border: 0;
+  }
+  .digest,
+  pre,
+  input {
+    background: white;
+  }
+}
+.scan-head,
+.scan-options,
+.scan-intro {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  flex-wrap: wrap;
+}
+.scan-head {
+  margin-bottom: 26px;
+}
+.scan-head h2 {
+  margin-bottom: 0;
+}
+.scan-options {
+  gap: 8px;
+  justify-content: flex-start;
+}
+.scan-intro {
+  padding: clamp(16px, 3vw, 38px);
+  gap: clamp(16px, 4vw, 60px);
+  justify-content: flex-start;
+}
+.scan-intro > div {
+  display: grid;
+  gap: 8px;
+}
+.scan-intro b {
+  font-weight: 550;
+  font-size: clamp(38px, 5vw, 68px);
+  line-height: 1;
+  color: var(--hot);
+  letter-spacing: -0.05em;
+}
+.scan-intro span {
+  font-size: 15px;
+  color: var(--faint);
+}
+.scan-intro p {
+  flex: 1 1 270px;
+  max-width: 66ch;
+}
+.scan-list {
+  padding-inline: clamp(17px, 3vw, 38px);
+}
+.scan-row {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr 1fr 2.45fr;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+  align-items: center;
+  font: 16px var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+.scan-row span:nth-child(n + 2) {
+  text-align: right;
+}
+.scan-row span:first-child {
+  font-family: inherit;
+  overflow-wrap: anywhere;
+}
+.scan-row span:last-child {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding-left: 9%;
+  color: var(--cool);
+}
+.scan-row i {
+  background: var(--cool);
+  height: 7px;
+  min-width: 1px;
+  border-radius: 1px;
+}
+.scan-caption,
+.scan-caption span:last-child {
+  color: var(--faint);
+  font-size: 15px;
+}
+.scan-caption span:last-child {
+  justify-content: flex-end;
+}
+@media (max-width: 680px) {
+  .scan-list .scan-row {
+    font-family: 'Segoe UI', sans-serif;
+    grid-template-columns: minmax(0, 1.3fr) repeat(3, minmax(0, 1fr));
+  }
+  .scan-row span:nth-child(n + 2) {
+    white-space: nowrap;
+  }
+  .switch {
+    flex-wrap: wrap;
+  }
+  .switch button {
+    min-height: 40px;
+  }
+  .legend {
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .scan-caption span:first-child {
+    overflow-wrap: normal;
+  }
+
+  .scan-row {
+    font-size: clamp(14px, 3vw, 16px);
+    grid-template-columns: 1.15fr 1fr 1fr 0.93fr;
+    gap: 3px;
+    padding-block: 10px;
+  }
+  .scan-list {
+    padding-inline: 12px;
+  }
+  .scan-row i {
+    display: none;
+  }
+  .scan-row span:last-child {
+    justify-content: flex-end;
+    padding: 0;
+  }
+  .scan-caption,
+  .scan-caption span:last-child {
+    font-size: clamp(14px, 3vw, 16px);
+  }
+  .scan-options .switch button {
+    padding: 7px 8px;
+    font-size: 15px;
+  }
+}</style>
+</head>
+<body>
+<header><div class="wrap top"><a class="brand" href="#top" aria-label="Fast Anything"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 585 64" role="img" aria-label="fast-anything">
+  <g transform="matrix(1 0 -0.25 1 14.75 0)" stroke-linejoin="round" stroke-width="2">
+    <path d="M3 5H48V19H3Z" fill="#F3F0E7" stroke="#F3F0E7" fill-rule="evenodd"/>
+    <path d="M3 25H32V39H3Z" fill="#F3F0E7" stroke="#F3F0E7" fill-rule="evenodd"/>
+    <path d="M3 45H17V59H3Z" fill="#FF6A2B" stroke="#FF6A2B" fill-rule="evenodd"/>
+    <path transform="translate(53 0)" d="M0 59V11L6 5H36L42 11V59H28V42H14V59ZM14 17H28V30H14Z" fill="#F3F0E7" stroke="#F3F0E7" fill-rule="evenodd"/>
+    <path transform="translate(102 0)" d="M6 5H38V17H14V26H32L38 32V53L32 59H0V47H24V38H6L0 32V11Z" fill="#F3F0E7" stroke="#F3F0E7" fill-rule="evenodd"/>
+    <path transform="translate(146 0)" d="M0 5H38V17H26V59H12V17H0Z" fill="#F3F0E7" stroke="#F3F0E7" fill-rule="evenodd"/>
+    <path transform="translate(202 0)" d="M0 59V11L6 5H36L42 11V59H28V42H14V59ZM14 17H28V30H14Z" fill="#FF6A2B" stroke="#FF6A2B" fill-rule="evenodd"/>
+    <path transform="translate(252 0)" d="M0 59V5H14L32 33V5H46V59H32L14 31V59Z" fill="#FF6A2B" stroke="#FF6A2B" fill-rule="evenodd"/>
+    <path transform="translate(304 0)" d="M0 5H15L22 21L29 5H44L29 36V59H15V36Z" fill="#FF6A2B" stroke="#FF6A2B" fill-rule="evenodd"/>
+    <path transform="translate(353 0)" d="M0 5H38V17H26V59H12V17H0Z" fill="#FF6A2B" stroke="#FF6A2B" fill-rule="evenodd"/>
+    <path transform="translate(398 0)" d="M0 5H14V26H30V5H44V59H30V38H14V59H0Z" fill="#FF6A2B" stroke="#FF6A2B" fill-rule="evenodd"/>
+    <path transform="translate(450 0)" d="M0 5H14V59H0Z" fill="#FF6A2B" stroke="#FF6A2B" fill-rule="evenodd"/>
+    <path transform="translate(472 0)" d="M0 59V5H14L32 33V5H46V59H32L14 31V59Z" fill="#FF6A2B" stroke="#FF6A2B" fill-rule="evenodd"/>
+    <path transform="translate(526 0)" d="M6 5H42V17H14V47H28V40H22V28H42V53L36 59H6L0 53V11Z" fill="#FF6A2B" stroke="#FF6A2B" fill-rule="evenodd"/>
+  </g>
+</svg></a><span class="edition">V4</span><nav id="nav"></nav><div class="tools"><a class="download" id="download" download="fast-anything-v4-evidence.json">JSON ↓</a></div></div></header>
+<main id="top" class="wrap">
+<noscript>Enable JavaScript for the interactive report. The complete sample set is also provided as v4-real.json.</noscript>
+<section id="timing"></section>
+<section id="memory"></section>
+<section id="delivery"></section>
+<section id="scanner"></section>
+<section id="limits"></section>
+<section id="method"></section>
+<footer></footer>
+</main>
+<script type="application/json" id="evidence">{"data":{"scanner":{"scans":216,"named":216,"planned":216,"builds":{"v3":{"version":"3.0.0","coordinator":"73553e48a6f0d1f5f950045beb67771cb1d2192804a164ce5ba4bf8f9bead0a9","worker":"bb21c76b5ab507f7073c0ff02eb844c1a390d21c54a1b43bb9ed270275fcabf5"},"v4":{"version":"4.0.0-alpha.1","coordinator":"d915140b40a875cc7f2089a05a3fb8b69de6169b1778308962aef025815afa02","worker":"3a5832adf6147b4ed4e01aa679d1947fe06d241db541f437c71bccb21e5e39bc"}},"projects":[{"id":"zod","commit":"3b946107b6c94b2ac8ff9fb451160c34dc4dd794","full":{"v3":[8089,8296,8086],"v4-cold":[7201,7507,7634],"v4-warm":[6915,7454,7274]},"quick":{"v3":[8950,7601,6083],"v4-cold":[5859,12439,5593],"v4-warm":[5311,6916,5486]}},{"id":"date-fns","commit":"313b902b9a72c64501074db9bc2b9897d2db5140","full":{"v3":[10243,9904,9182],"v4-cold":[11631,8780,8707],"v4-warm":[9463,8745,8046]},"quick":{"v3":[6807,6225,6603],"v4-cold":[6332,5855,5818],"v4-warm":[5880,5507,5369]}},{"id":"immer","commit":"e2d222bd4fb26abded04075c936290715e9ee335","full":{"v3":[16999,17431,17203],"v4-cold":[16428,16192,16100],"v4-warm":[16082,15814,16194]},"quick":{"v3":[6117,6050,6029],"v4-cold":[6205,5665,5844],"v4-warm":[5770,5683,5720]}},{"id":"marked","commit":"b4eb83bbb48107720d95162ccecf829ba16be91e","full":{"v3":[4409,4426,4070],"v4-cold":[3668,3825,3609],"v4-warm":[3374,3597,3554]},"quick":{"v3":[2921,2933,2938],"v4-cold":[2514,2518,2489],"v4-warm":[2486,2657,2606]}},{"id":"vue","commit":"6eb29d345aa73746207f80c89ee8b37ff7b949c9","full":{"v3":[7535,6771,7624],"v4-cold":[7059,6119,5922],"v4-warm":[6735,6755,6753]},"quick":{"v3":[4649,4576,4642],"v4-cold":[6224,4022,4013],"v4-warm":[4255,4043,4077]}},{"id":"tailwind","commit":"b24457a9f4101f20a3c3ab8df39debe87564fe8a","full":{"v3":[7050,6535,6658],"v4-cold":[8223,6000,5752],"v4-warm":[5584,5676,6135]},"quick":{"v3":[4316,4073,4172],"v4-cold":[3580,3657,3534],"v4-warm":[3509,3533,3520]}},{"id":"lodash","commit":"f299b52f39486275a9e6483b60a410e06520c538","full":{"v3":[4147,3985,4245],"v4-cold":[3529,3628,3445],"v4-warm":[3179,3152,3190]},"quick":{"v3":[3088,2968,2950],"v4-cold":[2513,2623,2708],"v4-warm":[2620,2551,2509]}},{"id":"moment","commit":"485d9a7d709bd5f3869a7ad24630cf0746d072dc","full":{"v3":[5897,5794,5674],"v4-cold":[5078,4782,5062],"v4-warm":[4513,4245,4468]},"quick":{"v3":[3666,3731,3785],"v4-cold":[3331,3042,2937],"v4-warm":[3193,2964,3178]}},{"id":"networkx","commit":"4fa222d2fb157e1b7f8c753c9f92e5907d1ddeb4","full":{"v3":[8425,13230,16205],"v4-cold":[12584,7255,7247],"v4-warm":[6989,6890,6698]},"quick":{"v3":[6472,6521,6751],"v4-cold":[6569,6196,5988],"v4-warm":[6008,5930,6223]}},{"id":"pygments","commit":"b583de4794e94b4dc4c2da03a7c29f462482293e","full":{"v3":[10208,10709,9544],"v4-cold":[8787,9901,8637],"v4-warm":[8060,7733,8219]},"quick":{"v3":[7108,8758,7559],"v4-cold":[6278,5713,6884],"v4-warm":[7158,8319,6588]}},{"id":"click","commit":"934813e4d421071a1b3db3973c02fe2721359a6e","full":{"v3":[8224,10017,13179],"v4-cold":[9237,8812,16879],"v4-warm":[8047,9936,9769]},"quick":{"v3":[2771,2585,2628],"v4-cold":[2580,2498,2435],"v4-warm":[2452,2444,2409]}},{"id":"vscode","commit":"17baf841131aa23349f217ca7c570c76ee87b957","full":{"v3":[43234,35203,35405],"v4-cold":[38756,35283,34974],"v4-warm":[30572,31905,32898]},"quick":{"v3":[19134,18044,19593],"v4-cold":[15986,15359,16630],"v4-warm":[16374,15784,17724]}}]},"schema":1,"date":"2026-12-16","version":"4.0.0-alpha.1","environment":{"platform":"win32","arch":"x64","cpu":"Intel(R) Core(TM) i5-10500 CPU @ 3.10GHz","node":"v26.15.0","loader":"4.23.16","python":"Python 3.15.3","ramGiB":16,"gpu":"NVIDIA GeForce RTX 3050"},"networkx":{"commit":"49ca2290b80c1389eb4d8d8e49dcba73f8fec016","version":"3.7","graphs":33986,"tests":[63,63],"cases":[{"name":"ca-AstroPh","nodes":18772,"links":198110,"inputSha256":"51bf1e2cace269b884481a8502474efa67c0fd01d998ff7f5a154d7d3e527f27","bytes":366474,"sha256":"eacf82f0a01c4503921c71cc615b3808f3820c2fbf02318653b21f77645f3112"},{"name":"ca-GrQc","nodes":5242,"links":14496,"inputSha256":"a254442cdf5d684712578b630c2e0d7543518ab154ef2341cabb607572ce7230","bytes":78980,"sha256":"0ef2cb73293309f61c8a89d03612009468bf470894c431dbff0c674c2fc51455"}],"measured":{"verifiedAt":"2026-12-16T19:15:17.935Z","edit":"custom","sourceFile":"networkx/algorithms/cluster.py","sourceSha256":"a08ec628dd2d3542c06e76e9571d3053c390bb8a619688bc1e432d4cb13c3c79","candidateSha256":"02d62479241cb5493416e5ef292397dedb30b8941cfed065821c46a239ff7461","patchSha256":"7a6117b0b0d8fe09949a0d43d4eae36ad46c33e1e2d4a7e78b39c35e7e59a007","status":"keep","scope":"workload","stdout":"exact","filesCompared":1,"before":4.383711,"after":1.8563524999999998,"speedup":2.3614647541347886,"low":2.2652080956611607,"high":2.377190561951867,"noise":0.029729738613921253,"minGain":0.03,"samples":{"base":[4.4270929,4.4169525,4.383711,4.2483909,4.2811202999999995,4.2515094,4.3922178,4.2715371,4.3596024,4.4793478,4.3875994],"control":[4.4176182,4.3715317,4.3115025,4.2668037,4.2616862,4.2989406,4.3136034,4.2732652,4.3006704,4.2528267,4.2894289],"trial":[1.8903335,1.8538736999999998,1.8563524999999998,1.8394083,1.8899457,1.9371138,1.8538844,1.8651323,1.8457078999999998,1.8554593000000001,1.961226]},"cpu":{"unit":"seconds","before":4.3125,"after":1.828125,"low":2.2521008403361344,"high":2.4210526315789473,"noise":0.025925925925925908,"samples":{"base":[4.390625,4.328125,4.328125,4.15625,4.1875,4.1875,4.3125,4.15625,4.234375,4.40625,4.328125],"control":[4.390625,4.34375,4.28125,4.1875,4.25,4.234375,4.265625,4.234375,4.21875,4.21875,4.1875],"trial":[1.84375,1.78125,1.796875,1.78125,1.875,1.890625,1.859375,1.828125,1.75,1.828125,1.9375]}},"memory":{"unit":"bytes","before":77484032,"after":77631488,"low":0.99282435498338,"high":1.0007466238651281,"noise":0.005,"samples":{"base":[77508608,77484032,77074432,77549568,77299712,76849152,77373440,76935168,77828096,77635584,77524992],"control":[77283328,77426688,77508608,77148160,77524992,76845056,77389824,77316096,77516800,77193216,77594624],"trial":[77901824,77725696,76890112,77590528,77369344,77688832,77860864,77631488,77430784,77754368,77492224]}},"io":{"read":{"base":[8010106,8010106,8010106,8010106,8010106,8010106,8010106,8010106,8010106,8010106,8010106],"control":[8010106,8010106,8010106,8010106,8010106,8010106,8010106,8010106,8010106,8010106,8010106],"trial":[8011350,8011350,8011350,8011350,8011350,8011350,8011350,8011350,8011350,8011350,8011350]},"write":{"base":[366553,366553,366553,366553,366553,366553,366553,366553,366553,366553,366553],"control":[366553,366553,366553,366553,366553,366553,366553,366553,366553,366553,366553],"trial":[366553,366553,366553,366553,366553,366553,366553,366553,366553,366553,366553]}}}},"vscode":{"commit":"b0a88f1ae0e77a6c2f8c67a67ff4f514ab307a97","version":"1.151.0","modules":165,"queries":68,"paths":22589,"matches":390421,"calls":1536052,"sha256":"72232b4616d55fa07bda385258b122c2ea66b5ab19a97adb689094a96c44d522","inputsSha256":"8b72467640d147935df040b69f0596c23e90880d749e8a705720d27376be59f1","tests":{"pass":41,"fail":0,"skipped":1},"differential":{"seed":1544544552,"calls":271335,"hits":105527,"misses":165808,"offsetHits":53332,"retained":420,"sha256":"b64415c0627ddf8b2af6dbf269aeaa478072a93f550514f1517780ecced62c2f","sourceSha256":["b7e6cf34b79355d17a4316b067aa1082572ad923b7402890ee6d82710f350179","a0fe01661bfbd4ddb27c4856e7954577a6bb000ffaeb919b51acd817a2943111"]},"automatic":{"verifiedAt":"2026-12-16T19:17:52.673Z","edit":"builtin","sourceFile":"src/vs/base/common/filters.ts","sourceSha256":"b7e6cf34b79355d17a4316b067aa1082572ad923b7402890ee6d82710f350179","candidateSha256":"0fd1da8dd6e7a10b07e4e8b6f6222c96415d7d9aa8e21e0e49e63802fc69489c","patchSha256":"4d92cddfa1c462f006c83b711767d87ffd05cc97468663ca58832fac3f91a540","status":"keep","scope":"replay","stdout":"exact","filesCompared":0,"before":1.8438355,"after":1.7470905,"speedup":1.0553749219058772,"low":1.0465356579244007,"high":1.0726767872628162,"noise":0.008354197713583922,"minGain":0.03,"samples":{"base":[1.858392,1.8401478999999998,1.8324151,1.8613702,1.8423819,1.9199405,1.8395929,1.8545843,1.8438355,1.852341,1.8433859],"control":[1.8393497,1.8366381,1.8511195,1.8698426000000001,1.8488704999999999,1.8461375,1.8429719,1.8361547,1.8431848,1.8756966,1.8392191],"trial":[1.7328130000000002,1.7505489,1.7786594,1.7220474000000001,1.7618468,1.7470905,1.7481585,1.7189106,1.7803089,1.7379175999999998,1.714097]},"cpu":{"unit":"seconds","before":2.140625,"after":1.984375,"low":1.031496062992126,"high":1.110236220472441,"noise":0.06106870229007644,"samples":{"base":[2.046875,2.203125,2.09375,2.171875,2.046875,2.203125,2.265625,2.0625,2.171875,2.140625,2.109375],"control":[2.046875,2.109375,2.203125,2.3125,2.265625,2.046875,2.03125,2.09375,2.15625,2.203125,2.046875],"trial":[2,2.015625,2.015625,1.921875,2.046875,1.984375,1.953125,1.96875,2.109375,1.984375,1.96875]}},"memory":{"unit":"bytes","before":224321536,"after":224231424,"low":0.9967954553730746,"high":1.0035886262518996,"noise":0.005,"samples":{"base":[224219136,222945280,224239616,224514048,224567296,224464896,223694848,224624640,224473088,224321536,223367168],"control":[224423936,223412224,223186944,224886784,225632256,224911360,224710656,224137216,224391168,224514048,223875072],"trial":[224641024,224960512,224231424,223641600,223797248,223625216,224555008,223371264,224874496,223711232,225181696]}},"io":{"read":{"base":[3293503,3293503,3293503,3293503,3293503,3293503,3293503,3293503,3293503,3293503,3293503],"control":[3293503,3293503,3293503,3293503,3293503,3293503,3293503,3293503,3293503,3293503,3293503],"trial":[3295282,3295282,3295282,3295282,3295282,3295282,3295282,3295282,3295282,3295282,3295282]},"write":{"base":[798825,798825,798825,798825,798825,798825,798825,798825,798825,798825,798825],"control":[798825,798825,798825,798825,798825,798825,798825,798825,798825,798825,798825],"trial":[800137,800137,800137,800137,800137,800137,800137,800137,800137,800137,800137]}}},"measured":{"verifiedAt":"2026-12-16T19:27:16.260Z","edit":"custom","sourceFile":"src/vs/base/common/filters.ts","sourceSha256":"b7e6cf34b79355d17a4316b067aa1082572ad923b7402890ee6d82710f350179","candidateSha256":"a0fe01661bfbd4ddb27c4856e7954577a6bb000ffaeb919b51acd817a2943111","patchSha256":"92f57b57c6b4a0a254b2690a695ace6463fd5eee8dee1ece020a5f747a454b2c","status":"keep","scope":"workload","stdout":"exact","filesCompared":0,"before":1.9745960999999999,"after":0.8443397,"speedup":2.338627568974904,"low":2.2429191580115413,"high":2.3932777157960565,"noise":0.027298738335462036,"minGain":0.03,"samples":{"base":[2.2773051,1.9753346,1.9682817,1.9745960999999999,1.9037928,1.9750364,1.9275091,1.9026618,1.9904842,1.958035,2.0204173],"control":[1.9816044000000002,2.0056694,1.9682271,1.9839058999999999,1.8938888,1.9959249,1.891017,2.1513083,1.9416799999999999,2.0144875,1.9486056999999999],"trial":[1.0179731,0.8593752,0.8640817,0.8756633,0.8042098,0.8443397,0.8024987,0.8421167,0.8400024,0.8896503,0.8252433]},"cpu":{"unit":"seconds","before":2.21875,"after":0.96875,"low":2.0285714285714285,"high":2.4833333333333334,"noise":0.0699300699300699,"samples":{"base":[2.453125,2.078125,2.328125,2.171875,2.03125,2.328125,2.234375,2.203125,2.28125,2.078125,2.21875],"control":[2.21875,2.265625,2.203125,2.234375,2.078125,2.265625,2.09375,2.5625,2.234375,2.46875,2.125],"trial":[1.1875,1.1875,1.015625,0.9375,0.890625,0.9375,0.890625,0.90625,0.96875,1.09375,1.046875]}},"memory":{"unit":"bytes","before":223948800,"after":195231744,"low":1.1446532215113545,"high":1.1542080611623364,"noise":0.005787816464335793,"samples":{"base":[223744000,224677888,223948800,230223872,223739904,225087488,225517568,223035392,224956416,223186944,223911936],"control":[224264192,223510528,224006144,229740544,225411072,223195136,224059392,223358976,223928320,225046528,225198080],"trial":[195014656,189210624,195899392,195231744,194859008,195162112,195321856,171646976,195465216,195469312,195969024]}},"io":{"read":{"base":[3293503,3293503,3293503,3293503,3293503,3293503,3293503,3293503,3293503,3293503,3293503],"control":[3293503,3293503,3293503,3293503,3293503,3293503,3293503,3293503,3293503,3293503,3293503],"trial":[3312200,3312200,3312200,3312200,3312200,3312200,3312200,3312200,3312200,3312200,3312200]},"write":{"base":[798825,798825,798825,798825,798825,798825,798825,798825,798825,798825,798825],"control":[798825,798825,798825,798825,798825,798825,798825,798825,798825,798825,798825],"trial":[811874,811874,811874,811874,811874,811874,811874,811874,811874,811874,811874]}}}},"pygments":{"commit":"a43b45dcf081b6010c6ab4428f149f7f6d2499c4","version":"2.21.0","corpus":"f299b52f39486275a9e6483b60a410e06520c538","tests":[237,237],"cases":[{"commit":"f299b52f39486275a9e6483b60a410e06520c538","source":"test/test.js","lexer":"javascript","formatter":"html","inputBytes":806098,"inputSha256":"11444e3ed9a629f1e1eda35fc4808857e650c266abc6b050bb59b15eeff45633","outputBytes":5961146,"sha256":"90d8d51b5df6c2789d5bc16083e9a34011ded560f09d96d9ef24eafd9fafcd79"},{"commit":"f299b52f39486275a9e6483b60a410e06520c538","source":"lodash.js","lexer":"javascript","formatter":"html","inputBytes":544098,"inputSha256":"4c04561befdf653aef017a42ac5addf68ea943cdfca6bdee5ce04e04e8139f54","outputBytes":2222091,"sha256":"5e9fcee8afceb16a78efc9c1d3ff83e2594f361c3ed27a24783cdd41ffbb09f0"},{"commit":"f299b52f39486275a9e6483b60a410e06520c538","source":"dist/lodash.min.js","lexer":"javascript","formatter":"html","inputBytes":73015,"inputSha256":"a9705dfc47c0763380d851ab1801be6f76019f6b67e40e9b873f8b4a0603f7a9","outputBytes":940312,"sha256":"c54bd89fa81cbda1a9e2388e32b10e7524bcb01623d70a8756d2256d7737bfcb"},{"commit":"f299b52f39486275a9e6483b60a410e06520c538","source":"dist/lodash.min.js","lexer":"javascript","formatter":"raw","inputBytes":73015,"inputSha256":"a9705dfc47c0763380d851ab1801be6f76019f6b67e40e9b873f8b4a0603f7a9","outputBytes":928358,"sha256":"4f37f79e8a3dc81c83587b460b5d139813ec17ea38670ae67e6f8971045148bb"},{"commit":"f299b52f39486275a9e6483b60a410e06520c538","source":"vendor/firebug-lite/src/firebug-lite-debug.js","lexer":"javascript","formatter":"html","inputBytes":960048,"inputSha256":"6bc533aa2ba13e718bbaf51b9c0d6bfdac21af46cfd15e0f98e749f7a080e16b","outputBytes":4921608,"sha256":"5af8062cc500d82e0ae8eea938da76f8ac32c85813b23cdffdf488bac5c4cde8"},{"commit":"f299b52f39486275a9e6483b60a410e06520c538","source":"vendor/firebug-lite/skin/xp/firebug.css","lexer":"css","formatter":"html","inputBytes":66446,"inputSha256":"294e084fa39f36577aed97f24b4c2f3b90f876e4339c3a6a339d30eb1f51374e","outputBytes":383715,"sha256":"03a2a92ce1d70fd90bf8bed645066b5e44e1a80fd292065bd4efcca2161c82ee"},{"commit":"a43b45dcf081b6010c6ab4428f149f7f6d2499c4","source":"pygments/formatters/html.py","lexer":"python","formatter":"html","inputBytes":36351,"inputSha256":"dcdd5f976d788e0caa9025fa2f3de04bc9761104bbbf85a3ef189e60d9653628","outputBytes":124771,"sha256":"ff78da4201af6d1f5f4f9f42023dde7dd16a6b84e3a67783ef86141e5157de40"},{"commit":"a43b45dcf081b6010c6ab4428f149f7f6d2499c4","source":"tests/examplefiles/c/ceval.c","lexer":"c","formatter":"html","inputBytes":61159,"inputSha256":"ef62ce5580ace9234a10748e2cc797c4d21640d12fecfdb4e79b90c27dc5554b","outputBytes":390472,"sha256":"85ec2460efdb91a999b1b30e6b45f80bf6def8e34d92f793737976ef679dd6ca"},{"commit":"a43b45dcf081b6010c6ab4428f149f7f6d2499c4","source":"tests/examplefiles/bash/ltmain.sh","lexer":"bash","formatter":"html","inputBytes":77897,"inputSha256":"257f4a6828f02d1837cb8de182e7112330da7227f5b1f4678b6174b08d3b5e38","outputBytes":430300,"sha256":"5f12e02a847ccc659fbfed56e5081f5cdaf724bfb2b918262f45464562f65738"},{"commit":"a43b45dcf081b6010c6ab4428f149f7f6d2499c4","source":"tests/examplefiles/rust/eval.rs","lexer":"rust","formatter":"html","inputBytes":23551,"inputSha256":"8ce5858092fa1a0ad2624142f0124927b039a1916240f1b6c12b7e74ba757a8e","outputBytes":155573,"sha256":"f66dd8f0fb57d15f1306a11d683be190536b2a8b4e67f9b3993f7f61067b2197"},{"commit":"a43b45dcf081b6010c6ab4428f149f7f6d2499c4","source":"tests/examplefiles/emacs/subr.el","lexer":"emacs","formatter":"html","inputBytes":198742,"inputSha256":"9289fcc6076c2db41dd628f6339be3a7737b01f372db6981fc9b436305dd29f0","outputBytes":837899,"sha256":"6e1a3c8bc93e2afed601e2123e5a8ede5c587699869cc86e09703d7b71d1760f"}],"measured":{"verifiedAt":"2026-12-16T19:19:38.862Z","edit":"custom","sourceFile":"pygments/lexer.py","sourceSha256":"2037632e5c3bbf18c6c12a14dc38815e0584b16b2e81e7b765c04af1b3e1b738","candidateSha256":"b717392dc2e7104390c6527ac464463a663d607a4535272ae6eaf301eff90937","patchSha256":"172736f463e6d83c7476192ad82d1f21a0f976e303289e37773f7c9a9d19c5ae","status":"keep","scope":"workload","stdout":"exact","filesCompared":0,"before":1.384554,"after":0.9103687,"speedup":1.5208717083528904,"low":1.4877761783336043,"high":1.5663926000446777,"noise":0.03153943091017575,"minGain":0.03,"samples":{"base":[1.372227,1.4794304999999999,1.4059639,1.3708814,1.3727964,2.1807946,1.3523808,1.4116892,1.384554,1.3626566,1.40099],"control":[1.3841651,2.2876321,1.3680149,1.388119,1.3629764,1.3687802,1.3985824,1.3588068,1.3583904,1.3630839,1.4083737],"trial":[0.9292855,0.8944054,0.9103687,0.9578337,0.9118173,0.9251259,0.9000682,0.9029268,0.8897814,0.8928308,0.9223343]},"cpu":{"unit":"seconds","before":1.34375,"after":0.859375,"low":1.5087719298245614,"high":1.6,"noise":0.03529411764705892,"samples":{"base":[1.3125,1.34375,1.375,1.34375,1.34375,2.125,1.328125,1.375,1.359375,1.328125,1.375],"control":[1.34375,2.25,1.328125,1.34375,1.34375,1.3125,1.359375,1.3125,1.328125,1.328125,1.34375],"trial":[0.890625,0.859375,0.859375,0.921875,0.875,0.890625,0.859375,0.859375,0.84375,0.859375,0.890625]}},"memory":{"unit":"bytes","before":20037632,"after":19951616,"low":0.991177677472302,"high":1.0238593553788196,"noise":0.018824989656599067,"samples":{"base":[20025344,20471808,19550208,20172800,19968000,20037632,19234816,20221952,20172800,20049920,19787776],"control":[19800064,19787776,20152320,19542016,19963904,20484096,20172800,19386368,19968000,20049920,20152320],"trial":[19951616,20041728,19791872,19234816,19865600,19570688,19402752,19963904,20172800,20066304,20156416]}},"io":{"read":{"base":[2175517,2175517,2175517,2175517,2175517,2175517,2175517,2175517,2175517,2175517,2175517],"control":[2175517,2175517,2175517,2175517,2175517,2175517,2175517,2175517,2175517,2175517,2175517],"trial":[2177669,2177669,2177669,2177669,2177669,2177669,2177669,2177669,2177669,2177669,2177669]},"write":{"base":[5961146,5961146,5961146,5961146,5961146,5961146,5961146,5961146,5961146,5961146,5961146],"control":[5961146,5961146,5961146,5961146,5961146,5961146,5961146,5961146,5961146,5961146,5961146],"trial":[5961146,5961146,5961146,5961146,5961146,5961146,5961146,5961146,5961146,5961146,5961146]}}}},"zod":{"version":"4.1.12","commit":"3b946107b6c94b2ac8ff9fb451160c34dc4dd794","driverSha256":"7e55fcaab221f424b6e41b66f2bfc5c9eac8fd2cc769116991054e3602606762","sha256":"8a9c022baad3d099fec91b093f2dde3b95c32ad84e7696254333faa0fdb9ae05","compiler":"7.0.2","tests":{"files":67,"tests":766,"passed":766,"failed":0,"skipped":0,"testNamesSha256":"9ce75ee80e3361dd137629d513965ae4ade4eae01db08f7ca63b81b6f5178740"},"types":{"files":11,"sha256":"bcfcf06a1379ec2539516d76a966b2df443165ad1dfc162c43450458f68529b6"},"differential":{"cases":4100,"parses":49184,"sha256":"5d468f87720d119f9a27ea33835abe26c2bcc11518c91bd924fbf73c48578f50"},"replay":{"recorded":28,"generated":8,"caught":3,"mutants":3},"measured":{"verifiedAt":"2026-12-16T20:40:23.103Z","edit":"builtin","sourceFile":"packages/zod/src/v4/core/util.ts","sourceSha256":"964d81422e18b3e2645eb4377a24d68a648c938edfc55193efc70b36a35ad437","candidateSha256":"ccb1c17a730f5476708f80d1c7bcf8ce57e2b6795f9cf4ab2ba6bd3357fac13c","patchSha256":"9c7f413f5d0625dc120e476a27f3f491d457bef21e17b601495b187294833022","status":"keep","scope":"replay","stdout":"exact","filesCompared":0,"before":0.8949505,"after":0.657215,"speedup":1.3617317011936734,"low":1.163591105771731,"high":1.4054010861156618,"noise":0.042827917062777554,"minGain":0.03,"samples":{"base":[0.882626,0.9296143,0.8852602,0.8823888,0.9018688,0.8949505,0.8751192,0.9168127,0.9306747,0.9101785,0.8866715],"control":[0.8882632,0.8794951,0.8840595,0.8905665,0.8938854,0.8890295,0.9146277,0.9456012,0.965312,0.9008371,0.9349087],"trial":[0.8416163,0.642659,0.6728162,0.6549023,0.657215,0.647629,0.6432144,0.6730228,0.7786758,0.6449119,0.769128]},"cpu":{"unit":"seconds","before":0.90625,"after":0.6875,"low":1.1428571428571428,"high":1.5526315789473684,"noise":0.109375,"samples":{"base":[0.875,1.09375,0.90625,0.84375,0.890625,0.90625,0.890625,0.953125,0.921875,0.921875,0.875],"control":[0.84375,0.8125,0.890625,1.015625,0.984375,0.875,1,1.046875,0.984375,0.9375,0.921875],"trial":[1.09375,0.59375,0.734375,0.6875,0.59375,0.6875,0.578125,0.796875,0.78125,0.5625,0.765625]}},"memory":{"unit":"bytes","before":132349952,"after":131182592,"low":0.9766134823742467,"high":1.015799169450776,"noise":0.035165648713677555,"samples":{"base":[132841472,133734400,132665344,133255168,131796992,128110592,127750144,131932160,128114688,132349952,133369856],"control":[133398528,132440064,128385024,133214208,133296128,132988928,132784128,132472832,131989504,132616192,134946816],"trial":[251277312,131493888,130912256,131248128,131125248,131555328,130129920,131600384,130981888,130953216,131182592]}},"io":{"read":{"base":[1670848,1670848,1670848,1670848,1670848,1670848,1670848,1670848,1670848,1670848,1670848],"control":[1670848,1670848,1670848,1670848,1670848,1670848,1670848,1670848,1670848,1670848,1670848],"trial":[2517755,1671261,1671261,1671261,1671261,1671261,1671261,1671261,1671261,1671261,1671261]},"write":{"base":[38,38,38,38,38,38,38,38,38,38,38],"control":[38,38,38,38,38,38,38,38,38,38,38],"trial":[2073433,38,38,38,38,38,38,38,38,38,38]}}}},"debug":{"warmupCalls":500,"callsPerBatch":500,"measuredBatches":10,"detectionFloorBytes":131072,"passesPerInvocation":2,"invocationsPerVariant":2,"dependency":"ms@2.1.2","results":[{"mode":"function","variant":"4.2.0","commit":"80ef62a3af4df95250d77d64edfc3d0e1667e7e8","verdict":"growth","meanGrowthBytes":1414210,"meanTrendBytesPerCall":282.817,"aliveOf500":500,"upstreamTestsPassed":14,"samples":[{"status":"growth","trendBytesPerCall":282.808,"changeSinceWarmupBytes":[0,161568,300648,449504,586080,735976,864040,992160,1148272,1301744,1414040]},{"status":"growth","trendBytesPerCall":282.808,"changeSinceWarmupBytes":[0,161568,300648,449504,586080,735976,864040,992160,1148272,1301744,1414040]},{"status":"growth","trendBytesPerCall":282.884,"changeSinceWarmupBytes":[0,162448,301528,450384,586960,736856,864920,993040,1149152,1302624,1414920]},{"status":"growth","trendBytesPerCall":282.768,"changeSinceWarmupBytes":[0,161368,300448,449304,585880,735776,863840,991960,1148072,1301544,1413840]}]},{"mode":"function","variant":"4.3.0","commit":"3f56313c1e4a0d59c1054fb9b10026b6903bfba7","verdict":"stable","meanGrowthBytes":64496,"meanTrendBytesPerCall":13.664,"aliveOf500":0,"upstreamTestsPassed":14,"samples":[{"status":"stable","trendBytesPerCall":13.664,"changeSinceWarmupBytes":[0,8304,14088,27000,36176,46160,46224,46344,54656,80200,64496]},{"status":"stable","trendBytesPerCall":13.664,"changeSinceWarmupBytes":[0,8304,14088,27000,36176,46160,46224,46344,54656,80200,64496]},{"status":"stable","trendBytesPerCall":13.664,"changeSinceWarmupBytes":[0,8304,14088,27000,36176,46160,46224,46344,54656,80200,64496]},{"status":"stable","trendBytesPerCall":13.664,"changeSinceWarmupBytes":[0,8304,14088,27000,36176,46160,46224,46344,54656,80200,64496]}]},{"mode":"function","variant":"parent","commit":"49075c305b73c42d851330d0a0cf08083e4ce417","verdict":"growth","meanGrowthBytes":1413830,"meanTrendBytesPerCall":282.76599999999996,"aliveOf500":500,"upstreamTestsPassed":14,"samples":[{"status":"growth","trendBytesPerCall":282.656,"changeSinceWarmupBytes":[0,160808,299888,448744,585320,735216,863280,991400,1147512,1300984,1413280]},{"status":"growth","trendBytesPerCall":282.816,"changeSinceWarmupBytes":[0,161608,300688,449544,586120,736016,864080,992200,1148312,1301784,1414080]},{"status":"growth","trendBytesPerCall":282.784,"changeSinceWarmupBytes":[0,161448,300528,449384,585960,735856,863920,992040,1148152,1301624,1413920]},{"status":"growth","trendBytesPerCall":282.808,"changeSinceWarmupBytes":[0,161568,300648,449504,586080,735976,864040,992160,1148272,1301744,1414040]}]},{"mode":"function","variant":"fix","commit":"2b49ba575c21d510c0f4e6fae381705d36378309","verdict":"stable","meanGrowthBytes":64742,"meanTrendBytesPerCall":13.6995,"aliveOf500":0,"upstreamTestsPassed":14,"samples":[{"status":"stable","trendBytesPerCall":13.698,"changeSinceWarmupBytes":[0,8304,14088,27000,36312,46296,46360,46480,54792,80336,64632]},{"status":"stable","trendBytesPerCall":13.698,"changeSinceWarmupBytes":[0,8304,14088,27000,36312,46296,46360,46480,54792,80336,64632]},{"status":"stable","trendBytesPerCall":13.698,"changeSinceWarmupBytes":[0,8304,14088,27000,36312,46296,46360,46480,54792,80336,64632]},{"status":"stable","trendBytesPerCall":13.704,"changeSinceWarmupBytes":[0,13736,13888,27440,36752,46736,46800,46920,55232,80776,65072]}]},{"mode":"service","variant":"4.2.0","commit":"80ef62a3af4df95250d77d64edfc3d0e1667e7e8","verdict":"growth","meanGrowthBytes":1514620,"meanTrendBytesPerCall":286.4758,"aliveOf500":500,"upstreamTestsPassed":14,"samples":[{"status":"growth","trendBytesPerCall":287.02,"changeSinceWarmupBytes":[0,237296,373136,516872,675328,811336,950368,1078456,1236568,1381840,1511984]},{"status":"growth","trendBytesPerCall":287.136,"changeSinceWarmupBytes":[0,247368,383408,527176,685536,821640,959616,1088728,1246640,1394864,1522656]},{"status":"growth","trendBytesPerCall":284.54720000000003,"changeSinceWarmupBytes":[0,239472,382416,526184,666328,813760,950840,1079728,1232848,1382432,1510224]},{"status":"growth","trendBytesPerCall":287.2,"changeSinceWarmupBytes":[0,229056,378408,531000,673968,818096,953928,1082816,1236960,1386320,1513616]}]},{"mode":"service","variant":"4.3.0","commit":"3f56313c1e4a0d59c1054fb9b10026b6903bfba7","verdict":"stable","meanGrowthBytes":167826,"meanTrendBytesPerCall":18.96480952380952,"aliveOf500":0,"upstreamTestsPassed":14,"samples":[{"status":"stable","trendBytesPerCall":18.224,"changeSinceWarmupBytes":[0,78568,95920,104344,122232,122656,132632,133240,139128,158672,161304]},{"status":"stable","trendBytesPerCall":18.154666666666667,"changeSinceWarmupBytes":[0,90008,101504,109472,128312,128736,139512,139944,146216,164752,167384]},{"status":"stable","trendBytesPerCall":19.972571428571428,"changeSinceWarmupBytes":[0,77064,93312,107936,126776,127200,138200,138408,144680,163216,165488]},{"status":"stable","trendBytesPerCall":19.508,"changeSinceWarmupBytes":[0,97024,102488,110400,137016,137440,147416,144312,150584,176456,177128]}]}]},"monaco":{"version":"0.58.0","integrity":"sha512-Lj5hlfT4zdM5GSG9VxTHslWnwibGBvO6d9Mq/+9zmb1CkTZnib4+uAZUKl1zg+tMHRgY2OGax6hHKZNBtldR1g==","files":141,"originalBytes":17859445,"zlib":"1.4-02826db","gzip":{"codec":"gzip","quality":9,"verified":128,"unchanged":13,"transferBytes":4085738,"storedBytes":21945053,"manifestSha256":"ba5ec9a845229d8de11c50298b4f65d7c1f7630934c7dafefa55be613dc3e456"},"brotli":{"codec":"brotli","quality":6,"verified":128,"unchanged":13,"transferBytes":3611174,"storedBytes":21470489,"manifestSha256":"24c6fcaf949db9f15d6469cf9f3423046a0a73d67c544e721fd07538eace7670"},"mixed":{"codec":"brotli","quality":6,"verified":127,"unchanged":14,"transferBytes":3603075,"storedBytes":21417752,"manifestSha256":"320905edd420e3a812058e4feeaaafb0af13aeacb37b16db7f024b3e2012eeae"}},"blender":{"version":"5.3.1","scene":"Classroom","archiveSha256":"0f0ecc58d45f12b2f4272a53e2d8e69135518e16e956b118f10c20d8dcfdf5e6","samples":[7.0142794,7.0851322,6.8901495],"stillSha256":"e01acbebe6b0e8c23494cde6af032f9e65ae272c349ef9f2e759d9333172eb6f","directGpu":{"scope":"direct-process-only","processCounts":[21,21,21],"gpuMs":[448.8658,498.6573,507.3889],"vramBytes":[965455872,965455872,965455872]},"frame2":{"differences":1,"x":9,"y":130,"channel":"B","before":24,"after":25,"rgbaSha256":["8cb9c77fd0a50a8deedb1e2f7d089ff7c561ef519818a31db1b4a3a1920a495c","40b876f5ccd41a2a1bc2127f69e87e96413b2f4f6d997705fc72d09e7575fa35"]}},"history":[{"project":"networkx","change":"Reusable triangle map","status":"rejected","speedup":2.06423274075187,"memoryRatio":1.2067335776113854,"low":1.9146593924041584,"noise":0.25109733353626584,"runs":3},{"project":"networkx","change":"Forward intersections","status":"keep","speedup":1.7108275047986787,"memoryRatio":1.0033291058972733,"low":1.6050981843255758,"noise":0.12871965583600287,"runs":3},{"project":"pygments","change":"Short ordered-rule run","status":"inconclusive","speedup":1.391477902719254,"memoryRatio":0.9871715290709704,"low":1.2043214417666077,"noise":0.41512516967258206,"runs":3},{"project":"vscode","change":"Short built-in run","status":"inconclusive","speedup":1.0440776269119993,"memoryRatio":0.9989014208290611,"low":1.0397180499033283,"noise":0.04108901456487768,"runs":3}]},"exact":{"vscode":{"low":2.2429191580115413,"high":2.3932777157960565,"resamples":"81402749386839761113321","noise":0.027298738335462036},"networkx":{"low":2.2652080956611607,"high":2.3793716441247015,"resamples":"81402749386839761113321","noise":0.029395998354117214},"pygments":{"low":1.4863172712974027,"high":1.5663926000446777,"resamples":"81402749386839761113321","noise":0.03153943091017575},"zod":{"low":1.163591105771731,"high":1.4054010861156618,"resamples":"81402749386839761113321","noise":0.042740216237157735},"automatic":{"low":1.0465356579244007,"high":1.0724711783671983,"resamples":"81402749386839761113321","noise":0.008354197713583922}}}</script>
+<script>// Runs in the offline benchmark page. All content is stored in this file.
+const $ = (s) => document.querySelector(s);
+const { data: d, exact } = JSON.parse($('#evidence').textContent);
+const names = { vscode: 'VS Code', networkx: 'NetworkX', pygments: 'Pygments', zod: 'Zod' };
+const repos = {
+  vscode: 'microsoft/vscode',
+  networkx: 'networkx/networkx',
+  pygments: 'pygments/pygments',
+  zod: 'colinhacks/zod',
+};
+const esc = (s) =>
+  String(s).replace(
+    /[&<>"']/g,
+    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
+  );
+const external = (href, label) =>
+  `<a href="${esc(href)}" target="_blank" rel="noreferrer">${esc(label)} ↗</a>`;
+const num = (n, k = 0) => n.toLocaleString('en-US', { minimumFractionDigits: k, maximumFractionDigits: k });
+const median = (a) => a.toSorted((x, y) => x - y)[Math.floor(a.length / 2)];
+const mean = (a) => a.reduce((s, n) => s + n, 0) / a.length;
+const pct = (n, digits = 1) => num(n * 100, digits) + '%';
+const ratio = (n) => num(n, 2) + '×';
+const mb = (n) => num(n / 1e6, 2) + ' MB';
+const el = (name, s) => {
+  $(name).innerHTML = s;
+};
+const check = (s) => `<div class="chip">${s}</div>`;
+const detail = (title, s) => `<details><summary>${title}</summary><div class="more">${s}</div></details>`;
+const eyebrow = (s) => `<div class="eyebrow">${s}</div>`;
+const source = (p) => 'https://github.com/' + repos[p] + '/tree/' + d[p].commit;
+const args = new URLSearchParams(location.search);
+let project = Object.hasOwn(names, args.get('project')) ? args.get('project') : 'vscode';
+let metric = ['time', 'cpu', 'memory'].includes(args.get('metric')) ? args.get('metric') : 'time',
+  selected = 0,
+  mode = 'service',
+  downloads = '100000',
+  price = '';
+const link = $('#download');
+link.href = URL.createObjectURL(
+  new Blob([JSON.stringify(d, null, 2) + '\n'], { type: 'application/json' }),
+);
+
+function content(id) {
+  const s = d[id];
+  switch (id) {
+    case 'zod':
+      return {
+        title: 'Automatic optimization in Zod',
+        scope:
+          'Build 128 numeric enum schemas and validate 1,024 inputs. V4 found the function and wrote the edit with its built-in optimizer.',
+        checked: '766 Zod tests passed on both versions',
+        note: 'Zod repeatedly searched a list of numbers. V4 built a lookup set once, preserving the original treatment of NaN. No agent supplied a patch or chose a function.',
+        detail:
+          'The command starts Node and the TypeScript loader, creates numeric enums of 128, 512, 2,048 and 4,096 entries, tests eight inputs per schema and prints a checksum. The inputs are synthetic. Applications that build a schema once may see little change.',
+        checks:
+          'All 28 recorded calls and eight generated cases agreed. Replay caught three of three planted errors. The same 766 classic V4 tests passed in 67 files and all 11 generated TypeScript declarations matched.',
+        extra:
+          'A separate comparison covered 4,100 enum definitions and 49,184 validation results, including duplicates, signed zero, numeric keys and NaN.',
+        command: 'node scripts/qa/feats/zod/reproduce.mjs',
+        digest: s.sha256,
+      };
+    case 'vscode':
+      return {
+        title: 'Search and rank file paths',
+        scope:
+          '68 queries against 22,589 real paths. The scorer ran 1,536,052 times, including every miss.',
+        checked: 'All scores, positions and ordering match',
+        note: 'The first automatic edit sped up a helper. An agent then changed the scoring algorithm to skip positions that cannot win. Both trials used the same queries and paths.',
+        detail:
+          'Each run starts Node, loads TypeScript, reads the path list, folds case, scores every path, sorts the hits and hashes the ordered results. The 68 queries simulate typed prefixes and direct searches. This measures a batch of path searches. It excludes editor startup, rendering, history and UI latency.',
+        checks:
+          '390,421 hits. Every score tuple, highlighted position and miss matched a separate reference. Both versions passed 41 upstream tests with one existing skip. A separate test compared 271,335 calls including Unicode and nonzero offsets.',
+        extra:
+          'Built-in trial' +
+          ' · ' +
+          ratio(s.automatic.speedup) +
+          ' (' +
+          num(s.automatic.before, 3) +
+          ' s → ' +
+          num(s.automatic.after, 3) +
+          ' s). ' +
+          'Only the second trial appears in the main chart. It used a separate whole-command comparison with its own baseline.',
+        command: 'node scripts/qa/feats/vscode/reproduce.mjs --sparse --runs 11',
+        digest: s.sha256,
+      };
+    case 'networkx':
+      return {
+        title: 'Map research collaborations',
+        scope:
+          'Read the Stanford AstroPh archive, calculate clustering for 18,772 authors across 198,110 links, then write the full report.',
+        checked: 'All 366,474 output bytes match',
+        note: 'The agent counted each triangle once and updated all three participants. This path handles unweighted, full, undirected graphs. Other calls keep the original logic.',
+        detail:
+          'The workload starts Python and reads a compressed edge list. It builds the graph, computes one clustering coefficient per author and the average, writes JSON and prints its checksum. Only AstroPh was timed in the main trial.',
+        checks:
+          'Both versions passed all 63 selected upstream tests and doctests. A separate implementation checked 33,986 graphs. A second Stanford archive, GrQc, produced an identical report for 5,242 authors. An exploratory run there showed little benefit.',
+        extra:
+          external('https://snap.stanford.edu/data/ca-AstroPh.html', 'Stanford SNAP · AstroPh') +
+          ' &nbsp; ' +
+          external('https://snap.stanford.edu/data/ca-GrQc.html', 'GrQc'),
+        command: 'node scripts/qa/feats/networkx/reproduce.mjs --runs 11',
+        digest: s.cases[0].sha256,
+      };
+    default:
+      return {
+        title: 'Highlight a large JavaScript file',
+        scope:
+          'Convert the 806,098-byte Lodash test suite to HTML using the Pygments command line, from Python startup to the final byte.',
+        checked: 'All 5,961,146 output bytes match',
+        note: 'An agent grouped compatible patterns into a single ordered regular expression. Unsupported patterns use the existing matcher. Compiling a group can cost more on shorter inputs.',
+        detail:
+          'Only test/test.js from Lodash is timed. The complete CLI run includes reading, tokenization, HTML formatting and writing stdout. These timings do not generalize to every language or file size.',
+        checks:
+          'Separate checks on the same file hashes passed 237 selected upstream tests on each version. Eleven byte comparisons covered 17,296,245 bytes of HTML and token output.',
+        extra: external(
+          'https://github.com/lodash/lodash/blob/' + s.corpus + '/test/test.js',
+          'Lodash · test/test.js',
+        ),
+        command: ['prepare', 'check', 'verify --runs 11']
+          .map((step) => 'python -B scripts/qa/feats/pygments/run.py ' + step)
+          .join('\n'),
+        digest: s.cases[0].sha256,
+      };
+  }
+}
+
+function chart() {
+  const time = d[project].measured;
+  const data = metric === 'time' ? time : time[metric];
+  const unit = (x) => (metric === 'memory' ? num(x / 1048576, 1) + ' MiB' : num(x, 3) + ' s');
+  const labels = ['Original', 'Control', 'Trial'];
+  const keys = ['base', 'control', 'trial'];
+  const top = Math.max(...Object.values(data.samples).flat()) * 1.04;
+  const rows = data.samples.base.map((_, i) => keys.map((k) => data.samples[k][i]));
+  const label = (i) =>
+    'Sample ' + (i + 1) + ' · ' + rows[i].map((x, j) => labels[j] + ' ' + unit(x)).join('  /  ');
+  const buttons = {
+    time: 'Elapsed',
+    cpu: 'CPU time',
+    memory: 'Peak memory',
+  };
+  const saving = 1 - data.after / data.before;
+  el(
+    '#plot',
+    `<div class="metric"><span class="label">${'11 runs each'}</span>
+    <div class="switch" aria-label="${'Measurement'}" role="group">${Object.entries(buttons)
+      .map(([k, v]) => `<button data-metric="${k}" aria-pressed="${metric === k}">${v}</button>`)
+      .join('')}</div></div>
+    <dl class="legend">${keys.map((key, i) => `<div><dt><span class="key ${key}"></span>${labels[i]}</dt><dd>${unit(median(data.samples[key]))}</dd></div>`).join('')}</dl>
+    <div class="chart" role="group" aria-label="${'Samples'}">${rows.map(([a, b, c], i) => `<button type="button" class="barset" data-i="${i}" aria-label="${label(i)}" aria-pressed="${selected === i}"><span class="bar" style="--h:${(a / top) * 100}%"></span><span class="bar trial" style="--h:${(c / top) * 100}%"></span><span class="mark" style="--n:${b / top}"></span><span class="index">${i + 1}</span></button>`).join('')}</div>
+    <div class="hint" id="peek"></div>
+    <p class="fine"><strong>${'Median change'}</strong> &nbsp; <span class="delta">${saving > 0 ? '−' : '+'}${pct(Math.abs(saving))}</span> &nbsp; · &nbsp; ${metric === 'memory' ? 'Committed memory across the Windows process group' : metric === 'cpu' ? 'Process job CPU' : 'Full command'}</p>`,
+  );
+  function show(i) {
+    $('#peek').textContent = label(i);
+    document
+      .querySelectorAll('.barset')
+      .forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.i) === i)));
+  }
+  show(selected);
+  document.querySelectorAll('.barset').forEach((b) => {
+    b.onpointerenter = () => show(Number(b.dataset.i));
+    b.onfocus = b.onclick = () => {
+      selected = Number(b.dataset.i);
+      show(selected);
+    };
+  });
+  $('.chart').onpointerleave = () => show(selected);
+  document.querySelectorAll('[data-metric]').forEach(
+    (b) =>
+      (b.onclick = () => {
+        metric = b.dataset.metric;
+        chart();
+        $('[data-metric="' + metric + '"]').focus({ preventScroll: true });
+      }),
+  );
+}
+function timing() {
+  const data = d[project],
+    m = data.measured;
+  const study = content(project);
+  const title = 'Faster code. Same results.';
+  el(
+    '#timing',
+    `<div class="hero"><div>${eyebrow('Performance studies')}<h1>${title}</h1>
+    <p class="lead">${'V4 optimized Zod automatically. For VS Code, NetworkX and Pygments, AI agents wrote the changes. V4 checked the output and timed each complete command.'}</p></div>
+    <div class="stamp"><b>${'16 DEC 2026'}</b>WINDOWS x64 · ${esc(d.version)}</div></div>
+    <div class="board"><div class="studies" role="group" aria-label="${'Project'}">${Object.keys(names)
+      .map(
+        (id, i) =>
+          `<button type="button" data-study="${id}" aria-pressed="${project === id}"><span class="num">0${i + 1}</span><span>${names[id]}</span><b>${ratio(d[id].measured.speedup)}</b></button>`,
+      )
+      .join('')}</div>
+    <div class="panel"><div class="result" aria-live="polite">
+    <div class="label">${names[project]} ${data.version} &nbsp; / &nbsp; ${'Speedup'}</div>
+    <strong class="hero-val">${num(m.speedup, 2)}<small>×</small></strong>
+    <div class="tag">${'95% interval'} &nbsp; ${ratio(m.low)} – ${ratio(m.high)}</div>
+    <h3>${study.title}</h3><p>${study.scope}</p>${check(study.checked)}</div><div class="plot" id="plot"></div></div>
+    <div class="note"><p><strong>${'The change'}</strong> &nbsp; ${study.note}</p></div>
+    ${detail(
+      'Checks, source and reproduction',
+      `<p>${study.detail}</p><p>${study.checks}</p><p>${study.extra}</p>
+    <div class="actions">${external(source(project), names[project] + ' · ' + data.commit.slice(0, 8))}</div>
+    <div class="digest">${'Output'} SHA-256 &nbsp; ${study.digest}</div>
+    <p>${'From a built V4 checkout with the pinned inputs in place. See the project guide in'} <code>scripts/qa/feats/${project}/</code></p><pre>${study.command}</pre>`,
+    )}
+    </div>`,
+  );
+  chart();
+  document.querySelectorAll('[data-study]').forEach(
+    (b) =>
+      (b.onclick = () => {
+        project = b.dataset.study;
+        timing();
+        $('[data-study="' + project + '"]').focus({ preventScroll: true });
+      }),
+  );
+}
+
+function leak() {
+  const data = d.debug;
+  const variants = data.results.filter((row) => row.mode === mode && row.variant.startsWith('4.'));
+  const curves = variants.map((r) =>
+    Array.from({ length: 11 }, (_, i) => mean(r.samples.map((s) => s.changeSinceWarmupBytes[i]))),
+  );
+  const top = Math.max(...curves.flat()) * 1.08;
+  const coords = (curve) => curve.map((y, i) => [i * 54 + 6, 172 - (165 * y) / top]);
+  el(
+    '#memory',
+    `<div class="split"><div>${eyebrow('Memory retention / debug')}
+  <h2>${'14 tests passed. Memory still grew.'}</h2>
+  <p>${'We reproduced a historical leak by creating a new logger for each operation. Fast Anything flagged repeated growth in debug 4.2.0. With the upstream fix in 4.3.0, the trend stayed below the detection threshold.'}</p>
+  <p>${'A separate reachability check found 500 of 500 loggers still alive in the original version and zero in the fixed one.'}</p>
+  <div class="actions">${external('https://github.com/debug-js/debug/issues/678', 'Original report')}${external('https://github.com/debug-js/debug/commit/2b49ba575c21d510c0f4e6fae381705d36378309', 'Upstream fix')}</div></div>
+  <div class="board"><dl class="legend">${variants.map((r, i) => `<div><dt><span class="key ${i ? 'trial' : ''}"></span>debug ${r.variant}</dt><dd>+${mb(r.meanGrowthBytes)}</dd></div>`).join('')}</dl>
+    <div class="figure"><svg viewBox="0 0 552 184" role="img" aria-label="${'Mean memory growth after garbage collection over 5,000 operations'}">
+    ${[12, 52, 92, 132, 172].map((y) => `<path stroke="#363c39" stroke-width="1" d="M6 ${y}H546"/>`).join('')}
+    ${curves
+      .map((curve, i) => {
+        const points = coords(curve),
+          color = i ? '#ff783f' : '#e2e4dc';
+        return `<polyline stroke="${color}" fill="none" stroke-width="3.1" stroke-linejoin="round" points="${points.map((v) => v.join(',')).join(' ')}"/>${points.map(([x, y], j) => `<circle cx="${x}" cy="${y}" r="3.6" fill="${color}"><title>${num(j * 500)} · ${num(curve[j] / 1000, 1)} kB</title></circle>`).join('')}`;
+      })
+      .join('')}</svg>
+    <div class="plotkeys"><span>0</span><span>${num(2500)}</span><span>${num(5000)} ${mode === 'service' ? 'requests' : 'calls'}</span></div></div>
+    <div class="metric" style="margin-top:19px"><div class="switch" role="group" aria-label="${'Workload'}"><button data-mode="service" aria-pressed="${mode === 'service'}">HTTP</button><button data-mode="function" aria-pressed="${mode === 'function'}">${'Function'}</button></div><div class="tag">${'Mean of 4 processes'}</div></div>
+    <p class="fine" style="margin-top:14px">${'Heap growth after garbage collection, relative to 500 warmup operations. The 128 KiB threshold applies to fitted growth. Slower leaks can go undetected.'}</p>
+  </div></div>`,
+  );
+  document.querySelectorAll('[data-mode]').forEach(
+    (b) =>
+      (b.onclick = () => {
+        mode = b.dataset.mode;
+        leak();
+        $('[data-mode="' + mode + '"]').focus({ preventScroll: true });
+      }),
+  );
+}
+
+function calc() {
+  const { gzip, mixed } = d.monaco;
+  const n = Number(downloads);
+  const rate = Number(price.replace(',', '.'));
+  const valid = /^\d+$/.test(downloads) && Number.isSafeInteger(n) && n > 0 && n <= 1e12;
+  const priced = price.trim().length > 0;
+  const good =
+    !priced ||
+    (/^(?:\d+(?:[.,]\d*)?|[.,]\d+)$/.test(price.trim()) &&
+      Number.isFinite(rate) &&
+      rate >= 0 &&
+      rate <= 1e6);
+  $('#downloads').setAttribute('aria-invalid', String(!valid));
+  $('#price').setAttribute('aria-invalid', String(!good));
+  if (!valid || !good) {
+    $('#saving').textContent = 'Use 1 to 10¹² whole downloads and a price from 0 to 10⁶.';
+    return;
+  }
+  const transfer = ((gzip.transferBytes - mixed.transferBytes) * n) / 1e9;
+  const delta = transfer * rate;
+  el(
+    '#saving',
+    `<b>${transfer < 0.001 ? '&lt; ' + num(0.001, 3) : num(transfer, 3)} GB</b> ${'less than gzip'}<small>${priced ? 'Estimated transfer saving' + ' · ' + (delta > 0 && delta < 0.01 ? '&lt; ' + num(0.01, 2) : num(delta, 2)) + ' ' + 'currency units' : 'Enter your own rate to estimate the transfer saving.'}</small>`,
+  );
+}
+function delivery() {
+  const m = d.monaco;
+  const costSaving = 1 - m.mixed.transferBytes / m.gzip.transferBytes;
+  el(
+    '#delivery',
+    `<div class="split"><div>${eyebrow('Monaco Editor / ' + m.version)}
+  <h2>${pct(costSaving)} ${'less data than gzip'}</h2>
+  <p>${'V4 tested each of Monaco’s 141 web files. It chose Brotli for 127, kept gzip for one and counted 13 at full size. Each compressed file decoded to the original bytes.'}</p>
+  <p>${'Assumes gzip on demand and a client that accepts Brotli. Keeping the originals and the new files takes '}<strong>${mb(m.mixed.storedBytes)}</strong>. ${'The installed app stays the same size.'}</p>
+  <div class="actions">${external('https://github.com/microsoft/monaco-editor', 'Monaco Editor')}${external('https://www.npmjs.com/package/monaco-editor/v/' + m.version, 'npm · ' + m.version)}</div></div>
+  <div class="board"><div class="label">${'Complete distribution / one transfer'}</div>
+  ${[
+    ['Uncompressed', m.originalBytes],
+    ['gzip · 9', m.gzip.transferBytes],
+    ['Brotli · 6', m.brotli.transferBytes],
+    ['V4 · per file', m.mixed.transferBytes],
+  ]
+    .map(
+      ([label, bytes], i) =>
+        `<div class="track ${i === 3 ? 'best' : ''}"><div>${label}<b>${mb(bytes)}</b></div><i style="--w:${(bytes / m.originalBytes) * 100}%"></i></div>`,
+    )
+    .join('')}
+  <div class="fields"><div class="field"><label for="downloads">${'Full downloads'}</label><input id="downloads" type="text" inputmode="numeric" maxlength="13" autocomplete="off"></div>
+  <div class="field"><label for="price">${'Your price / GB'}</label><input id="price" type="text" inputmode="decimal" maxlength="17" autocomplete="off" placeholder="${'Optional'}"></div></div>
+  <output id="saving" for="downloads price" aria-live="polite"></output>
+  <p class="fine">${'1 GB = 1 billion bytes. Every download includes all files. No cache hits, storage charges, request fees or free allowances. Actual page loads may fetch a subset.'}</p>
+  </div></div>`,
+  );
+  $('#downloads').value = downloads;
+  $('#price').value = price;
+  $('#downloads').oninput = (e) => {
+    downloads = e.target.value;
+    calc();
+  };
+  $('#price').oninput = (e) => {
+    price = e.target.value;
+    calc();
+  };
+  calc();
+}
+function limits() {
+  const { frame2: f, directGpu: g } = d.blender;
+  el(
+    '#limits',
+    `${eyebrow('Quality checks')}<h2>${'What we left out'}</h2>
+    <article><h3><span>BLENDER / CLASSROOM</span>${'One channel in one pixel'}</h3>
+    <div><p>${'A two-frame render with persistent scene data changed blue from 24 to 25 at pixel (9, 130) in frame two. Repeated original renders also varied. We could not attribute the change, so we excluded the timing.'}</p>
+    <p class="fine" style="margin-top:12px">${'A separate still-image check observed 21 processes. The sampled VRAM peak of '}${num(median(g.vramBytes) / 1048576, 1)} MiB ${'covers the main process only. No GPU saving is claimed.'}</p>
+    <div class="actions">${external('https://www.blender.org/download/demo-files/', 'Classroom · Christophe Seux')}</div></div></article>
+    <article><h3><span>NETWORKX / ASTROPH</span>${'The first attempt used more memory'}</h3>
+    <p>${'The first change ran '}${ratio(d.history[0].speedup)} ${'as fast but raised peak memory by '}${pct(d.history[0].memoryRatio - 1)}. ${'That exceeded the 10% limit. The final version avoids a second graph-sized lookup structure.'}</p></article>
+    <article><h3><span>PYGMENTS / VS CODE</span>${'Three runs were inconclusive'}</h3>
+    <p>${'The initial Pygments and automatic VS Code trials did not clear the noise threshold. We retained the early results in the data file and repeated the comparisons with 11 runs per group.'}</p></article>`,
+  );
+}
+
+function method() {
+  const env = d.environment;
+  const command =
+    'Each study uses a pinned open source revision and a specific workload. The built-in optimizer edited Zod. Agents supplied the other three changes in private copies. Fast Anything ran the original, a second unchanged copy and the edited version in the same comparison.';
+  const timing =
+    'The speedup is the median original duration divided by the median trial duration. Each group has 11 samples. The chart shows samples by index within each group. The control is the unchanged code measured again. The lower bound of the 95% bootstrap interval must exceed both control noise and the 3% minimum time saving.';
+  const math =
+    'V4 used 2,000 resamples. A separate calculation counted the exact probability of each possible median using binomial coefficients. It checked the ratios again without random sampling. These intervals describe variation within this machine and workload.';
+  const checks = Object.keys(names)
+    .map(
+      (id) =>
+        `<p><strong>${names[id]}</strong> &nbsp; ${ratio(exact[id].low)} – ${ratio(exact[id].high)}</p>`,
+    )
+    .join('');
+  const cost =
+    'Peak memory measures committed memory for the Windows process job. CPU is aggregate process time. Lower CPU time or memory in these samples is descriptive. Elapsed time was the primary objective. The results are workload-specific and do not establish energy or cloud savings.';
+  const setup =
+    'Use a built V4 checkout and the preparation steps in each study directory. The JSON file contains the measured samples, version pins and checksums. Only run workloads from trusted sources.';
+  el(
+    '#method',
+    `<div class="split"><div>${eyebrow('Method')}<h2>${'How to read the numbers'}</h2><p>${command}</p>
+  <div class="actions"><a href="${esc(link.href)}" download="fast-anything-v4-evidence.json">${'Download evidence'} ↓</a></div></div>
+  <div>${detail('Timing and controls', `<p>${timing}</p><p>${cost}</p>`)}
+  ${detail('Independent confidence check', `<p>${math}</p>${checks}`)}
+  ${detail('Test machine', `<p>Windows x64 · ${esc(env.cpu)} · ${env.ramGiB} GiB RAM · ${esc(env.gpu)}</p><p>Node ${esc(env.node)} · tsx ${esc(env.loader)} · ${esc(env.python)} · Blender ${esc(d.blender.version)}</p><p>Fast Anything ${esc(d.version)} · ${esc(d.date)}</p>`)}
+  ${detail(
+    'Run the studies',
+    `<p>${setup}</p><pre>scripts/qa/feats/{vscode,networkx,pygments,leak,monaco,blender}/README.md</pre><p>${'After staging the source and input files'}</p><pre>${Object.keys(
+      names,
+    )
+      .map((key) => content(key).command)
+      .join(
+        '\n',
+      )}\nnode scripts/qa/feats/leak/reproduce.mjs --http\nnode scripts/qa/feats/monaco/reproduce.mjs</pre>`,
+  )}
+  </div></div>`,
+  );
+}
+let scanMode = 'full',
+  indexState = 'warm';
+function scanner() {
+  const v4 = 'v4-' + indexState;
+  const labels = {
+    zod: 'Zod',
+    'date-fns': 'date-fns',
+    immer: 'Immer',
+    marked: 'Marked',
+    vue: 'Vue',
+    tailwind: 'Tailwind CSS',
+    lodash: 'Lodash',
+    moment: 'Moment',
+    networkx: 'NetworkX',
+    pygments: 'Pygments',
+    click: 'Click',
+    vscode: 'VS Code',
+  };
+  const rows = d.scanner.projects.map((p) => {
+    const r = p[scanMode],
+      a = median(r.v3),
+      b = median(r[v4]);
+    return { name: labels[p.id], a, b, saved: 1 - b / a };
+  });
+  const savings = rows.map((r) => r.saved).sort((a, b) => a - b);
+  const middle = mean(savings.slice(5, 7));
+  const control = (name, selected, options) =>
+    `<div class="switch">${options.map(([k, label]) => `<button type="button" data-${name}="${k}" aria-pressed="${k === selected}">${label}</button>`).join('')}</div>`;
+  const explanation =
+    'We compared three runs per scanner and mode in 12 pinned repositories. V3 and V4 matched the expected output and identified a named function in all 216 scans. Each project carries the same weight.';
+  const scope =
+    'Times include CLI startup, a private project copy, profiling and the JSON result. They measure Fast Anything itself. A cold index starts empty. A repeat can reuse the previous V4 scan. OS caches stayed enabled and the repeat followed the first scan. Small differences may be noise.';
+  el(
+    '#scanner',
+    `<div class="scan-head"><div>${eyebrow('Fast Anything / V3 vs V4')}
+  <h2>${'How fast is the scanner?'}</h2></div>
+  <div class="scan-options">${control('scan', scanMode, [
+    ['full', 'Full'],
+    ['quick', 'Quick'],
+  ])}
+  ${control('index', indexState, [
+    ['cold', 'First scan'],
+    ['warm', 'Repeat'],
+  ])}</div></div>
+  <div class="board"><div class="scan-intro"><div aria-live="polite"><b>${pct(middle)}</b><span>${'Median time saved'}</span></div><p>${explanation}</p></div>
+  <div class="scan-list"><div class="scan-row scan-caption"><span>${'Project'}</span><span>V3</span><span>V4</span><span>${'Saved'}</span></div>
+  ${rows.map((r) => `<div class="scan-row"><span>${esc(r.name)}</span><span>${num(r.a / 1000, 3)} s</span><span>${num(r.b / 1000, 3)} s</span><span><i style="width:${Math.max(0, 100 * r.saved)}%"></i>${pct(r.saved)}</span></div>`).join('')}</div>
+  <div class="note"><p>${scope}</p></div></div>`,
+  );
+  for (const tag of ['scan', 'index']) {
+    document.querySelectorAll('[data-' + tag + ']').forEach(
+      (button) =>
+        (button.onclick = () => {
+          const value = button.dataset[tag];
+          if (tag === 'scan') scanMode = value;
+          else indexState = value;
+          scanner();
+          $('[data-' + tag + '="' + value + '"]').focus({ preventScroll: true });
+        }),
+    );
+  }
+}
+function display() {
+  document.title = 'Benchmark studies' + ' · Fast Anything V4';
+  link.setAttribute('aria-label', 'Download raw evidence as JSON');
+  link.textContent = innerWidth < 761 ? 'JSON ↓' : 'Raw data ↓';
+  el(
+    '#nav',
+    [
+      ['timing', 'Timings'],
+      ['memory', 'Memory'],
+      ['delivery', 'Download'],
+      ['scanner', 'V3 / V4'],
+      ['method', 'Method'],
+    ]
+      .map(([id, label]) => `<a href="#${id}">${label}</a>`)
+      .join(''),
+  );
+  timing();
+  leak();
+  delivery();
+  scanner();
+  limits();
+  method();
+  el(
+    'footer',
+    `<span>Fast Anything V4 &nbsp; / &nbsp; ${'Independent benchmarks. Project names identify the software tested.'}</span><a href="#top">${'Back to top'} ↑</a>`,
+  );
+}
+display();</script>
+</body></html>

@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "checks": [
+    { "id": "module", "kind": "size", "artifact": "manifest.mjs", "maxBytes": 65536 },
+    {
+      "id": "dispatch",
+      "kind": "resources",
+      "workload": "dispatch",
+      "runs": 3,
+      "maxTime": "10s",
+      "maxMemory": "512MiB"
+    }
+  ]
+}

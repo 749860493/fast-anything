@@ -2,11 +2,11 @@
 //! request keys, source text and command arguments stay out of this summary.
 use fa_core::{
     Config, Graph, Profile, SymbolRef,
-    graph::{Effects, Symbol},
+    graph::{Effects, FileIndex, Symbol},
     profile::{FunctionStat, Origin},
 };
 use serde_json::{Value, json};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 pub fn checks(config: &Config) -> Vec<String> {
     let c = &config.checks;
@@ -19,20 +19,67 @@ pub fn checks(config: &Config) -> Vec<String> {
     names
 }
 
-fn effects(e: &Effects) -> Vec<&'static str> {
+fn effects(e: &Effects, direct: bool) -> [(&'static str, bool); 7] {
     [
-        ("io", &e.io),
-        ("nondeterministic", &e.nondeterministic),
-        ("writes-global", &e.writes_global),
-        ("reads-global", &e.reads_global),
-        ("mutates-input", &e.mutates_params),
-        ("reads-instance", &e.reads_self),
-        ("writes-instance", &e.writes_self),
+        ("io", !e.io.is_empty()),
+        ("nondeterministic", !e.nondeterministic.is_empty()),
+        ("writes-global", !e.writes_global.is_empty()),
+        ("reads-global", !e.reads_global.is_empty()),
+        ("mutates-input", direct && !e.mutates_params.is_empty()),
+        ("reads-instance", direct && !e.reads_self.is_empty()),
+        ("writes-instance", direct && !e.writes_self.is_empty()),
     ]
-    .into_iter()
-    .filter(|(_, v)| !v.is_empty())
-    .map(|(k, _)| k)
-    .collect()
+}
+
+/// Build one path table per scan. Index a file's symbols only when a hot
+/// function reaches it. First match wins, as in Graph::find.
+struct Lookup<'g> {
+    files: HashMap<&'g str, &'g FileIndex>,
+    symbols: HashMap<&'g str, HashMap<&'g str, &'g Symbol>>,
+}
+
+impl<'g> Lookup<'g> {
+    fn new(graph: &'g Graph) -> Self {
+        let mut files = HashMap::with_capacity(graph.files.len());
+        for file in &graph.files {
+            files.entry(file.path.as_str()).or_insert(file);
+        }
+        Self { files, symbols: HashMap::new() }
+    }
+
+    fn find(&mut self, id: &str) -> Option<(&'g FileIndex, &'g Symbol)> {
+        let (path, name) = id.rsplit_once("::")?;
+        let file = *self.files.get(path)?;
+        let symbols = self.symbols.entry(&file.path).or_insert_with(|| {
+            let mut names = HashMap::with_capacity(file.symbols.len());
+            for s in &file.symbols {
+                names.entry(s.name.as_str()).or_insert(s);
+            }
+            names
+        });
+        Some((file, *symbols.get(name)?))
+    }
+
+    /// Graph::deep_effects projected to labels. Only the root's parameter
+    /// and receiver effects apply. Never copy or sort the evidence strings.
+    fn labels(&mut self, id: &str, root: &'g Symbol) -> Vec<&'static str> {
+        let mut flags = effects(&root.effects, true);
+        let mut seen = HashSet::from([id]);
+        let mut pending = vec![root];
+        while let Some(node) = pending.pop() {
+            for target in node.calls.iter().filter_map(|c| c.resolved.as_deref()) {
+                if seen.insert(target)
+                    && let Some((_, child)) = self.find(target)
+                {
+                    for ((_, present), (_, inherited)) in flags.iter_mut().zip(effects(&child.effects, false)) {
+                        *present |= inherited;
+                    }
+                    pending.push(child);
+                }
+            }
+        }
+        flags.into_iter().filter_map(|(name, present)| present.then_some(name)).collect()
+    }
 }
 
 fn label(name: &str) -> bool {
@@ -65,6 +112,7 @@ pub fn describe(
     quick: bool,
     wait_sites: &[SymbolRef],
 ) -> (Vec<Value>, BTreeMap<String, Value>) {
+    let mut lookup = Lookup::new(graph);
     let mut neighbors = HashMap::<String, Neighbors>::new();
     for edge in &p.edges {
         let i = edge.caller as usize;
@@ -89,7 +137,7 @@ pub fn describe(
     hot.truncate(160);
     // Waiting functions can have no CPU samples at all. Preserve a diagnosed
     // site even when it falls below the CPU list or was never on a sampled stack.
-    let mut seen: std::collections::HashSet<_> = hot.iter().map(|f| f.symbol.id()).collect();
+    let mut seen: HashSet<_> = hot.iter().map(|f| f.symbol.id()).collect();
     let mut waiting = Vec::new();
     for site in wait_sites {
         let id = site.id();
@@ -98,7 +146,7 @@ pub fn describe(
         }
         if let Some(f) = p.function(&id).filter(|f| f.origin == Origin::Project) {
             hot.push(f);
-        } else if let Some((_, method)) = graph.find(&id).filter(|(_, s)| s.is_callable()) {
+        } else if let Some((_, method)) = lookup.find(&id).filter(|(_, s)| s.is_callable()) {
             waiting.push(FunctionStat {
                 symbol: SymbolRef::new(&site.file, &site.name, method.line),
                 ..Default::default()
@@ -111,12 +159,14 @@ pub fn describe(
     let mut links = BTreeMap::new();
     let mut rows = Vec::new();
     for (f, sampled) in hot.into_iter().map(|f| (f, true)).chain(waiting.iter().map(|f| (f, false))) {
+        // A census confirms execution, not CPU time or purity.
+        let sampled = sampled && (f.self_s > 0.0 || f.total_s > 0.0 || f.calls.unwrap_or(0) == 0);
         let id = f.symbol.id();
-        let symbol = graph.find(&id).filter(|(_, s)| s.is_callable());
+        let symbol = lookup.find(&id).filter(|(_, s)| s.is_callable());
         let mut pure = false;
         if let Some((file, s)) = symbol {
-            let e = graph.deep_effects(&id);
-            pure = sampled && !quick && e.is_pure() && e.reads_global.is_empty() && e.reads_self.is_empty();
+            let labels = lookup.labels(&id, s);
+            pure = sampled && !quick && labels.is_empty();
             let nearby = neighbors.remove(&id).unwrap_or_default();
             let patterns: Vec<_> =
                 s.smells.iter().take(10).map(|smell| json!({"kind":smell.kind,"line":smell.line})).collect();
@@ -165,7 +215,7 @@ pub fn describe(
                 id,
                 json!({
                     "endLine":s.end_line,"parameters":params,"async":s.is_async,"generator":s.is_generator,
-                    "effects":effects(&e),"patterns":patterns,"imports":imports,"sites":sites(s),
+                    "effects":labels,"patterns":patterns,"imports":imports,"sites":sites(s),
                     "callers":top(nearby.callers),"callees":top(nearby.callees),"io":io,
                     "allocation":(count>0 || bytes>0).then(||json!({"bytes":bytes,"count":count}))
                 }),
@@ -181,9 +231,94 @@ pub fn describe(
 mod tests {
     use super::*;
     use fa_core::{
-        graph::FileIndex,
+        graph::CallSite,
         profile::{AllocStat, Edge, IoGroup, IoKind},
     };
+
+    fn cycle(files: usize) -> Graph {
+        let files = (0..files)
+            .map(|i| {
+                let name = "step".to_string();
+                let calls = [1, 2, 1]
+                    .map(|delta| CallSite {
+                        resolved: Some(format!("m{}.py::step", (i + delta) % files)),
+                        ..Default::default()
+                    })
+                    .to_vec();
+                let mut effects = Effects::default();
+                if i == 0 {
+                    effects.writes_self.push("self.cache".into());
+                    effects.mutates_params.push("items".into());
+                }
+                if i == 1 {
+                    effects.reads_self.push("self.value".into());
+                    effects.io.push("open".into());
+                }
+                if i == 2 {
+                    effects.reads_global.push("table".into());
+                    effects.writes_global.push("state".into());
+                    effects.nondeterministic.push("clock".into());
+                }
+                FileIndex {
+                    path: format!("m{i}.py"),
+                    language: fa_core::Language::Python,
+                    hash: String::new(),
+                    lines: 5,
+                    parse_errors: 0,
+                    imports: vec![],
+                    symbols: vec![Symbol { name, calls, effects, ..Default::default() }],
+                }
+            })
+            .collect();
+        Graph { files }
+    }
+
+    fn reference_labels(graph: &Graph, id: &str) -> Vec<&'static str> {
+        effects(&graph.deep_effects(id), true)
+            .into_iter()
+            .filter_map(|(name, present)| present.then_some(name))
+            .collect()
+    }
+
+    #[test]
+    fn effect_labels_match_graph_with_cycles_duplicates_and_missing_targets() {
+        let mut graph = cycle(6);
+        graph.files[0].symbols[0].calls.push(CallSite { resolved: Some("absent.py::x".into()), ..Default::default() });
+        graph.files[3].symbols.push(Symbol { name: "step".into(), ..Default::default() });
+        let mut lookup = Lookup::new(&graph);
+        for file in &graph.files {
+            let id = format!("{}::step", file.path);
+            let (_, root) = lookup.find(&id).expect("step");
+            let labels = lookup.labels(&id, root);
+            assert_eq!(labels, reference_labels(&graph, &id));
+            if file.path == "m3.py" {
+                assert_eq!(labels, ["io", "nondeterministic", "writes-global", "reads-global"]);
+            }
+        }
+    }
+
+    #[test]
+    #[ignore = "local benchmark, run with --release --ignored --nocapture"]
+    fn hot_dependency_benchmark() {
+        let graph = cycle(1000);
+        let ids = (0..32).map(|i| format!("m{i}.py::step")).collect::<Vec<_>>();
+        let start = std::time::Instant::now();
+        let reference: Vec<_> = ids.iter().map(|id| reference_labels(&graph, id)).collect();
+        let before = start.elapsed();
+        let start = std::time::Instant::now();
+        let mut lookup = Lookup::new(&graph);
+        let indexed: Vec<_> = ids
+            .iter()
+            .map(|id| {
+                let (_, root) = lookup.find(id).expect("step");
+                lookup.labels(id, root)
+            })
+            .collect();
+        let after = start.elapsed();
+        assert_eq!(reference, indexed);
+        eprintln!("1000 mutually reachable modules, 32 hot roots. Original {before:?}, indexed {after:?}");
+    }
+
     #[test]
     fn only_observed_project_edges_and_aggregates_are_kept() {
         let a = SymbolRef::new("x.ts", "outer", 1);
@@ -236,6 +371,19 @@ mod tests {
         assert_eq!(inside["io"][0]["count"], 7);
         assert_eq!(inside["allocation"]["bytes"], 123);
         assert!(!inside.to_string().contains("hidden"));
+        let counted = Profile {
+            functions: vec![FunctionStat {
+                symbol: b.clone(),
+                origin: Origin::Project,
+                calls: Some(2),
+                ..Default::default()
+            }],
+            ..Default::default()
+        };
+        let (rows, _) = describe(&counted, &graph, false, &[]);
+        assert_eq!(rows[0]["calls"], 2);
+        assert_eq!(rows[0]["sampled"], false);
+        assert_eq!(rows[0]["pure"], false);
         let only_waits = Profile { io: profile.io.clone(), ..Default::default() };
         let (rows, links) = describe(&only_waits, &graph, false, &[b.clone(), b.clone()]);
         assert_eq!(rows.len(), 1);

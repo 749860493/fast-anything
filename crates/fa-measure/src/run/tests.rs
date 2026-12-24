@@ -70,6 +70,7 @@ fn a_run_keeps_what_the_workload_prints_in_files_and_reports_how_it_ended() {
     let run = run(&project, &RunSpec::new(&sandbox.root, &workload, Hygiene::checkout(), &out), &NoProgress).unwrap();
     assert!(run.ok && run.sample.exit_code == Some(0) && !run.sample.timed_out);
     assert!(run.sample.wall_s > 0.0);
+    assert_eq!(run.peak_resident_bytes.is_some_and(|bytes| bytes > 0), cfg!(windows));
     assert_eq!(run.stdout, out.join("stdout.txt"));
     assert!(read_in(&out, "stdout.txt").contains("hello") && read_in(&out, "stderr.txt").trim() == "warn");
 
@@ -443,6 +444,7 @@ fn a_server_with_a_ready_line_is_driven_and_stopped() {
         "only the drive called it"
     );
     assert!(run.sample.wall_s > 0.0 && run.sample.exit_code == Some(0));
+    assert_eq!(run.peak_resident_bytes.is_some_and(|bytes| bytes > 0), cfg!(windows));
     assert!(read_in(&out, "stdout.txt").contains("READY on"));
     eventually("the server is gone", || !listening(port));
 }
@@ -608,6 +610,31 @@ fn a_drive_command_that_fails_makes_the_run_not_ok_unless_failure_is_allowed() {
     workload.allow_failure = true;
     assert!(go(&workload).ok);
     eventually("the server is gone", || !listening(port));
+}
+
+#[test]
+fn a_driver_is_stopped_when_its_server_exits() {
+    let python = need_python!();
+    let sandbox = Sandbox::new(&[]);
+    let project = sandbox.bare_project(Config::default());
+    let server = py_code(
+        &python,
+        "import os,time\nprint('READY',flush=True)\nwhile not os.path.exists('started'): time.sleep(0.01)",
+    );
+    let mut workload = Workload::new("api", server);
+    workload.kind = WorkloadKind::Server;
+    workload.ready_line = Some("READY".into());
+    workload.timeout = Some(Seconds(15.));
+    workload.drive = Some(py_code(
+        &python,
+        "import time; open('started','w').close(); time.sleep(3); open('continued','w').close()",
+    ));
+    let out = sandbox.work.join("drive");
+    let run = run(&project, &RunSpec::new(&sandbox.root, &workload, Hygiene::checkout(), &out), &NoProgress).unwrap();
+    assert!(!run.ok);
+    assert!(run.problems.iter().any(|p| p.contains("server stopped by itself")), "{:?}", run.problems);
+    assert!(sandbox.root.join("started").exists());
+    assert!(!sandbox.root.join("continued").exists(), "the driver continued after server exit");
 }
 
 #[test]
@@ -792,6 +819,26 @@ fn a_cmd_shim_runs_with_and_without_a_shell() {
 
 fn limited() -> Limits {
     Limits { output_cap: 1024 * 1024, ..Limits::default() }
+}
+
+#[test]
+fn a_final_burst_over_the_output_cap_invalidates_the_workload_and_state() {
+    let python = need_python!();
+    let sandbox = Sandbox::new(&[]);
+    let project = sandbox.bare_project(Config::default());
+    let limits = limited();
+    let mut workload = Workload::new("burst", py_code(&python, "import sys; sys.stderr.buffer.write(b'x' * 1048577)"));
+    workload.allow_failure = true;
+    workload.state = vec![py_code(&python, "import sys; sys.stdout.buffer.write(b'x' * 1048577)")];
+    let out = sandbox.work.join("burst");
+    let mut spec = RunSpec::new(&sandbox.root, &workload, Hygiene::checkout(), &out);
+    spec.run_state = true;
+    let run = run_with(&project, &spec, &NoProgress, &limits).unwrap();
+    assert!(!run.ok);
+    assert!(!run.state[0].ok);
+    assert_eq!(run.problems.iter().filter(|s| s.contains("printed more than 1 MiB")).count(), 2);
+    assert_eq!(std::fs::metadata(&run.stderr).unwrap().len(), limits.output_cap);
+    assert_eq!(run.state[0].size, limits.output_cap);
 }
 
 const BIG_TAIL: &str = "'same line of text\\n' * 300000";
@@ -1011,10 +1058,10 @@ fn files_a_copy_run_leaves_behind_that_nothing_declares_are_told() {
 }
 
 #[test]
-fn what_the_project_ignores_is_a_build_folder_not_a_leftover() {
+fn ignored_results_are_reported_but_ignored_build_scratch_is_not() {
     let python = need_python!();
     let script = "import os\nos.makedirs('build/tmp', exist_ok=True)\nopen('build/tmp/cache.bin', 'a').write('c')\n\
-                  open('notes.log', 'a').write('n')\nopen('scratch.txt', 'a').write('s')\nprint('done')\n";
+                  open('notes.log', 'a').write('n')\nopen('scratch.txt', 'a').write('s')\nopen('build/report.csv','w').write('data')\nprint('done')\n";
     let sandbox = Sandbox::new(&[("make.py", script), (".gitignore", "build/\n")]);
     let project = sandbox.bare_project(Config::default());
     let copy = sandbox.work.join("copy");
@@ -1026,11 +1073,14 @@ fn what_the_project_ignores_is_a_build_folder_not_a_leftover() {
     let told: Vec<&String> = run.problems.iter().filter(|p| p.contains("does not list")).collect();
     assert_eq!(told.len(), 1, "{:?}", run.problems);
     assert!(
-        told[0].contains("2 file") && told[0].contains("notes.log") && told[0].contains("scratch.txt"),
+        told[0].contains("3 file")
+            && told[0].contains("notes.log")
+            && told[0].contains("scratch.txt")
+            && told[0].contains("build/report.csv"),
         "{}",
         told[0]
     );
-    assert!(!told[0].contains("cache.bin"), "the project ignores build/, so it is not a result: {}", told[0]);
+    assert!(!told[0].contains("cache.bin"), "ignored build scratch should stay out of the report: {}", told[0]);
     assert_eq!(read_in(&copy, "build/tmp/cache.bin"), "c", "an ignored file is left where it is");
 }
 

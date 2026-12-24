@@ -51,6 +51,7 @@ function newWorld(mode, list) {
     replay: { stubbed, queue },
     env: stubbed ? all.filter((e) => e && e.kind === "env") : [],
     refused: [],
+    pendingRequests: 0,
     entries: [],
     parent: null,
     pending: [],
@@ -98,11 +99,6 @@ function run(ctx, fn) {
   return als.run(ctx, fn);
 }
 
-/** Whether a recorded answer of this kind and key is still unused (nothing is taken). */
-function has(ctx, kind, key) {
-  return ctx.replay.queue.some((q) => !q.used && q.effect.kind === kind && q.effect.key === key);
-}
-
 const LOOPBACK_PORT = /^(https?:\/\/(?:127\.\d+\.\d+\.\d+|localhost|\[::1\]|0\.0\.0\.0)):\d+/i;
 
 /** A key, or an address, with the port of a loopback address left out: a server of the program itself gets a new port every run. */
@@ -110,60 +106,52 @@ function looseKey(text) {
   return String(text).replace(/(\s)(https?:\/\/(?:127\.\d+\.\d+\.\d+|localhost|\[::1\]|0\.0\.0\.0)):\d+/i, "$1$2:*").replace(LOOPBACK_PORT, "$1:*");
 }
 
-/**
- * What a question was asked with, from its request in wire form: the values of an SQL statement, the method,
- * address and body of an HTTP request. Null when there is nothing to tell two questions of one key apart (a file).
- */
-function sigOf(kind, request) {
+// A shape is useful for profiling, but not enough to replay a request. Never
+// spend a recording for a different question, including a real SQLite read.
+function signature(kind, request) {
+  if (kind !== "sql" && kind !== "http") return "";
   if (!request || typeof request !== "object") return null;
-  if (kind === "sql") return Array.isArray(request.params) ? JSON.stringify(request.params) : "[]";
-  if (kind === "http") return JSON.stringify([request.method === undefined ? null : request.method, request.url === undefined ? null : looseKey(request.url), request.body === undefined ? null : request.body]);
-  return null;
+  if (kind === "sql") {
+    if (typeof request.sql !== "string") return null;
+    return JSON.stringify([request.sql, request.params ?? []]);
+  }
+  if (typeof request.method !== "string" || typeof request.url !== "string" ||
+      !/^[a-f0-9]{64}$/.test(request.bodySha256)) return null;
+  return JSON.stringify([request.method, looseKey(request.url), request.bodySha256]);
 }
 
-/**
- * The next unused recorded answer for a question (not the next one in the list: a call may ask in another order
- * than the one recorded). It is marked used. The best answer wins: one with the same key and the same values,
- * then one with the same key but other values (the answer is given, and `inexact` says it was not recorded for
- * these values), and for an address on this machine the port does not count. `{found: false}` when there is none.
- */
 function take(ctx, kind, key, request) {
-  let want = null;
+  let want;
   try {
-    want = request === undefined ? null : sigOf(kind, enc(request));
-  } catch {
-    want = null;
-  }
-  const loose = kind === "http" ? looseKey(key) : null;
-  let best = null;
-  let bestScore = 0;
-  for (const q of ctx.replay.queue) {
-    if (q.used || q.effect.kind !== kind) continue;
-    let score;
-    if (q.effect.key === key) score = 2;
-    else if (loose !== null && looseKey(q.effect.key) === loose) score = 1;
-    else continue;
-    const recorded = sigOf(kind, q.effect.request);
-    const same = want === null || recorded === null || recorded === want;
-    const rank = score * 2 + (same ? 1 : 0);
-    if (rank > bestScore) {
-      best = { slot: q, same };
-      bestScore = rank;
-    }
-  }
-  if (!best) return { found: false };
-  try {
-    const response = wire.decode(best.slot.effect.response);
-    best.slot.used = true;
-    return { found: true, response, request: best.slot.effect.request, inexact: !best.same };
+    want = signature(kind, request === undefined ? undefined : enc(request));
   } catch {
     return { found: false };
   }
-}
-
-/** Notes that a recorded answer was given for other values than it was recorded for: the call is not judged by it (`effects_ok: false`). */
-function mismatch(ctx, kind, key) {
-  refuse(ctx, kind, `${key} (other values than recorded)`);
+  if (want === null) return { found: false };
+  const loose = kind === "http" ? looseKey(key) : null;
+  let best;
+  let inexact = false;
+  for (const q of ctx.replay.queue) {
+    if (q.used || q.effect.kind !== kind) continue;
+    if (q.effect.key !== key && (loose === null || looseKey(q.effect.key) !== loose)) continue;
+    if (signature(kind, q.effect.request) !== want) {
+      inexact = true;
+      continue;
+    }
+    if (q.effect.key === key) {
+      best = q;
+      break;
+    }
+    best ??= q;
+  }
+  if (!best) return { found: false, inexact };
+  try {
+    const response = wire.decode(best.effect.response);
+    best.used = true;
+    return { found: true, response, request: best.effect.request };
+  } catch {
+    return { found: false };
+  }
 }
 
 let reporter = null;
@@ -202,7 +190,7 @@ function takeIdle() {
 
 /** The harness's reply fields for a closed-world call. */
 function outcome(ctx) {
-  const out = { effects_ok: !ctx.refusedAny };
+  const out = { effects_ok: !ctx.refusedAny && ctx.pendingRequests === 0 };
   if (ctx.refused.length) out.refused = ctx.refused.slice(0, 5);
   if (ctx.replay.stubbed) {
     const unused = ctx.replay.queue.filter((q) => !q.used).map((q) => q.index);
@@ -250,6 +238,9 @@ function drop(_ctx, entry) {
 
 /** The complete entries of a recording, as fa_core::capture::Effect values. */
 function effectsOf(ctx) {
+  if (ctx.entries.some(e => e.kind === "http" && e.request?.bodySha256 == null)) {
+    ctx.failed = "the HTTP request body could not be verified";
+  }
   return ctx.entries
     .filter((e) => e.done && !e.dropped)
     .map((e) => ({ kind: e.kind, key: e.key, request: e.request === undefined ? null : e.request, response: e.response }));
@@ -264,9 +255,7 @@ module.exports = {
   applyEnv,
   touch,
   run,
-  has,
   take,
-  mismatch,
   setReporter,
   absorb,
   looseKey,

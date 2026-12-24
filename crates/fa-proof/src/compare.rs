@@ -78,6 +78,8 @@ pub struct Answer {
     pub raised: Option<Raised>,
     /// The arguments after the call, only when the call changed one in place.
     pub args_after: Option<Vec<Value>>,
+    /// The encoded keyword arguments after a mutation.
+    pub kwargs_after: Option<Value>,
     /// The receiver after the call, only when the call changed it.
     pub this_after: Option<Value>,
     /// False when the call reached outside for something it had no recorded answer for.
@@ -98,6 +100,7 @@ impl Default for Answer {
             result: None,
             raised: None,
             args_after: None,
+            kwargs_after: None,
             this_after: None,
             effects_ok: true,
             refused: Vec::new(),
@@ -119,6 +122,7 @@ impl Answer {
             result: reply.result.clone(),
             raised: reply.raised.clone(),
             args_after: reply.args_after.clone(),
+            kwargs_after: reply.kwargs_after.clone(),
             this_after: reply.this_after.clone(),
             effects_ok: reply.effects_ok.unwrap_or(true),
             refused: reply.refused.clone(),
@@ -1681,6 +1685,21 @@ fn compare_mutation(expected: &Answer, got: &Answer, rules: &Rules, ignore: &[Ve
                 "left as they were".into(),
                 cut(&format!("changed in place: {}", show(&Value::Array(g.clone())))),
             ));
+        }
+    }
+    match (&expected.kwargs_after, &got.kwargs_after) {
+        (None, None) => {}
+        (Some(e), Some(g)) => {
+            if let Some(d) = walker.root(e, g) {
+                return Some(moved(d, "kwargs".into()));
+            }
+        }
+        (e, g) => {
+            let state = |v: &Option<Value>| match v {
+                Some(value) => cut(&format!("changed in place: {}", show(value))),
+                None => "left as they were".into(),
+            };
+            return Some(mismatch(FailureKind::Mutation, "kwargs", state(e), state(g)));
         }
     }
     match (&expected.this_after, &got.this_after) {

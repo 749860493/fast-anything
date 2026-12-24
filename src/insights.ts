@@ -4,6 +4,7 @@ import {
   type Opportunity,
   type FocusContext,
   type Options,
+  type Rewrite,
   type SymbolRef,
 } from './model.js';
 import { symbolId, protectedSource } from './meta.js';
@@ -58,20 +59,92 @@ export function issueFor(scan: Scan, h: Hot) {
   );
 }
 
-// Stack totals overlap. A cold wrapper does not own its children's CPU time.
-// Waiting on many requests is the exception: the caller controls their order.
+// Stack totals overlap. Use only a region actually identified by the worker,
+// never a wrapper's raw inclusive time. When the self samples are dispersed
+// across many helpers the enclosing algorithm can be the best place to edit.
 function shareOf(scan: Scan, h: Hot) {
   const issue = issueFor(scan, h);
+  if (
+    issue?.kind === 'hot-compute' &&
+    h.sampled !== false &&
+    issue.share >= 0.2 &&
+    issue.share > h.share &&
+    h.total > h.self &&
+    issue.targets.length === 1 &&
+    !scan.hot.some((child) => child !== h && child.known && child.share * 2 >= issue.share)
+  )
+    return issue.share;
   return issue && waits.has(issue.kind) ? Math.max(h.share, issue.share) : h.share;
 }
-export function priorities(scan: Scan) {
-  const ranked = scan.hot.filter(
-    (h) => h.known && !/^[<(]/.test(h.symbol.name) && !protectedSource(h.symbol.file),
+// An allocation can be large even if the operation takes very little time.
+// Prefer edits that remove storage to indexes and caches that add it. This
+// ranks candidates only. A peak reduction still needs the worker's proof.
+const storageEdits = new Set([
+  'token-pass',
+  'stream-sum',
+  'split-count',
+  'split-suffix',
+  'split-prefix',
+  'split-remainder',
+  'parse-pairs',
+  'first-by-sort',
+  'group-bucket',
+  'loop-append',
+  'loop-assign',
+  'reduce-append',
+  'reduce-assign',
+  'python-range',
+  'python-append',
+  'python-split-count',
+  'python-split-edge',
+]);
+export const savesStorage = (rule?: Rewrite) => !!rule && storageEdits.has(rule.id);
+
+export function allocationBytes(scan: Scan, h: Hot) {
+  const n = factsFor(scan, h)?.allocation?.bytes;
+  return n && Number.isFinite(n) && n > 0 ? n : 0;
+}
+
+function storageCandidate(scan: Scan, h: Hot) {
+  return (
+    !!h.rewrites?.some(savesStorage) &&
+    !waits.has(issueFor(scan, h)?.kind ?? '') &&
+    (h.self > 0 || (h.calls ?? 0) > 0 || allocationBytes(scan, h) > 0)
   );
-  const measured = ranked.filter((h) => h.self > 0 || h.calls || shareOf(scan, h) > 0);
+}
+
+export function priorities(
+  scan: Scan,
+  options: Pick<Options, 'goal' | 'strategy' | 'target' | 'mode'> = {},
+) {
+  const memory =
+    options.goal === 'memory' && !options.strategy && !options.target && options.mode !== 'port';
+  // When the same address names several functions, memory samples cannot
+  // tell us which one owns the allocation. Never infer a target from it.
+  const counts = new Map<string, number>();
+  if (memory)
+    for (const h of scan.hot) {
+      const key = symbolId(h.symbol);
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+  const ranked = scan.hot.filter(
+    (h) =>
+      h.known &&
+      !/^[<(]/.test(h.symbol.name) &&
+      !protectedSource(h.symbol.file) &&
+      (!memory || counts.get(symbolId(h.symbol)) === 1),
+  );
+  const measured = ranked.filter(
+    (h) => h.self > 0 || h.calls || shareOf(scan, h) > 0 || (memory && allocationBytes(scan, h) > 0),
+  );
   return (measured.length ? measured : ranked)
-    .map((h) => ({ h, share: shareOf(scan, h) }))
-    .sort((a, b) => b.share - a.share || b.h.self - a.h.self)
+    .map((h) => ({
+      h,
+      share: shareOf(scan, h),
+      storage: Number(memory && storageCandidate(scan, h)),
+      bytes: memory ? allocationBytes(scan, h) : 0,
+    }))
+    .sort((a, b) => b.storage - a.storage || b.bytes - a.bytes || b.share - a.share || b.h.self - a.h.self)
     .map((row) => row.h);
 }
 // A runtime may inline a function into its caller: the samples then land on the caller, often the
@@ -101,6 +174,10 @@ function unplacedShare(scan: Scan) {
 export function builtIn(scan: Scan, ranked: Hot[], o: Options = {}) {
   const lead = ranked[0];
   if (!lead || o.focus || o.mode === 'port' || o.target || (o.agent && !o.bundle)) return;
+  if (o.goal === 'memory' && !o.strategy) {
+    const lean = ranked.find((h) => storageCandidate(scan, h));
+    if (lean) return lean;
+  }
   const local = ranked.find((h) => h.rewrites?.some((r) => !o.strategy || r.strategy === o.strategy));
   if (!local || o.bundle || o.strategy) return local;
   if (waits.has(issueFor(scan, lead)?.kind ?? '')) return;
@@ -219,6 +296,69 @@ const guidance: Record<string, [string, string]> = {
     'A loop alone cannot establish an N+1 problem. Check write order and missing results.',
   ],
 };
+// A fast inner call is sometimes the wrong scale for an edit. Use measured
+// caller→callee edges and resolved source sites, never the sum of stack times.
+// The denominator comes from the same profile as the self sample. An
+// uninstrumented run and a profiled run need not have the same duration.
+function operationFor(scan: Scan, h: Hot, issue: ReturnType<typeof issueFor>): Opportunity['operation'] {
+  if (
+    scan.level === 'workload' ||
+    !h.known ||
+    h.sampled === false ||
+    h.self <= 0 ||
+    h.share <= 0 ||
+    Object.values(scan.stdoutChecks ?? {}).includes(false) ||
+    (issue && issue.kind !== 'hot-compute') ||
+    protectedSource(h.symbol.file)
+  )
+    return;
+  const f = factsFor(scan, h);
+  if (!f?.callees.length || f.io.length || f.async) return;
+  const profile = h.self / h.share,
+    fraction = h.total / profile;
+  if (!Number.isFinite(fraction) || fraction < 0.25 || fraction > 1.000001 || h.total < h.self) return;
+  // A thin wrapper can contain the entire profile. Promote it only when the
+  // profiler also identified it as a dominant computation.
+  if (h.share < 0.05 && shareOf(scan, h) < 0.2) return;
+  const callee = f.callees
+    .filter(
+      (row) =>
+        Number.isFinite(row.seconds) &&
+        row.seconds > 0 &&
+        row.seconds <= h.total &&
+        symbolId(row.symbol) !== symbolId(h.runtime ?? h.symbol) &&
+        !protectedSource(row.symbol.file) &&
+        !/^[(<]/.test(row.symbol.name),
+    )
+    .sort((a, b) => b.seconds - a.seconds)[0];
+  if (!callee || callee.seconds / profile < 0.05) return;
+  const calls = f.sites.filter((s) => s.target === symbolId(callee.symbol));
+  const site = calls.length === 1 ? { line: calls[0]!.line, loopDepth: calls[0]!.loopDepth } : undefined;
+  const name = callee.symbol.name;
+  const location = site ? ' at line ' + site.line : '';
+  const nested = site && site.loopDepth >= 2;
+  const experiment = nested
+    ? 'Check which pairs can affect the result before calling ' +
+      name +
+      location +
+      '. Try skipping impossible pairs or visiting only matches.'
+    : 'Trace the work passed to ' +
+      name +
+      location +
+      '. Check for repeated passes and see whether one traversal can produce all required results.';
+  const validation = nested
+    ? 'Compare every result, including missing matches, ordering, ties, offsets and boundary cases.'
+    : 'Check order, repeated items, empty inputs and shared state. Compare the complete output and peak memory.';
+  return {
+    profileShare: Math.min(fraction, 1),
+    callee: callee.symbol,
+    calleeShare: Math.min(callee.seconds / profile, 1),
+    site,
+    experiment,
+    validation,
+  };
+}
+
 export function opportunity(scan: Scan, h: Hot): Opportunity {
   const facts = factsFor(scan, h);
   const issue = issueFor(scan, h);
@@ -227,16 +367,26 @@ export function opportunity(scan: Scan, h: Hot): Opportunity {
   const specific = issue && !['hot-compute', 'repeated-call'].includes(issue.kind) ? issue : undefined;
   const kind = specific?.kind ?? pattern?.kind ?? issue?.kind ?? 'hot-compute';
   const share = shareOf(scan, h);
+  const operation = operationFor(scan, h, issue);
   const base = h.sampled === false ? 'No CPU samples' : pct(h.share) + ' self time';
   const evidence = [base];
+  if (operation) {
+    evidence.unshift(pct(operation.profileShare) + ' of samples including callees');
+    evidence.push(pct(operation.calleeShare) + ' through ' + operation.callee.name);
+  } else if (issue?.kind === 'hot-compute' && share > h.share)
+    evidence.unshift(pct(share) + ' in this operation including the functions it calls');
   if (specific && waits.has(kind)) evidence.push(pct(issue!.share) + ' in the measured wait pattern');
   else if (pattern && !specific)
     evidence.push(pattern.kind.replaceAll('-', ' ') + ' at line ' + pattern.line);
   if (h.calls)
     evidence.push(
       label(h.calls) +
-        ' calls' +
-        (h.distinct ? ' · ~' + label(h.distinct) + ' distinct argument sets' : ''),
+        (h.calls === 1 ? ' call' : ' calls') +
+        (h.distinct
+          ? ' · ~' +
+            label(h.distinct) +
+            (h.distinct === 1 ? ' distinct argument set' : ' distinct argument sets')
+          : ''),
     );
   if (facts?.allocation) evidence.push(label(facts.allocation.bytes) + ' bytes attributed');
   const op = facts?.io[0];
@@ -262,12 +412,22 @@ export function opportunity(scan: Scan, h: Hot): Opportunity {
       ]);
   return {
     focus: h.symbol,
+    operation,
     kind,
     share,
     selfShare: h.share,
     evidence: evidence.join(' · '),
-    suggestion: !specific && rewrite ? rewrite.reason : suggestion,
-    caution,
+    suggestion:
+      !specific && rewrite
+        ? rewrite.reason
+        : operation
+          ? operation.experiment
+          : issue?.kind === 'hot-compute' && share > h.share
+            ? 'Trace the work below ' +
+              h.symbol.name +
+              '. Look for repeated passes over the same data before changing a single helper.'
+            : suggestion,
+    caution: operation && !specific && !pattern ? operation.validation : caution,
     rewrite,
   };
 }
@@ -290,7 +450,13 @@ export function focusContext(scan: Scan, focus?: string): FocusContext {
     constraints.push(
       'Quick scan. Only sampled files were mapped. Run a full scan for argument counts and wider dependencies.',
     );
-  if (scan.level !== 'replay')
+  if (scan.callReplay && symbolId(scan.callReplay.target) === symbolId(h.symbol))
+    constraints.push(
+      scan.callReplay.adapter === 'command'
+        ? 'Command replay compares stdout for each input. Check external effects with project tests.'
+        : 'Function replay checks return values and arguments after each call. Check external effects and exceptions with project tests.',
+    );
+  else if (scan.level !== 'replay')
     constraints.push(
       'Only the complete workload can be verified here. Check individual cases with project tests.',
     );
@@ -358,6 +524,14 @@ export function briefContext(scan: Scan, focus: SymbolRef) {
     c.opportunity.evidence,
     c.opportunity.suggestion,
     c.opportunity.caution,
+    ...(c.opportunity.operation
+      ? [
+          'Use the measured call path to choose the scale of this edit. The percentages overlap and do not predict savings.',
+          ...[c.opportunity.operation.experiment, c.opportunity.operation.validation].filter(
+            (note) => note !== c.opportunity.suggestion && note !== c.opportunity.caution,
+          ),
+        ]
+      : []),
     ...(list('callers') ? ['Sampled callers · ' + list('callers')] : []),
     ...(list('callees') ? ['Sampled callees · ' + list('callees')] : []),
     ...(deps ? ['Resolved source calls · ' + deps] : []),

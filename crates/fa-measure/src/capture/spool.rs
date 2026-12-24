@@ -89,7 +89,7 @@ pub(super) fn index(path: &Path, rows: &mut Vec<Record>) -> Result<()> {
             id: String::new(),
             key: case.usable().then(|| case.input_hash()),
             raised: case.raised.is_some(),
-            mutates: case.args_after.is_some() || case.this_after.is_some(),
+            mutates: case.args_after.is_some() || case.kwargs_after.is_some() || case.this_after.is_some(),
             effects: case.has_effects(),
             origin: case.origin,
             target: case.target,

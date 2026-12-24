@@ -124,6 +124,25 @@ fn printing_and_logging_in_a_loop_are_io_in_a_loop() {
 }
 
 #[test]
+fn a_print_right_before_leaving_the_function_is_not_io_in_a_loop() {
+    let f = py(
+        "def f(items):\n    total = 0\n    for x in items:\n        if x < 0:\n            print('negative', x)\n            raise ValueError('negative')\n        total += x\n    return total\n",
+    );
+    assert!(!has_smell(&f, "f", IoInLoop), "print then raise");
+    let g = py(
+        "import logging\n\ndef g(items):\n    for x in items:\n        if x < 0:\n            logging.error('negative')  # give up\n            return -1\n    return 0\n",
+    );
+    assert!(!has_smell(&g, "g", IoInLoop), "logging then return");
+    // Near misses: the print still runs once per item.
+    let h = py("def h(items):\n    for x in items:\n        if x < 0:\n            print('negative', x)\n            continue\n");
+    assert!(has_smell(&h, "h", IoInLoop), "continue keeps the loop going");
+    let k = py(
+        "def k(items):\n    for x in items:\n        try:\n            if x < 0:\n                print('negative', x)\n                raise ValueError('negative')\n        except ValueError:\n            continue\n",
+    );
+    assert!(has_smell(&k, "k", IoInLoop), "a handler inside the loop catches the raise");
+}
+
+#[test]
 fn io_in_a_loop() {
     let f = py(
         "import requests\n\ndef f(urls):\n    out = []\n    for u in urls:\n        out.append(requests.get(u))\n    return out\n",

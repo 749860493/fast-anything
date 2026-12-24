@@ -3,11 +3,20 @@ import { open } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
 const block = 256 * 1024;
-const batch = 12;
+const batch = 32;
+const batchBytes = 3 * 1024 * 1024;
 const newline = Buffer.from('\n');
-type File = { full: string; path: string; size: number };
+type File = { full: string; path: string; size: number; executable: boolean };
 const header = (file: File) =>
-  Buffer.from('M 100644 inline ' + JSON.stringify(file.path) + '\ndata ' + file.size + '\n');
+  Buffer.from(
+    'M ' +
+      (file.executable ? '100755' : '100644') +
+      ' inline ' +
+      JSON.stringify(file.path) +
+      '\ndata ' +
+      file.size +
+      '\n',
+  );
 const changed = () => new Error('Source changed during snapshot. Retry the scan.');
 
 // Keep at most one small group of files in memory. An extra byte catches a
@@ -17,11 +26,13 @@ async function small(file: File) {
   try {
     const input = Buffer.allocUnsafe(file.size + 1);
     let at = 0;
-    while (at <= file.size) {
+    // The requested length already extends past the expected end, even
+    // for an empty source. Retry partial reads without an extra EOF read.
+    do {
       const { bytesRead } = await fd.read(input, at, input.length - at, null);
       if (!bytesRead) break;
       at += bytesRead;
-    }
+    } while (at < file.size);
     if (at !== file.size) throw changed();
     input[at] = 10;
     return [header(file), input];
@@ -49,6 +60,8 @@ export async function* packedSnapshot(
   root: string,
   source: string,
   progress: (message: string) => void,
+  included: string[] = [],
+  executable: ReadonlySet<string> = new Set(),
 ): AsyncGenerator<Buffer> {
   const inventory = [...new Set(source.split('\0').filter(Boolean))];
   const parents = new Set([root]);
@@ -56,7 +69,7 @@ export async function* packedSnapshot(
     if (parents.has(dir)) return true;
     if (dir === dirname(dir) || !checkParent(dirname(dir))) return false;
     const stat = lstatSync(dir, { throwIfNoEntry: false });
-    if (!stat) return false;
+    if (!stat || stat.isFile()) return false;
     if (!stat.isDirectory() || stat.isSymbolicLink() || existsSync(join(dir, '.git')))
       throw new Error('Linked sources or submodules require a narrower project root. ' + dir);
     parents.add(dir);
@@ -67,10 +80,11 @@ export async function* packedSnapshot(
       Math.floor(Date.now() / 1000) +
       ' +0000\ndata 9\nSnapshot\n\n',
   );
-  let included = 0;
   let scanned = 0;
   const pending: File[] = [];
+  let bytes = 0;
   async function flush() {
+    bytes = 0;
     // All reads start together, and Promise.all preserves Git's original order.
     return Buffer.concat((await Promise.all(pending.splice(0).map(small))).flat());
   }
@@ -88,18 +102,22 @@ export async function* packedSnapshot(
     if (!stat) continue;
     if (stat.isSymbolicLink() || !stat.isFile())
       throw new Error('Linked sources or submodules require a narrower project root. ' + path);
-    const file = { full, path, size: stat.size };
+    const file = { full, path, size: stat.size, executable: executable.has(path) };
     if (file.size > block) {
       if (pending.length) yield await flush();
       yield* large(file);
     } else {
+      if (bytes + file.size > batchBytes) yield await flush();
       pending.push(file);
+      bytes += file.size;
       if (pending.length === batch) yield await flush();
     }
-    included++;
+    // Keep only accepted paths. The original Git inventory can include deleted
+    // files and duplicate stages; neither should influence workspace discovery.
+    included.push(path);
   }
   if (pending.length) yield await flush();
-  if (!included) throw new Error('No source files found in ' + root);
+  if (!included.length) throw new Error('No source files found in ' + root);
   progress('Saving the working tree');
   yield Buffer.from('\ndone\n');
 }

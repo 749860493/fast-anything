@@ -1,0 +1,4 @@
+[proof]
+runs = 7
+fuzz = 8
+planted_bugs = 2

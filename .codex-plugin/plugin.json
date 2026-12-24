@@ -1,7 +1,7 @@
 {
   "name": "fast-anything",
-  "version": "3.5.0",
-  "description": "Find measured hotspots, compare in-language fixes with candidate ports, and verify a reviewable patch.",
+  "version": "4.0.1",
+  "description": "Profile real workloads, check for memory leaks, reduce CPU or GPU costs and verify changes in private copies.",
   "author": {
     "name": "EL4CTEO"
   },
@@ -17,7 +17,7 @@
   "mcpServers": "./.mcp.json",
   "interface": {
     "displayName": "Fast Anything",
-    "shortDescription": "Profile a workload and verify a faster implementation",
+    "shortDescription": "Check speed, memory and resource savings",
     "category": "Coding",
     "developerName": "EL4CTEO",
     "defaultPrompt": [

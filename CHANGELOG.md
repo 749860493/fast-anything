@@ -1,5 +1,25 @@
 # Changelog
 
+## 4.0.1
+
+Fast Anything 4 is free and open source. Run `fast-anything` to open the guided terminal or `fast-anything demo memory` to try it on an included example.
+
+- Profile CPU time, memory, I/O and GPU counters where supported. Check for memory growth and compare build sizes.
+- Run a saved check plan, investigate a regression across commits or compare two local revisions with `fast-anything pr`.
+- Review measurements in the offline studio and inspect patches before applying them.
+- Keep the Windows executable lookup and snapshot protections from 3.5.0.
+
+### Fixes
+
+- Remove the project copy a failed scan left in the session store.
+- Report a `timeout` too long to represent as an error instead of stopping the worker.
+- Let `doctor` and `languages` run when the saved data sits inside the current folder.
+- Suggest a whole-run scan or another function when no call of the chosen function could be recorded, instead of "Retry".
+- Suggest an `undo` that `fast_undo` accepts after an interrupted apply.
+- Name the typed command's own help after a wrong option, and say plainly when a session id is unknown.
+- Stop flagging a log line right before `return` or `throw` as I/O in a loop (JavaScript, TypeScript and Python).
+- Run the batch example where Windows hides the current folder from `cmd.exe`, and point `fast-anything-llvm.cmd` at `target\toolchains`.
+
 ## 3.5.0
 
 ### Security

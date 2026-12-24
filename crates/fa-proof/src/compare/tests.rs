@@ -1083,6 +1083,19 @@ fn a_reference_to_a_value_that_is_nowhere_in_the_data_is_not_the_same_as_any_oth
 }
 
 #[test]
+fn keyword_mutations_are_visible_even_when_return_values_match() {
+    let same = returned(json!(2));
+    let sorted = Answer { kwargs_after: Some(json!({"rows":[1,2]})), ..same.clone() };
+    let other = Answer { kwargs_after: Some(json!({"rows":[2,1]})), ..same.clone() };
+    for (a, b) in [(&same, &sorted), (&sorted, &same), (&sorted, &other)] {
+        let diff = must(compare(a, b, &exact()));
+        assert_eq!(diff.kind, FailureKind::Mutation);
+        assert!(diff.path.starts_with("kwargs"));
+    }
+    assert_eq!(compare(&sorted, &sorted, &exact()), None);
+}
+
+#[test]
 fn recorded_writes_the_candidate_no_longer_makes_are_found_when_the_referee_says_they_are_writes() {
     let original = Answer { effects_unused: vec![4], ..returned(json!(1)) };
     let candidate = Answer { effects_unused: vec![1, 2, 4], ..returned(json!(1)) };

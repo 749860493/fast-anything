@@ -1,5 +1,6 @@
 import type { Timing } from './model.js';
 import { timingThreshold } from './meta.js';
+import { targetMetric } from './measurements.js';
 
 export const distributionStyle = `
 .timing{--plot:#e7e5df;--result:var(--orange)}
@@ -70,7 +71,8 @@ export function distribution(t: Timing, verified: boolean) {
       return `<span class="${style}">${title}</span><div class="strip ${style}" role="img" aria-label="${label}">${dots}<b style="--x:${x(middle).toFixed(3)}%"></b></div><strong class="${style}">${ms(middle)}</strong>`;
     })
     .join('');
-  const gate = timingThreshold(t);
+  const cost = targetMetric(t);
+  const gate = cost ? undefined : timingThreshold(t);
   const evidence = gate
     ? `<div class="gate">
  <div><small>95% speedup interval</small><strong>${ratio(t.low)} – ${ratio(t.high)}</strong></div>
@@ -79,7 +81,9 @@ export function distribution(t: Timing, verified: boolean) {
  <div><small>Minimum saving</small><strong>${pct(t.minGain)}</strong></div>
  </div>`
     : '';
-  let note = '';
+  let note = cost
+    ? `<p class="conclusion">95% elapsed speed ratio ${ratio(t.low)} – ${ratio(t.high)}. The slowdown limit is ${pct(t.maxSlowdown ?? 0.05)}. The selected resource must also improve beyond control noise and the minimum saving of ${pct(t.minGain)}.</p>`
+    : '';
   if (gate) {
     const above = t.low > gate.ratio;
     note = `<p class="conclusion">The lower bound of <strong>${ratio(t.low)}</strong> ${above ? 'cleared' : 'did not clear'} the ${gate.basis} threshold.${above && !verified ? ' Timing alone cannot qualify a patch.' : ''}</p>`;

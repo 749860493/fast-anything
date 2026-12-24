@@ -42,7 +42,7 @@ const vue = flags.project === 'vue';
 const scope = vue ? '__tests__/**/*.spec.ts' : 'src/v4/classic/tests/**/*.test.ts';
 const task = json(join(dir, 'revisions.json')).find((t) => t.id === flags.project);
 const { root, driver } = stage(lab, task);
-const state = join(resolve(flags.home), 'v3', hash(root).slice(0, 16), flags.session);
+const state = join(resolve(flags.home), 'v4', hash(root).slice(0, 16), flags.session);
 const session = json(join(state, 'session.json'));
 assert.equal(session.root, root);
 assert.equal(hash(readFileSync(join(state, 'base', 'fa-workload.mjs'))), driver);

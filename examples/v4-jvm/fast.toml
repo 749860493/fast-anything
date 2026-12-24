@@ -1,0 +1,6 @@
+[[workload]]
+name = "stock"
+run = ["java", "-cp", ".", "StockDriver"]
+
+[checks]
+build = ["node", "build.mjs"]

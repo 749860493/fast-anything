@@ -24,6 +24,9 @@ fn split_unit(text: &str) -> Result<(f64, String), String> {
     Ok((number, t[at..].trim().to_ascii_lowercase()))
 }
 
+/// The longest time a setting can name. A longer one cannot become a `Duration` (or be waited for).
+const LONGEST: f64 = 10.0 * 365.0 * 86_400.0;
+
 /// A length of time, in seconds.
 #[derive(Debug, Clone, Copy, PartialEq, PartialOrd, Default, Deserialize)]
 #[serde(try_from = "Raw")]
@@ -43,19 +46,14 @@ impl Seconds {
         if n < 0.0 || !n.is_finite() {
             return Err(format!("`{text}` must be a positive length of time"));
         }
-        // The written number can be finite while the scaled length is not (or is longer
-        // than a `Duration` can hold, which `duration()` would panic on).
-        let seconds = n * scale;
-        if std::time::Duration::try_from_secs_f64(seconds).is_err() {
-            return Err(format!("`{text}` is too large a length of time"));
+        if n * scale > LONGEST {
+            return Err(format!("`{text}` is too long a time (the limit is 10 years)"));
         }
-        Ok(Seconds(seconds))
+        Ok(Seconds(n * scale))
     }
 
     pub fn duration(self) -> std::time::Duration {
-        // Saturate rather than panic on a directly built value that is infinite or
-        // longer than a `Duration` can hold; a negative or NaN length is no time at all.
-        std::time::Duration::try_from_secs_f64(self.0.max(0.0)).unwrap_or(std::time::Duration::MAX)
+        std::time::Duration::try_from_secs_f64(self.0.max(0.0)).unwrap_or(std::time::Duration::from_secs_f64(LONGEST))
     }
 
     /// `850µs`, `42ms`, `1.25s`, `3m 05s`, `1h 02m`: three significant digits, never more.
@@ -90,7 +88,8 @@ impl TryFrom<Raw> for Seconds {
     type Error = String;
     fn try_from(raw: Raw) -> Result<Self, String> {
         match raw {
-            Raw::Num(n) if n >= 0.0 && std::time::Duration::try_from_secs_f64(n).is_ok() => Ok(Seconds(n)),
+            Raw::Num(n) if n >= 0.0 && n.is_finite() && n <= LONGEST => Ok(Seconds(n)),
+            Raw::Num(n) if n.is_finite() && n > LONGEST => Err(format!("{n} seconds is too long a time (the limit is 10 years)")),
             Raw::Num(n) => Err(format!("{n} isn't a length of time")),
             Raw::Text(t) => Seconds::parse(&t),
         }
@@ -252,6 +251,20 @@ mod tests {
     }
 
     #[test]
+    fn a_time_too_long_to_wait_for_is_refused_not_a_panic() {
+        // 3.6e23 seconds does not fit a Duration: from_secs_f64 used to panic on it.
+        for text in ["99999999999999999999h", "99999999999999999999", "9999999999s"] {
+            match Seconds::parse(text) {
+                Ok(s) => assert!(std::panic::catch_unwind(|| s.duration()).is_ok(), "{text}"),
+                Err(e) => assert!(e.contains("too long"), "{e}"),
+            }
+        }
+        assert!(toml::from_str::<std::collections::HashMap<String, Seconds>>("a = 1e30").is_err());
+        // A long but real timeout still works.
+        assert_eq!(Seconds::parse("24h").unwrap().duration().as_secs(), 86_400);
+    }
+
+    #[test]
     fn read_and_write_as_numbers() {
         #[derive(Deserialize, Serialize)]
         struct T {
@@ -273,8 +286,8 @@ mod tests {
         assert!(Seconds::parse("100000000000000000000s").is_err());
         assert!(ByteSize::parse("999999999999999999999GB").is_err());
         // A `Seconds` built directly still cannot make `duration()` panic.
-        assert_eq!(Seconds(f64::INFINITY).duration(), std::time::Duration::MAX);
-        assert_eq!(Seconds(1e20).duration(), std::time::Duration::MAX);
+        assert_eq!(Seconds(f64::INFINITY).duration(), std::time::Duration::from_secs_f64(LONGEST));
+        assert_eq!(Seconds(1e20).duration(), std::time::Duration::from_secs_f64(LONGEST));
     }
 
     #[test]

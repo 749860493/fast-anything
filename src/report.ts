@@ -2,8 +2,15 @@ import { join } from 'node:path';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { basename } from 'node:path';
-import { trialName, uncertainTiming } from './meta.js';
+import { trialName, uncertainTiming, replayLabel, replayTitle, sensitivity } from './meta.js';
+import { recheckLabel } from './calibration.js';
+import { rankedTradeoffs } from './optimizer.js';
+import { explainTradeoffs } from './decision.js';
+import { architecture } from './architecture.js';
+import { consistentReview, passedReview } from './checks/binding.js';
+import { limitText } from './limits.js';
 import { distribution, distributionStyle } from './report-timing.js';
+import { labels, measuredRows, memoryScope, targetMetric } from './measurements.js';
 import { opportunity, priorities, costName, outputWarnings } from './insights.js';
 import { atomic, clean } from './system.js';
 import { symbolId, type Attempt, type Session } from './model.js';
@@ -22,7 +29,7 @@ const style = `
 header,section>div:first-child,.row{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
 header{padding-bottom:22px;border-bottom:1px solid var(--line);font-size:18px;font-weight:650;letter-spacing:-.7px}b.logo{color:var(--orange);font-size:23px}
 code,.label,small,th,button,td{font:13px/1.5 ui-monospace,Consolas,monospace}
-code{overflow-wrap:anywhere}small,th,.label,p{color:var(--muted)}small,.label,th{font-size:11px;letter-spacing:1.5px;text-transform:uppercase}
+code{overflow-wrap:anywhere}small,th,.label,p{color:var(--muted)}small,.label,th{font-size:12px;letter-spacing:1px;text-transform:uppercase}
 h1{font-size:clamp(34px,6vw,78px);line-height:1.04;letter-spacing:-.065em;margin:12px 0 20px;overflow-wrap:anywhere}h2{font-weight:550;letter-spacing:-.8px;font-size:23px}
 section{margin-top:42px;border-top:1px solid var(--line);padding-top:6px}
 .hero{margin-top:52px;display:grid;grid-template-columns:2fr 1fr;gap:32px;align-items:end}
@@ -40,6 +47,7 @@ nav a:hover,nav a:focus-visible{color:var(--text);border-color:var(--orange)}
 .hero p{margin:8px 0 0}.hero .command{display:block;color:#ceccc5}
 code,td,em{font-variant-numeric:tabular-nums}.verdict{font-weight:550}
 #trials{scroll-margin:15px}.raw{word-spacing:3px;font-size:13px}.raw strong{font-family:system-ui;word-spacing:normal;color:var(--text)}
+#checks p,#selection p,#architecture p{max-width:84ch;line-height:1.6}#selection strong{font-size:18px}#checks p,#selection p{font-variant-numeric:tabular-nums}summary{overflow-wrap:anywhere}
 .result-note{color:var(--text);font-size:15px;margin-top:0}
 [hidden]{display:none!important}
 #stack{display:flex;flex-direction:column-reverse;gap:2px;min-height:42px}.level{position:relative;height:29px}.frame{position:absolute;height:29px;overflow:hidden;white-space:nowrap;padding:5px 7px;border-radius:3px;text-align:left;background:#e26036;color:#1b100b;border:none}.frame:hover,.frame:focus{filter:brightness(1.2);color:#161616}
@@ -147,9 +155,10 @@ function summary(s: Session, trial: Attempt | undefined, verified: boolean) {
             : 'Awaiting verification',
     ],
     [
-      'Call replay',
+      replayTitle(replay?.adapter ?? s.scan.callReplay?.adapter),
       replay
-        ? (replay.generated + replay.recorded).toLocaleString('en-US') + ' calls checked'
+        ? (replay.generated + replay.recorded + (replay.provided ?? 0)).toLocaleString('en-US') +
+          (replay.adapter === 'command' ? ' inputs checked' : ' calls checked')
         : trial?.result?.level === 'workload'
           ? 'Whole command only'
           : trial?.result
@@ -165,28 +174,106 @@ function summary(s: Session, trial: Attempt | undefined, verified: boolean) {
   };
 }
 
+function trialChecks(a: Attempt) {
+  const r = a.result;
+  const lines: string[] = [];
+  const counts = r?.testCounts;
+  if (counts)
+    lines.push(`Passing tests · ${counts.runner} · ${counts.before} → ${counts.after ?? 'unconfirmed'}`);
+  if (r?.suite) {
+    lines.push('Reviewed plan · ' + r.suite.path + ' · ' + r.suite.summary);
+    for (const step of r.suite.results)
+      lines.push(`${step.id} · ${step.status} · ${step.summary.split('\n')[0]}`);
+  }
+  return lines;
+}
+const htmlLines = (lines: readonly string[]) => lines.map((line) => '<p>' + esc(line) + '</p>').join('');
+
 export function report(s: Session, dir: string, winner?: string) {
-  const a = s.attempts.find((a) => a.id === winner && a.result?.status === 'keep' && a.result.timing);
-  const featured = a ?? s.attempts.at(-1);
+  const tradeoffs = rankedTradeoffs(s);
+  const decision = tradeoffs && explainTradeoffs(tradeoffs, s.attempts, s.search);
+  const structure = architecture(s.scan);
+  const experiments =
+    structure?.opportunities.map((o) => ({
+      title: o.title + ' · ' + symbolId(o.focus),
+      rows: [
+        (o.basis === 'sampled' ? 'Sampled calls' : 'Resolved source') + ' · ' + o.evidence,
+        o.experiment,
+        o.caution,
+        o.validation,
+      ],
+    })) ?? [];
+  const valid = consistentReview(s) && (!tradeoffs || tradeoffs.preferred === winner);
+  const a = valid
+    ? s.attempts.find(
+        (a) =>
+          a.id === winner &&
+          a.result?.status === 'keep' &&
+          a.result.timing &&
+          passedReview(s.reviewPlan, a),
+      )
+    : undefined;
+  const current = s.attempts.find((x) => x.id === s.currentAttempt) ?? s.attempts.at(-1);
+  const active = s.attempts.filter((x) => !s.comparison || s.comparison.includes(x.id));
+  const lead = tradeoffs?.frontier[0]?.id;
+  const featured =
+    a ??
+    active.find((x) => x.id === lead) ??
+    (current?.result ? current : (active.findLast((x) => x.result) ?? current));
+  const choiceLines = decision
+    ? [...decision.measurements, ...decision.details, ...(decision.stop ? [decision.stop] : [])]
+    : [];
+  const reviewed = s.reviewPlan
+    ? ['Plan · ' + s.reviewPlan.checks, 'SHA-256 · ' + s.reviewPlan.planHash]
+    : [];
+  const proofLines = [...reviewed, ...(featured ? trialChecks(featured) : [])];
+  if (s.reviewPlan && !featured?.result?.suite) proofLines.push('No complete plan result for this trial.');
   const measured = featured?.result?.timing;
+  const resources = measuredRows(measured);
+  const focus = targetMetric(measured);
+  const selected = resources.find((row) => row.selected);
+  const missingGoal = focus && !selected ? labels[focus] + ' unavailable for this command.' : undefined;
+  const data = focus ? measured?.resources?.[focus] : undefined;
+  const metricEvidence = focus
+    ? labels[focus] +
+      ' · ' +
+      (data?.low && data.high && data.noise != null
+        ? '95% original / candidate interval ' +
+          data.low.toFixed(2) +
+          '–' +
+          data.high.toFixed(2) +
+          '× · control noise ' +
+          pct(data.noise)
+        : 'insufficient samples') +
+      ' · maximum elapsed time increase ' +
+      pct(measured?.maxSlowdown ?? 0.05)
+    : '';
+  const scopeNote =
+    (measured?.resources?.resident ? memoryScope : 'Peak memory uses the operating system counter.') +
+    ' I/O can include pipes on Windows and counts block traffic on Linux. Graphics readings sample the directly launched process. Other changes are observations only.';
   const t = a?.result?.timing;
   const summaryView = summary(s, featured, !!a);
   const state = featured?.result?.status;
   const label = a
     ? 'Verified gain'
-    : state === 'inconclusive'
-      ? 'Inconclusive'
-      : state === 'rejected'
-        ? 'Rejected'
-        : featured
-          ? 'Prepared'
-          : 'Baseline';
+    : state === 'keep'
+      ? 'No winner'
+      : state === 'inconclusive'
+        ? 'Inconclusive'
+        : state === 'rejected'
+          ? 'Rejected'
+          : featured
+            ? 'Prepared'
+            : 'Baseline';
   const uncertain = uncertainTiming(featured?.result);
-  const note = uncertain
-    ? uncertain.promising
-      ? 'The median improved. Variation between runs leaves the gain uncertain.'
-      : 'The improvement did not clear the required margin.'
-    : featured?.result?.reason.split('\n')[0];
+  const note =
+    state === 'keep' && !a
+      ? (decision?.headline ?? 'This trial is outside the current comparison.')
+      : uncertain
+        ? uncertain.promising
+          ? 'The median improved. Variation between runs leaves the gain uncertain.'
+          : 'The improvement did not clear the required margin.'
+        : featured?.result?.reason.split('\n')[0];
   const tone = a
     ? 'badge'
     : state === 'inconclusive'
@@ -198,6 +285,21 @@ export function report(s: Session, dir: string, winner?: string) {
   const mark = readFileSync(new URL('../docs/assets/wordmark-gap.svg', import.meta.url), 'utf8').trim();
   const digest = createHash('sha256').update(chart).digest('base64');
   const before = measured?.before ?? s.scan.seconds;
+  // A time ratio cannot stand in for a missing memory, CPU or GPU comparison.
+  const headline = missingGoal
+    ? 'Unavailable'
+    : (selected?.change ?? (measured ? measured.speedup.toFixed(2) + '×' : ms(before)));
+  const caption =
+    missingGoal ??
+    (selected
+      ? selected.label + ' · ' + selected.before + ' → ' + selected.after + (a ? '' : ' · observation only')
+      : t
+        ? ms(t.before - t.after) + ' saved per run'
+        : measured
+          ? 'Measured ratio · no verified winner'
+          : featured
+            ? 'Original time · no verified winner'
+            : 'Original time · no changes tested');
   const opportunities =
     s.scan.level === 'workload'
       ? []
@@ -214,7 +316,14 @@ export function report(s: Session, dir: string, winner?: string) {
         i,
       ) => `<details${i === 0 ? ' open' : ''}><summary>${esc(o.focus.name)} &nbsp; · &nbsp; ${esc(costName(o.kind))}</summary>
     <article><code>${esc(o.focus.file)} · line ${esc(o.focus.line)}</code><div>${esc(o.evidence)}</div>
-    <p>${esc(o.suggestion)}</p><div>${esc(o.caution)}</div></article></details>`,
+    <p>${esc(o.suggestion)}</p><div>${esc(o.caution)}</div>${
+      o.operation
+        ? [o.operation.experiment, o.operation.validation, 'Sample shares overlap and cannot be added.']
+            .filter((line) => line !== o.suggestion && line !== o.caution)
+            .map((line) => '<p>' + esc(line) + '</p>')
+            .join('')
+        : ''
+    }</article></details>`,
     )
     .join('');
   const track = (title: string, value: number, ratio: number) =>
@@ -223,14 +332,14 @@ export function report(s: Session, dir: string, winner?: string) {
     .map((x) => {
       const r = x.result,
         t = r?.timing;
-      return `<tr><td>${esc(x.id)}</td><td>${esc(trialName(x))}</td><td class="verdict ${r?.status === 'keep' ? 'good' : r?.status === 'inconclusive' ? 'tentative' : r ? 'bad' : ''}">${a?.id === x.id ? 'winner' : r?.status === 'keep' ? 'verified' : esc(r?.status ?? 'prepared')}</td><td>${t ? ms(t.before) : '—'}</td><td>${t ? ms(t.after) : '—'}</td><td>${t ? t.speedup.toFixed(2) + '×' : '—'}</td><td>${t ? t.low.toFixed(2) + ' – ' + t.high.toFixed(2) : '—'}</td><td>${t ? pct(t.noise) : '—'}</td><td>${t?.memoryRatio?.toFixed(2) ?? '—'}</td></tr>`;
+      return `<tr><td>${esc(x.id)}</td><td>${esc(trialName(x))}</td><td class="verdict ${r?.status === 'keep' ? 'good' : r?.status === 'inconclusive' ? 'tentative' : r ? 'bad' : ''}">${a?.id === x.id ? 'winner' : r?.status === 'keep' ? 'passed checks' : esc(r?.status ?? 'prepared')}</td><td>${t ? ms(t.before) : '—'}</td><td>${t ? ms(t.after) : '—'}</td><td>${t ? t.speedup.toFixed(2) + '×' : '—'}</td><td>${t ? t.low.toFixed(2) + ' – ' + t.high.toFixed(2) : '—'}</td><td>${t ? pct(t.noise) : '—'}</td><td>${t?.memoryRatio?.toFixed(2) ?? '—'}</td></tr>`;
     })
     .join('');
   const details = s.attempts
     .map((x) => {
       const r = x.result,
         p = r?.replay;
-      return `<details><summary>${esc(x.id + '  /  ' + symbolId(x.focus) + '  /  ' + trialName(x))}</summary><p>${esc(uncertainTiming(r)?.message ?? r?.reason ?? 'Awaiting implementation or verification')}</p> ${r?.observed ? `<p>Standard output ${esc(r.observed.stdout)} · ${r.observed.files} output files · ${r.observed.state} state checks</p>` : ''}${p ? `<code>${p.recorded} recorded (${p.heldOut} held out) · ${p.generated} generated · ${p.skipped} skipped · ${p.caught}/${p.mutants} planted bugs caught · ${r?.writes} observed writes · ${esc(r?.checks?.join(', ') || 'no project checks configured')}</code>` : ''}${
+      return `<details><summary>${esc(x.id + '  /  ' + symbolId(x.focus) + '  /  ' + trialName(x))}</summary><p>${esc(uncertainTiming(r)?.message ?? r?.reason ?? 'Awaiting implementation or verification')}</p> ${r?.observed ? `<p>Standard output ${esc(r.observed.stdout)} · ${r.observed.files} output files · ${r.observed.state} state checks</p>` : ''}${p?.adapter ? `<code>${esc(replayLabel(p))} · ${esc(r?.checks?.join(', ') || 'no project checks configured')}</code>` : p ? `<code>${p.recorded} recorded (${p.heldOut} held out) · ${p.generated} generated · ${p.skipped} skipped · ${p.mutants ? p.caught + '/' + p.mutants + ' planted errors caught · ' : ''}${r?.writes} observed writes · ${esc(r?.checks?.join(', ') || 'no project checks configured')}</code>` : ''}${
         r?.timing
           ? Object.entries(r.timing.samples)
               .map(
@@ -240,6 +349,21 @@ export function report(s: Session, dir: string, winner?: string) {
                   '</strong> · <code>' +
                   v.map(ms).join('   ') +
                   '</code></p>',
+              )
+              .join('')
+          : ''
+      }${x.id === featured?.id ? '' : htmlLines(trialChecks(x))}${r?.timing?.recheck ? '<p>' + esc(recheckLabel(r.timing.recheck)) + '</p>' : ''}${(r?.timing?.limits?.checks ?? []).map((c) => '<p>' + esc(limitText(c)) + '</p>').join('')}${sensitivity(
+        p,
+      )
+        .map((line) => '<p class="raw">' + esc(line) + '</p>')
+        .join('')}${
+        x.id !== featured?.id
+          ? measuredRows(r?.timing)
+              .map(
+                (row) =>
+                  '<p>' +
+                  esc(row.label + ' · ' + row.before + ' → ' + row.after + ' · ' + row.change) +
+                  '</p>',
               )
               .join('')
           : ''
@@ -263,20 +387,26 @@ export function report(s: Session, dir: string, winner?: string) {
 <header>${mark}<small>Performance report  &nbsp; / &nbsp;  ${esc(s.created.slice(0, 10))}</small></header>
 <div class="hero"><div><small>${esc(title)} &nbsp; / &nbsp; ${esc(s.scan.workload === 'adhoc' ? 'Custom command' : s.scan.workload)}</small><h1>${esc(featured?.additional?.length ? 'Combined changes' : (featured?.focus.name ?? 'Profile'))}</h1><code class="command">${esc(s.scan.command)}</code></div>
 <div><small class="${tone}">${label}</small>
-<em class="${a ? '' : tone}">${measured ? measured.speedup.toFixed(2) + '×' : ms(before)}</em>
-<p>${t ? ms(t.before - t.after) + ' saved per run' : measured ? 'Measured ratio · no verified winner' : featured ? 'Original time · no verified winner' : 'Original time · no changes tested'}</p></div></div>
+<em class="${a ? '' : tone}">${esc(headline)}</em>
+<p>${esc(caption)}</p></div></div>
 ${summaryView.facts}
 ${note && !a ? `<p class="result-note">${esc(note)}</p>` : ''}
-<p>${s.scan.level === 'workload' ? 'Whole-workload evidence only. Source files are unranked. No per-call replay or write trace.' : s.scan.level === 'profile' ? 'Function profile with whole-workload verification. No per-call replay or write trace.' : 'Function replay and whole-workload verification.'}</p>
+<p>${s.scan.callReplay ? replayTitle(s.scan.callReplay.adapter) + ' available for ' + esc(symbolId(s.scan.callReplay.target)) + '. Each trial lists the checks it passed. No write trace.' : s.scan.level === 'workload' ? 'Whole-workload evidence only. Source files are unranked. No per-call replay or write trace.' : s.scan.level === 'profile' ? 'Function profile with whole-workload verification. No per-call replay or write trace.' : 'Function replay and whole-workload verification.'}</p>
 ${outputWarnings(s.scan)
   .map((w) => '<p><strong>' + esc(w) + '</strong></p>')
   .join('')}
 <nav aria-label="Report sections"><a href="#runtime">Runtime</a>
+${resources.length ? '<a href="#resources">Resources</a>' : ''}
 ${summaryView.change ? '<a href="#change">Change</a>' : ''}
 ${s.attempts.length ? '<a href="#trials">Trial details</a>' : ''}
 ${analysis ? '<a href="#opportunities">Where to look</a>' : ''}
 ${s.scan.flame.length ? '<a href="#flames">Flame graph</a>' : ''}
+${decision ? '<a href="#selection">Selected goals</a>' : ''}
+${proofLines.length ? '<a href="#checks">Checks</a>' : ''}
+${structure ? '<a href="#architecture">Architecture</a>' : ''}
 <a href="#sources">${s.scan.level === 'workload' ? 'Source files' : 'Self time'}</a></nav>
+${decision ? `<section id="selection"><h2>Selected goals</h2><strong>${esc(decision.headline)}</strong>${htmlLines(choiceLines)}${decision.method ? '<details><summary>How the ranking works</summary><p>' + esc(decision.method) + '</p></details>' : ''}</section>` : ''}
+${proofLines.length ? `<section id="checks"><h2>Checks${featured ? ' · ' + esc(featured.id) : ''}</h2>${htmlLines(proofLines)}</section>` : ''}
 <div id="runtime">
 ${
   measured
@@ -286,10 +416,19 @@ ${track('Original', before, 1)}
 <p>Baseline timing excludes profiler runs.</p></section>`
 }
 </div>
+${
+  resources.length
+    ? `<section id="resources"><div><h2>Resource use</h2><small>${esc(featured?.id)} · medians</small></div>
+<div class="scroll"><table><thead><tr><th>Measurement</th><th>Before</th><th>After</th><th>Difference</th></tr></thead>
+<tbody>${resources.map((r) => `<tr><td>${esc(r.label)}${r.selected ? ' · goal' : ''}</td><td>${esc(r.before)}</td><td>${esc(r.after)}</td><td class="${r.selected && a ? 'good' : ''}">${esc(r.change)}</td></tr>`).join('')}</tbody></table></div>
+${metricEvidence ? '<p>' + esc(metricEvidence) + '</p>' : ''}<p>${esc(scopeNote)}</p></section>`
+    : ''
+}
 ${summaryView.change}
+${structure ? `<section id="architecture"><h2>Architecture experiments</h2><p>${esc(structure.notes[0])}</p>${experiments.map((e) => '<details><summary>' + esc(e.title) + '</summary>' + htmlLines(e.rows) + '</details>').join('')}${htmlLines(structure.notes.slice(1))}</section>` : ''}
 ${analysis ? `<section id="opportunities"><h2>Where to look</h2><p>These observations describe the original code.</p>${scope ? '<p>' + esc(scope) + '</p>' : ''}${analysis}</section>` : ''}
 <section id="trials" ${s.attempts.length ? '' : 'hidden'}><div><h2><small class="num">02</small>Trials</h2><small>${s.attempts.length} ${s.attempts.length === 1 ? 'candidate' : 'candidates'}</small></div>
-<div class="scroll"><table><thead><tr>${['ID', 'Strategy', 'Verdict', 'Before', 'After', 'Speed', '95% interval', 'Noise', 'RSS ×'].map((k) => '<th>' + k + '</th>').join('')}</tr></thead><tbody>${rows}</tbody></table></div>${details}</section>
+<div class="scroll"><table><thead><tr>${['ID', 'Strategy', 'Verdict', 'Before', 'After', 'Speed', '95% interval', 'Noise', 'Memory ×'].map((k) => '<th>' + k + '</th>').join('')}</tr></thead><tbody>${rows}</tbody></table></div>${details}</section>
 <section id="flames" ${s.scan.flame.length ? '' : 'hidden'}><div><h2><small class="num">${s.attempts.length ? '03' : '02'}</small>Flame graph</h2><div><button id="up">Up</button> <button id="reset">Reset</button></div></div><p>Click a frame to zoom into its callees. Width shows its share of the displayed samples.</p>
 <div id="stack"></div><p id="detail"></p></section>
 <section id="sources"><div><h2><small class="num">0${2 + Number(!!s.attempts.length) + Number(!!s.scan.flame.length)}</small>${s.scan.level === 'workload' ? 'Source candidates' : 'Self time'}</h2><small>${s.scan.level === 'workload' ? 'No attribution' : 'Profiled run'}</small></div>
@@ -314,6 +453,15 @@ ${s.scan.hot
         winner: a?.id,
         featured: featured?.id,
         level: s.scan.level,
+        callReplay: s.scan.callReplay,
+        phases: s.scan.phases,
+        index: s.scan.index,
+        search: s.search,
+        currentAttempt: s.currentAttempt,
+        reviewPlan: s.reviewPlan,
+        tradeoffs,
+        decision,
+        architecture: structure,
         workload: s.scan.command,
         sources: s.scan.hot.slice(0, 12),
         quick: !!s.scan.quick,
@@ -367,13 +515,66 @@ ${s.scan.hot
             '',
           ]
         : []),
-      s.scan.level === 'workload' || s.scan.level === 'profile'
-        ? 'Whole-workload verification. No per-call replay or write trace.'
-        : 'Function replay and whole-workload verification.',
+      s.scan.callReplay
+        ? replayTitle(s.scan.callReplay.adapter) +
+          ' available for ' +
+          md(symbolId(s.scan.callReplay.target)) +
+          '. No write trace.'
+        : s.scan.level === 'workload' || s.scan.level === 'profile'
+          ? 'Whole-workload verification. No per-call replay or write trace.'
+          : 'Function replay and whole-workload verification.',
       '',
       t
         ? '**' + t.speedup.toFixed(2) + '×**  ' + ms(t.before) + ' → ' + ms(t.after) + '  ·  ' + winner
         : 'No verified winner.',
+      ...(decision
+        ? [
+            '',
+            '## Selected goals',
+            '',
+            md(decision.headline),
+            '',
+            ...choiceLines.map((line) => '- ' + md(line)),
+            ...(decision.method ? ['', md(decision.method)] : []),
+          ]
+        : []),
+      ...(proofLines.length
+        ? [
+            '',
+            '## Checks' + (featured ? ' · ' + md(featured.id) : ''),
+            '',
+            ...proofLines.map((line) => '- ' + md(line)),
+          ]
+        : []),
+      ...(missingGoal ? ['', missingGoal] : []),
+      '',
+      ...(resources.length
+        ? [
+            '## Resource use · ' + featured?.id,
+            '',
+            '| Measurement | Before | After | Difference |',
+            '|---|---:|---:|---:|',
+            ...resources.map(
+              (r) =>
+                '| ' +
+                r.label +
+                (r.selected ? ' · goal' : '') +
+                ' | ' +
+                r.before +
+                ' | ' +
+                r.after +
+                ' | ' +
+                r.change +
+                ' |',
+            ),
+            '',
+            metricEvidence,
+            '',
+            scopeNote,
+            '',
+          ]
+        : []),
+      '## Trials',
       '',
       '| Trial | Strategy | Status | Evidence |',
       '|---|---|---|---|',
@@ -389,8 +590,9 @@ ${s.scan.hot
           (x.result?.status ?? 'prepared') +
           ' | ' +
           (p && t
-            ? p.recorded +
-              ' recorded, ' +
+            ? (p.provided ?? 0) +
+              p.recorded +
+              (p.provided ? ' provided, ' : ' recorded, ') +
               p.generated +
               ' generated, ' +
               t.speedup.toFixed(2) +
@@ -403,11 +605,35 @@ ${s.scan.hot
             : t
               ? 'Whole workload · ' + t.speedup.toFixed(2) + '× · ' + md(x.result?.reason ?? '')
               : md(x.result?.reason ?? 'Pending')) +
+          (p?.mutants ? ' · ' + p.caught + '/' + p.mutants + ' planted errors caught' : '') +
           (uncertainTiming(x.result) ? ' · ' + md(uncertainTiming(x.result)!.message) : '') +
           ' |'
         );
       }),
       '',
+      ...s.attempts.flatMap((x) => {
+        const lines = sensitivity(x.result?.replay);
+        if (x.id !== featured?.id) lines.push(...trialChecks(x));
+        if (x.result?.timing?.recheck) lines.push(recheckLabel(x.result.timing.recheck));
+        for (const c of x.result?.timing?.limits?.checks ?? []) lines.push(limitText(c));
+        return lines.length
+          ? ['### Sensitivity checks for ' + md(x.id), '', ...lines.map((line) => '- ' + md(line)), '']
+          : [];
+      }),
+      ...(structure
+        ? [
+            '## Architecture experiments',
+            '',
+            ...structure.notes.map(md),
+            '',
+            ...experiments.flatMap((e) => [
+              '### ' + md(e.title),
+              '',
+              ...e.rows.map((line) => '- ' + md(line)),
+              '',
+            ]),
+          ]
+        : []),
       ...(opportunities.length
         ? [
             '## Where to look',

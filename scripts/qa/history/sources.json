@@ -1,0 +1,202 @@
+[
+  {
+    "id": "zod-lazy",
+    "driver": "zod",
+    "repo": "colinhacks/zod",
+    "pr": 6519,
+    "before": {
+      "sha": "07c43e2a08f67082bd35c158d528d571a36094e0",
+      "files": {
+        "zod-lazy-before.tar.gz": {
+          "path": "archive",
+          "sha256": "a46c26b500425bea9be028eb2b4591cca79a6dbdee2c35fa0ad26ced021fd7a2"
+        }
+      }
+    },
+    "after": {
+      "sha": "bec73bea5a8ed19daec15655598fe5501bb797e7",
+      "files": {
+        "zod-lazy-after.tar.gz": {
+          "path": "archive",
+          "sha256": "574ec26854089f76519f97fb0781829cf286bdc321ec3aad99fa90302d32c122"
+        }
+      }
+    }
+  },
+  {
+    "id": "zod-release",
+    "driver": "zod",
+    "repo": "colinhacks/zod",
+    "pr": 6543,
+    "before": {
+      "sha": "90269c601aae25499ee87e78a07508564825867f",
+      "files": {
+        "zod-release-before.tar.gz": {
+          "path": "archive",
+          "sha256": "093540d323a330ce4bf45b1bd7c38b6a85ef9a71d895f8524964049de10890b9"
+        }
+      }
+    },
+    "after": {
+      "sha": "4d7308828b1a56768741d7cfd6cf476eaead45af",
+      "files": {
+        "zod-release-after.tar.gz": {
+          "path": "archive",
+          "sha256": "ddf322f0b63cece9e920da166287716d2d5eff475694c4d3c80d2b438cf4cac0"
+        }
+      }
+    }
+  },
+  {
+    "id": "cache-origin",
+    "driver": "next",
+    "repo": "vercel/next.js",
+    "pr": 68743,
+    "before": {
+      "sha": "b1e19ecc2b375cfa27fbdd213b7d5847f570823e",
+      "files": {
+        "cache-origin-before.ts": {
+          "path": "packages/next/src/build/webpack/plugins/nextjs-require-cache-hot-reloader.ts",
+          "sha256": "f6b22750fa4faac8464ce088c4423679f0603fd403d264d218031156b56a7af6"
+        }
+      }
+    },
+    "after": {
+      "sha": "4595c5de8858e57c2bb1ebf5158b1d607242c297",
+      "files": {
+        "cache-origin-after.ts": {
+          "path": "packages/next/src/server/dev/require-cache.ts",
+          "sha256": "6685239b0ad6b09ff6beff21d2c760ff31ae9d1d22fad4f6e71be414e98c2ef9"
+        }
+      }
+    }
+  },
+  {
+    "id": "cache-batch",
+    "driver": "next",
+    "repo": "vercel/next.js",
+    "pr": 90625,
+    "before": {
+      "sha": "dc57cde3014eb763818dd87baadf532f63af355e",
+      "files": {
+        "cache-batch-before.ts": {
+          "path": "packages/next/src/server/dev/require-cache.ts",
+          "sha256": "c52fd6b597986952fde007dd9bc22e0878d3323d8c66ebe1128b8e190d415c53"
+        }
+      }
+    },
+    "after": {
+      "sha": "3beb4665730f2895d9534b089c240b873dc6c3f2",
+      "files": {
+        "cache-batch-after.ts": {
+          "path": "packages/next/src/server/dev/require-cache.ts",
+          "sha256": "ab4452ebcea6039be1120398e2cead372b3a16f810a5792015b15ac43fa68752"
+        }
+      }
+    }
+  },
+  {
+    "id": "debug-440",
+    "driver": "debug",
+    "repo": "debug-js/debug",
+    "pr": 440,
+    "before": {
+      "sha": "9e227d3791c84e6489a382ef00b9d8cf87027ad9",
+      "files": {
+        "debug-440-before.js": {
+          "path": "src/debug.js",
+          "sha256": "43e3ed481a76af34ee3751be765ad45edb30a8af3add6e56011b1a2fe1138024"
+        },
+        "debug-440-before-node.js": {
+          "path": "src/node.js",
+          "sha256": "7c9cd955222cb3ceb90467f1eae27a22e250ff09bf79ecc2397c8fa41483fa21"
+        },
+        "ms-0.7.3.tgz": {
+          "path": "npm",
+          "sha256": "b198dc696b23bd67661abc284ee85888d5898fa13d73850db6ecd6f467a8cc7f"
+        }
+      }
+    },
+    "after": {
+      "sha": "ae88bce465d556cfe441934998594dae33c58182",
+      "files": {
+        "debug-440-after.js": {
+          "path": "src/debug.js",
+          "sha256": "caed133491d61f286c910c29d994737842497257bdbcd19e71ceb86e196bb604"
+        },
+        "debug-440-after-node.js": {
+          "path": "src/node.js",
+          "sha256": "7c9cd955222cb3ceb90467f1eae27a22e250ff09bf79ecc2397c8fa41483fa21"
+        },
+        "ms-0.7.3.tgz": {
+          "path": "npm",
+          "sha256": "b198dc696b23bd67661abc284ee85888d5898fa13d73850db6ecd6f467a8cc7f"
+        }
+      }
+    }
+  },
+  {
+    "id": "debug-740",
+    "driver": "debug",
+    "repo": "debug-js/debug",
+    "pr": 740,
+    "before": {
+      "sha": "27152cad248df54217a14c072e7be1cd16da5f6d",
+      "files": {
+        "debug-740-before.js": {
+          "path": "src/common.js",
+          "sha256": "ed7d0ab9a7adb31ee2921b8a289efd7febd07b4189d55f2976f52a210969224d"
+        },
+        "debug-740-before-node.js": {
+          "path": "src/node.js",
+          "sha256": "325ef853b9b77da990ee685a6cf915a03c8db652eb863e777f273654bd5e56d5"
+        },
+        "ms-2.1.2.tgz": {
+          "path": "npm",
+          "sha256": "1157a6e30d3ffe1b9fcaf3a39caf159f8dc981199a3380c78ddd89f73bcefb48"
+        }
+      }
+    },
+    "after": {
+      "sha": "e2d3bc9e428bdd45adb8d6e7f8ab543bee54d9a6",
+      "files": {
+        "debug-740-after.js": {
+          "path": "src/common.js",
+          "sha256": "ae6855e9f5ef6687aa8f76e69dd1854f1b99985146434daff310150083cfde02"
+        },
+        "debug-740-after-node.js": {
+          "path": "src/node.js",
+          "sha256": "130147fb120524fa54baf18da783ae95c32c8cea0b84b528baeb2207706c7eab"
+        },
+        "ms-2.1.2.tgz": {
+          "path": "npm",
+          "sha256": "1157a6e30d3ffe1b9fcaf3a39caf159f8dc981199a3380c78ddd89f73bcefb48"
+        }
+      }
+    }
+  },
+  {
+    "id": "vscode",
+    "driver": "vscode",
+    "repo": "microsoft/vscode",
+    "pr": 339459,
+    "before": {
+      "sha": "bb42e51de924404d1562cdfab8794778cfdae158",
+      "files": {
+        "vscode-before.ts": {
+          "path": "src/vs/workbench/contrib/notebook/common/notebookCommon.ts",
+          "sha256": "9ea38751a2b42e025c1759b4c0a2b0db14b946f61424e699fa552535534a361e"
+        }
+      }
+    },
+    "after": {
+      "sha": "fb42911882f3dcd0abfb6a19955493dd8e0f8a73",
+      "files": {
+        "vscode-after.ts": {
+          "path": "src/vs/workbench/contrib/notebook/common/notebookCommon.ts",
+          "sha256": "105d0b5a9af3ffc10db19752ebf32c188018d499a858a36427daef7e625c0afc"
+        }
+      }
+    }
+  }
+]

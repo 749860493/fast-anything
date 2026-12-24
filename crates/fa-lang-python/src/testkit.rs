@@ -55,8 +55,7 @@ impl Project {
     }
 
     /// A folder that stands in for the system temp folder of the processes a test starts (it is passed as
-    /// `TMP`, `TEMP` and `TMPDIR`). The project itself lives in the real temp folder, so without this its
-    /// files would count as scratch space and nothing in it would be refused or listed.
+    /// `TMP`, `TEMP` and `TMPDIR`). It is outside the project so test scratch files are isolated.
     pub fn private_temp(&self) -> PathBuf {
         let temp = self.dir.path().join("private temp é");
         fs::create_dir_all(&temp).unwrap();
@@ -281,7 +280,12 @@ fn make_tools_venv() -> Option<PathBuf> {
     let venv = std::env::temp_dir().join(format!("fa-lang-python-tools-venv-{version}"));
     let py = venv_python(&venv);
     let works = |py: &Path| {
-        Command::new(py).args(["-c", "import pytest, numpy, pydantic"]).output().is_ok_and(|o| o.status.success())
+        // An interrupted install can leave importable namespace packages
+        // with no implementation. Check the APIs used by the wire tests.
+        Command::new(py)
+            .args(["-c", "from pytest import main; from numpy import ndarray; from pydantic import BaseModel"])
+            .output()
+            .is_ok_and(|o| o.status.success())
     };
     if py.is_file() && works(&py) {
         return Some(venv);

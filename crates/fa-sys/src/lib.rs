@@ -11,7 +11,9 @@
 
 pub mod fs;
 pub mod git;
+pub mod gpu;
 pub mod proc;
+pub mod resident;
 
 mod glob;
 #[cfg(windows)]

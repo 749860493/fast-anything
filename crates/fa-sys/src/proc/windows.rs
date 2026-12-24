@@ -1,27 +1,25 @@
 //! Windows process trees: one Job Object per command, so the whole tree dies with it and its CPU
-//! time and peak memory can be read from the job.
+//! time, peak memory and I/O can be read from the job.
 #![allow(unsafe_code)]
 
 use std::io;
 use std::os::windows::io::{AsHandle, AsRawHandle};
-use std::os::windows::process::CommandExt;
+use std::os::windows::process::{ChildExt, CommandExt};
 use std::process::{Child, ChildStderr, ChildStdin, ChildStdout};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use windows_sys::Win32::Foundation::{CloseHandle, HANDLE, INVALID_HANDLE_VALUE};
-use windows_sys::Win32::System::Diagnostics::ToolHelp::{
-    CreateToolhelp32Snapshot, TH32CS_SNAPTHREAD, THREADENTRY32, Thread32First, Thread32Next,
-};
+use windows_sys::Win32::Foundation::{CloseHandle, HANDLE};
 use windows_sys::Win32::System::JobObjects::{
     AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
-    JOBOBJECT_BASIC_ACCOUNTING_INFORMATION, JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectBasicAccountingInformation,
-    JobObjectExtendedLimitInformation, QueryInformationJobObject, SetInformationJobObject, TerminateJobObject,
+    JOBOBJECT_BASIC_ACCOUNTING_INFORMATION, JOBOBJECT_BASIC_AND_IO_ACCOUNTING_INFORMATION,
+    JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectBasicAccountingInformation,
+    JobObjectBasicAndIoAccountingInformation, JobObjectExtendedLimitInformation, QueryInformationJobObject,
+    SetInformationJobObject, TerminateJobObject,
 };
-use windows_sys::Win32::System::Threading::{
-    CREATE_SUSPENDED, INFINITE, OpenThread, ResumeThread, THREAD_SUSPEND_RESUME, WaitForSingleObject,
-};
+use windows_sys::Win32::System::ProcessStatus::{K32GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS};
+use windows_sys::Win32::System::Threading::{CREATE_SUSPENDED, INFINITE, ResumeThread, WaitForSingleObject};
 
 /// How a program ended, as the OS reported it.
 #[derive(Debug, Clone, Copy)]
@@ -37,6 +35,9 @@ pub(super) struct Exit {
 pub(super) struct Usage {
     pub cpu_s: Option<f64>,
     pub peak_rss_bytes: Option<u64>,
+    pub peak_resident_bytes: Option<u64>,
+    pub io: Option<super::Io>,
+    pub processes: Option<u32>,
 }
 
 /// The pipes of a freshly started program.
@@ -123,23 +124,43 @@ impl Tree {
         Exit { code: None, signal: None, at: Instant::now() }
     }
 
-    /// CPU time of every process the job has ever held, and the peak memory of the biggest one.
+    /// Cumulative job counters and the leader's own peak working set.
     pub fn usage(&self) -> Usage {
-        let mut usage = Usage::default();
-        let mut accounting = JOBOBJECT_BASIC_ACCOUNTING_INFORMATION::default();
-        // SAFETY: the buffer is a valid `JOBOBJECT_BASIC_ACCOUNTING_INFORMATION` and the size passed is its size.
+        let mut usage = Usage { peak_resident_bytes: peak_working_set(&self.child), ..Usage::default() };
+        let mut accounting = JOBOBJECT_BASIC_AND_IO_ACCOUNTING_INFORMATION::default();
+        // SAFETY: the buffer and its size match JobObjectBasicAndIoAccountingInformation.
         let ok = unsafe {
             QueryInformationJobObject(
                 self.job.0,
-                JobObjectBasicAccountingInformation,
+                JobObjectBasicAndIoAccountingInformation,
                 std::ptr::from_mut(&mut accounting).cast(),
-                size_of_u32::<JOBOBJECT_BASIC_ACCOUNTING_INFORMATION>(),
+                size_of_u32::<JOBOBJECT_BASIC_AND_IO_ACCOUNTING_INFORMATION>(),
                 std::ptr::null_mut(),
             )
         };
-        if ok != 0 {
+        let have_cpu = if ok != 0 {
+            usage.io = Some(super::Io {
+                read_bytes: accounting.IoInfo.ReadTransferCount,
+                write_bytes: accounting.IoInfo.WriteTransferCount,
+            });
+            true
+        } else {
+            // Preserve CPU reporting if the combined query failed.
+            // SAFETY: BasicInfo is a writable JOBOBJECT_BASIC_ACCOUNTING_INFORMATION of the stated size.
+            unsafe {
+                QueryInformationJobObject(
+                    self.job.0,
+                    JobObjectBasicAccountingInformation,
+                    std::ptr::from_mut(&mut accounting.BasicInfo).cast(),
+                    size_of_u32::<JOBOBJECT_BASIC_ACCOUNTING_INFORMATION>(),
+                    std::ptr::null_mut(),
+                ) != 0
+            }
+        };
+        if have_cpu {
+            usage.processes = Some(accounting.BasicInfo.TotalProcesses).filter(|&n| n > 0);
             // The counters are in units of 100 nanoseconds.
-            let ticks = accounting.TotalUserTime.saturating_add(accounting.TotalKernelTime);
+            let ticks = accounting.BasicInfo.TotalUserTime.saturating_add(accounting.BasicInfo.TotalKernelTime);
             usage.cpu_s = Some(ticks as f64 / 10_000_000.0);
         }
         let mut limits = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
@@ -154,7 +175,8 @@ impl Tree {
             )
         };
         if ok != 0 {
-            usage.peak_rss_bytes = Some(limits.PeakProcessMemoryUsed as u64);
+            // PeakProcessMemoryUsed would hide memory spread across concurrent workers.
+            usage.peak_rss_bytes = Some(limits.PeakJobMemoryUsed as u64).filter(|&peak| peak > 0);
         }
         usage
     }
@@ -167,6 +189,17 @@ impl Tree {
             TerminateJobObject(self.job.0, 1);
         }
     }
+}
+
+/// Windows retains the high-water mark after exit while the process handle
+/// is open. Query once at teardown, avoiding sampling gaps and PID reuse.
+fn peak_working_set(child: &Child) -> Option<u64> {
+    let cb = size_of_u32::<PROCESS_MEMORY_COUNTERS>();
+    let mut counters = PROCESS_MEMORY_COUNTERS { cb, ..Default::default() };
+    // SAFETY: the child owns the handle throughout the call. The writable
+    // buffer and its byte size both match PROCESS_MEMORY_COUNTERS.
+    let ok = unsafe { K32GetProcessMemoryInfo(child.as_raw_handle(), &raw mut counters, cb) };
+    (ok != 0 && counters.PeakWorkingSetSize > 0).then_some(counters.PeakWorkingSetSize as u64)
 }
 
 /// The size of `T` as the `u32` the Windows API wants.
@@ -216,38 +249,11 @@ fn assign_watch_and_resume(job: &Handle, child: &Child) -> io::Result<Receiver<I
         }
         let _ = send.send(Instant::now());
     })?;
-    resume_threads(child.id())?;
-    Ok(exited)
-}
-
-/// Resumes the threads of the suspended process `pid` (a new process has exactly one).
-fn resume_threads(pid: u32) -> io::Result<()> {
-    // SAFETY: a snapshot of the system's threads; the handle is checked and closed below.
-    let snapshot = unsafe { CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0) };
-    if snapshot == INVALID_HANDLE_VALUE {
+    // Rust retains the primary thread returned by CreateProcessW. A system-wide
+    // thread snapshot here would charge unrelated machine load to every run.
+    // SAFETY: the suspended child's main thread handle is valid for this borrow.
+    if unsafe { ResumeThread(child.main_thread_handle().as_raw_handle()) } == u32::MAX {
         return Err(io::Error::last_os_error());
     }
-    let snapshot = Handle(snapshot);
-    let mut entry = THREADENTRY32 { dwSize: size_of_u32::<THREADENTRY32>(), ..Default::default() };
-    let mut resumed = false;
-    // SAFETY: `entry` is a valid `THREADENTRY32` with `dwSize` set, valid for writes for the call.
-    let mut more = unsafe { Thread32First(snapshot.0, &mut entry) } != 0;
-    while more {
-        if entry.th32OwnerProcessID == pid {
-            // SAFETY: opens a handle to a thread of the program we just started; it is closed right after.
-            let thread = unsafe { OpenThread(THREAD_SUSPEND_RESUME, 0, entry.th32ThreadID) };
-            if thread.is_null() {
-                return Err(io::Error::last_os_error());
-            }
-            let thread = Handle(thread);
-            // SAFETY: the thread handle is valid and has the suspend/resume right.
-            if unsafe { ResumeThread(thread.0) } == u32::MAX {
-                return Err(io::Error::last_os_error());
-            }
-            resumed = true;
-        }
-        // SAFETY: as for `Thread32First`.
-        more = unsafe { Thread32Next(snapshot.0, &mut entry) } != 0;
-    }
-    if resumed { Ok(()) } else { Err(io::Error::other("could not find the first thread of the new process")) }
+    Ok(exited)
 }

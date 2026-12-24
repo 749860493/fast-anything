@@ -153,16 +153,16 @@ function invoke(op, real, self, args) {
   if (active && !world && !op.fx && fx.touch) fx.touch(active, op.kind);
   if (world) {
     if (op.fx) {
+      if (op.fx.deferred) return op.fx.deferred(active, args);
       const hit = fx.take(active, op.fx.kind, op.fx.key, op.fx.request);
       // a database that is really there (in memory, or a file in the temporary folder) answers for itself: the
       // recorded answer is only marked as asked for
       const useRecording = hit.found && !(op.fx.real && op.fx.real(self, args));
       if (useRecording) {
-        if (hit.inexact) fx.mismatch(active, op.fx.kind, op.fx.key);
         const answer = op.fx.answer(hit.response, self, args, hit.request);
         if (answer !== PASS) return answer;
       } else if (!op.fx.live || !op.fx.live()) {
-        fx.refuse(active, op.fx.kind, op.fx.key);
+        fx.refuse(active, op.fx.kind, hit.inexact ? op.fx.key + " (other values than recorded)" : op.fx.key);
         return op.fx.refused(self, args);
       }
     } else if (op.deny) {
@@ -236,7 +236,7 @@ function invoke(op, real, self, args) {
   }
   if (late && late.slot) late.desc.late(result, (digest) => writes.complete(late.slot, digest), () => writes.cancel(late.slot));
   if (op.completion === "event") {
-    op.attach(result, finish);
+    op.attach(result, finish, entry);
     return result;
   }
   if (op.completion === "callback") return result;
@@ -411,8 +411,6 @@ function sqlClass(key) {
 
 const BODILESS = new Set(["GET", "HEAD", "OPTIONS"]);
 
-const MAX_DIGEST_BODY = 16 * 1024 * 1024; // a bigger body is only measured
-
 let unreadCount = 0;
 
 /** A digest for a body that could not be read: never shared with another body, so two such writes never look the same by accident. */
@@ -421,24 +419,27 @@ function unreadDigest() {
   return `unread-${process.pid}-${unreadCount}-${hr()}`.slice(0, 40);
 }
 
-/** The digest of bytes that were collected (a body past 16 MiB is only measured). */
-function digestOfBytes(chunks, size) {
-  return size > MAX_DIGEST_BODY ? digestOf({ size }) : digestOf(Buffer.concat(chunks));
+// Stream the canonical wire representation into the write digest. The decoder
+// keeps up to two bytes between chunks so splitting the same body is harmless.
+function wireBody() {
+  const { StringDecoder } = require("node:string_decoder");
+  const base64 = new StringDecoder("base64");
+  const hash = crypto.createHash("sha256").update('{"$t":"bytes","b64":"');
+  return {
+    update(bytes) { hash.update(base64.write(bytes)); },
+    finish() { return hash.update(base64.end() + '","class":"Buffer"}').digest("hex").slice(0, 16); },
+  };
 }
 
-/** The bytes of a stream of chunks, read to the end. */
 async function drain(stream) {
-  const chunks = [];
-  let size = 0;
+  const digest = wireBody();
   const reader = stream.getReader();
   for (;;) {
     const { done, value } = await reader.read();
     if (done) break;
-    const bytes = bytesOf(value) || Buffer.from(String(value));
-    size += bytes.length;
-    if (size <= MAX_DIGEST_BODY) chunks.push(bytes);
+    digest.update(bytesOf(value) || Buffer.from(String(value)));
   }
-  return digestOfBytes(chunks, size);
+  return digest.finish();
 }
 
 /** What a form holds, as plain data: each field's name and text, and for a file its name, type and a digest of its bytes. */
@@ -730,6 +731,18 @@ function bytesOf(value) {
 }
 
 const NULL_BODY = new Set([101, 204, 205, 304]);
+const bodyHash = bytes => crypto.createHash("sha256").update(bytes).digest("hex");
+const EMPTY_BODY = bodyHash("");
+
+// Capture only the digest. A stream or a Request with its own unread body
+// cannot be examined synchronously without interfering with delivery.
+function fetchSignature(input, init) {
+  const body = init?.body;
+  if (body == null) return input?.body == null ? EMPTY_BODY : null;
+  if (body instanceof URLSearchParams) return bodyHash(body.toString());
+  const bytes = bytesOf(body);
+  return bytes ? bodyHash(bytes) : null;
+}
 
 /** The same object with its keys in sorted order (a plain JSON object on the wire, not a dict). */
 function sortedKeys(object) {
@@ -779,7 +792,7 @@ function patchFetch() {
         fx: {
           kind: "http",
           key,
-          request: init && typeof init.body === "string" ? { body: init.body, method: verb, url } : { method: verb, url },
+          request: { bodySha256: sinks.fx?.context() ? fetchSignature(input, init) : null, method: verb, url },
           live: () => false,
           refused: () => Promise.reject(fetchRefused(url)),
           capture: (response) => {
@@ -842,9 +855,17 @@ function requestTarget(defaultProtocol, args) {
   };
 }
 
-function fakeClientRequest(recorded, args) {
-  const { PassThrough, Readable } = require("node:stream");
-  const req = new PassThrough();
+// Match only after end(), including all write() chunks. The fake request
+// consumes its input as it arrives, even for bodies above the stream buffer.
+function fakeClientRequest(args, answer) {
+  const { Writable, Readable } = require("node:stream");
+  const hash = crypto.createHash("sha256");
+  const req = new Writable({
+    write(chunk, _encoding, done) {
+      hash.update(chunk);
+      done();
+    },
+  });
   req.setHeader = () => req;
   req.getHeader = () => undefined;
   req.removeHeader = () => req;
@@ -853,10 +874,15 @@ function fakeClientRequest(recorded, args) {
   req.flushHeaders = () => {};
   req.abort = () => req.destroy();
   const callback = args.find((x) => typeof x === "function");
-  const headers = {};
-  for (const [k, v] of Object.entries(recorded.headers || {})) headers[k.toLowerCase()] = v;
-  req.on("finish", () => {
+  req.once("finish", () => {
+    const recorded = answer(hash.digest("hex"));
     setImmediate(() => {
+      if (!recorded) {
+        req.emit("error", Object.assign(new Error("No matching recorded request"), { code: "ECONNREFUSED" }));
+        return;
+      }
+      const headers = {};
+      for (const [k, v] of Object.entries(recorded.headers || {})) headers[k.toLowerCase()] = v;
       const res = Readable.from(recorded.body && recorded.body.length ? [Buffer.from(recorded.body)] : []);
       res.statusCode = recorded.status;
       res.statusMessage = recorded.statusText || "";
@@ -887,15 +913,13 @@ function refusedRequest(original, self, args, target) {
   return original.apply(self, given); /*fa:real*/
 }
 
-/** Keeps a copy of what a request sends, to hash it once the request is ended (a body past 16 MiB is only measured). */
-function watchRequestBody(req, finish) {
-  const chunks = [];
-  let size = 0;
+/** Hash chunks incrementally. Never collapse two large bodies to their size. */
+function watchRequestBody(req, finish, writeLog = false) {
+  const hash = writeLog ? wireBody() : crypto.createHash("sha256");
   const keep = (chunk, encoding) => {
     if (chunk === undefined || chunk === null || typeof chunk === "function") return;
-    const bytes = Buffer.from(chunk, typeof encoding === "string" ? encoding : undefined);
-    size += bytes.length;
-    if (size <= 16 * 1024 * 1024) chunks.push(bytes);
+    if (req.writableEnded || req.destroyed) return;
+    hash.update(typeof chunk === "string" ? Buffer.from(chunk, typeof encoding === "string" ? encoding : undefined) : chunk);
   };
   const write = req.write;
   const end = req.end;
@@ -907,7 +931,7 @@ function watchRequestBody(req, finish) {
     keep(chunk, encoding);
     return end.call(this, chunk, encoding, callback);
   };
-  req.once("finish", () => finish(size > 16 * 1024 * 1024 ? digestOf({ size }) : digestOf(Buffer.concat(chunks))));
+  req.once("finish", () => finish(writeLog ? hash.finish() : hash.digest("hex")));
 }
 
 function patchHttpModule(mod, defaultProtocol) {
@@ -915,7 +939,6 @@ function patchHttpModule(mod, defaultProtocol) {
     hookMethod(mod, name, (_self, args) => {
       const target = requestTarget(defaultProtocol, args);
       if (!target) return null;
-      if (name === "get") target.method = "GET";
       const key = httpKey(target.method, target.full);
       const fx = sinks.fx;
       const ctx = fx ? fx.context() : null;
@@ -928,10 +951,13 @@ function patchHttpModule(mod, defaultProtocol) {
         sample: `${target.method} ${target.full}`,
         fp: `${target.method} ${target.full}`,
         completion: "event",
-        attach: (req, finish) => {
+        attach: (req, finish, entry) => {
           if (!req || typeof req.once !== "function") {
             finish(undefined, false);
             return;
+          }
+          if (entry?.request && name === "request") {
+            watchRequestBody(req, digest => { entry.request.bodySha256 = digest; });
           }
           req.once("response", (res) => {
             if (record) {
@@ -953,12 +979,21 @@ function patchHttpModule(mod, defaultProtocol) {
         fx: {
           kind: "http",
           key,
-          request: { method: target.method, url: target.full },
+          request: { bodySha256: name === "get" ? EMPTY_BODY : null, method: target.method, url: target.full },
+          deferred: name === "get" || !ctx?.replay?.stubbed ? null : (active, args) => {
+            active.pendingRequests++;
+            return fakeClientRequest(args, bodySha256 => {
+              active.pendingRequests--;
+              const hit = fx.take(active, "http", key, { bodySha256, method: target.method, url: target.full });
+              if (!hit.found) fx.refuse(active, "http", hit.inexact ? key + " (other values than recorded)" : key);
+              return hit.response;
+            });
+          },
           live: () => false,
           refused: (self, a) => refusedRequest(original, self, a, target),
           capture: () => ({ body: Buffer.concat(seen.chunks), ...seen.head }),
           answer: (recorded, _s, a) => {
-            const req = fakeClientRequest(recorded, a);
+            const req = fakeClientRequest(a, () => recorded);
             if (name === "get") req.end();
             return req;
           },
@@ -970,7 +1005,7 @@ function patchHttpModule(mod, defaultProtocol) {
           key,
           late: (req, complete, cancel) => {
             if (!req || typeof req.once !== "function") return complete(digestOf(null));
-            watchRequestBody(req, complete);
+            watchRequestBody(req, complete, true);
             req.once("error", cancel);
             return undefined;
           },

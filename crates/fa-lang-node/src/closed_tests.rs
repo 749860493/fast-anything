@@ -431,6 +431,13 @@ module.exports = { lookup, save };
     let reply = h.call_with(handle, case.input(0), ReplayMode::Stubbed, 20.0);
     assert_eq!((reply.result.clone(), reply.effects_ok), (Some(json!({"name": "bob"})), Some(true)), "{reply:?}");
     assert!(!db.exists(), "the file was not created by the replay");
+    // The SQL key normalizes literals. A changed statement must not receive the old answer.
+    let mut changed = case.input(0);
+    changed.effects[0].request["sql"] = json!("SELECT name FROM users WHERE id = 1");
+    let reply = h.call_with(handle, changed, ReplayMode::Stubbed, 20.0);
+    assert_eq!(reply.effects_ok, Some(false), "{reply:?}");
+    assert_eq!(reply.effects_unused, vec![0]);
+    assert!(!db.exists());
     // pure mode: the question is refused, the program sees an error, and still nothing is created
     let reply = h.call(handle, input(vec![json!(2)]));
     assert_eq!(reply.effects_ok, Some(false), "{reply:?}");

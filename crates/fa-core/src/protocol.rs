@@ -300,7 +300,7 @@ pub enum ReplayMode {
     #[default]
     Pure,
     /// Environment, SQL and HTTP questions are answered from the case's recorded effects: each
-    /// question by the next unused effect of the same kind and key.
+    /// question by an unused effect with a matching key and request data.
     Stubbed,
 }
 
@@ -333,7 +333,7 @@ pub enum HarnessRequest {
     /// Import the file and find the function. The reply carries a `handle`.
     Load { target: SymbolRef },
     /// Call it once on fresh copies of the inputs. The reply carries `result` or `raised`, plus
-    /// `args_after` / `this_after` when the call changed them, and `dur_s`.
+    /// `args_after` / `kwargs_after` / `this_after` when the call changed them, and `dur_s`.
     Call { handle: u32, case: CaseInput, mode: ReplayMode, timeout_s: f64 },
     /// Call it repeatedly for at least `min_time_s` (at most `max_iters` times) and report `iters`
     /// and `total_s`, with input copying outside the timed region.
@@ -362,6 +362,9 @@ pub struct HarnessReply {
     pub raised: Option<Raised>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub args_after: Option<Vec<Value>>,
+    /// Encoded keyword arguments after a caller-visible mutation.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub kwargs_after: Option<Value>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub this_after: Option<Value>,
     #[serde(skip_serializing_if = "Option::is_none")]

@@ -102,6 +102,11 @@ static void fa_prof_start(void) {
 #if defined(_MSC_VER) && defined(__cplusplus)
 struct FaProfStart { FaProfStart() { fa_prof_start(); } };
 static FaProfStart fa_prof_startup;
+#elif defined(_MSC_VER)
+/* C under cl: the C runtime calls every pointer in this section before main. */
+static int fa_prof_startup(void) { fa_prof_start(); return 0; }
+#pragma section(".CRT$XIU", read)
+__declspec(allocate(".CRT$XIU")) static int (*fa_prof_startup_entry)(void) = fa_prof_startup;
 #else
 __attribute__((constructor)) static void fa_prof_startup(void) { fa_prof_start(); }
 #endif

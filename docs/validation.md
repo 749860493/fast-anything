@@ -1,5 +1,9 @@
 # Local validation
 
+## V4 studies
+
+Start with the [V4 studies](v4-benchmarks.md). They include the 12-project scanner comparison, separate code changes timed end to end, a historical memory leak, verified delivery sizes and a rejected Blender trial. The [interactive page](benchmarks/v4-real.html) works offline. Historical sections below refer to their listed versions.
+
 The repository and library measurements below were made with the 3.0.0-alpha.2 build on Windows x64. The toolchain was Node 26.14.0, npm 12.2.3, TypeScript 7.0.2, Rust 1.100.1, Git 2.56.1 and Python 3.15.3. No remote model was invoked. The 3.0.0 checks come first.
 
 ## 3.0.0 on live examples

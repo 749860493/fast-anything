@@ -3,7 +3,93 @@ import { commands, modes } from './meta.js';
 export { commands, version, symbolId, modes } from './meta.js';
 export type Command = (typeof commands)[number];
 export const idSchema = z.string().regex(/^[a-z0-9-]{1,48}$/);
+export const runtimeGoal = z.enum(['speed', 'memory', 'cpu', 'gpu', 'vram', 'balanced']);
+export const rankingAxis = runtimeGoal.exclude(['balanced']);
+export const searchFields = {
+  autonomous: z
+    .boolean()
+    .optional()
+    .describe(
+      'Try diverse local changes and hand off a scoped draft if none passes. Never applies changes.',
+    ),
+  noMemory: z
+    .boolean()
+    .optional()
+    .describe('Ignore prior project results when ordering local experiments.'),
+  objectives: z
+    .array(rankingAxis)
+    .min(2)
+    .max(5)
+    .refine((items) => new Set(items).size === items.length, 'Choose distinct objectives.')
+    .optional()
+    .describe(
+      'Rank verified patches across multiple measurements. The first is the required primary goal.',
+    ),
+};
+export type RuntimeGoal = z.infer<typeof runtimeGoal>;
+const artifactPath = z
+  .string()
+  .min(1)
+  .max(2048)
+  .regex(/^[^\x00-\x1f\x7f]+$/);
+const unitPrice = z.number().finite().min(0).max(1e6);
+const durationLimit = z
+  .string()
+  .max(32)
+  .optional()
+  .describe('Maximum in every measured run. Include ms or s, e.g. 250ms.');
+const byteLimit = z
+  .string()
+  .max(32)
+  .optional()
+  .describe('Maximum in every measured run. Include units, e.g. 512MiB, 1GB or 4096B.');
+export const capFields = {
+  maxTime: durationLimit,
+  maxMemory: byteLimit,
+  maxCpu: durationLimit,
+  maxGpu: durationLimit,
+  maxVram: byteLimit,
+  maxRead: byteLimit,
+  maxWrite: byteLimit,
+};
+export const artifactFields = {
+  artifact: artifactPath.optional(),
+  compare: artifactPath.optional(),
+  delivery: z.enum(['gzip', 'brotli']).optional(),
+  baselineDelivery: z
+    .literal('gzip')
+    .optional()
+    .describe('With brotli, compare against verified on-demand gzip level 9 on the same files.'),
+  downloads: z.number().int().positive().max(1e12).optional(),
+  pricePerGb: unitPrice.optional(),
+  storagePerGb: unitPrice.optional(),
+  months: z.number().int().positive().max(1200).optional(),
+  currency: z
+    .string()
+    .regex(/^[a-zA-Z]{3}$/)
+    .transform((s) => s.toUpperCase())
+    .optional(),
+  maxBytes: z.number().int().nonnegative().optional(),
+};
+export const checkFields = {
+  checks: artifactPath.optional().describe('Path to a project check plan. Defaults to fast-checks.json.'),
+  only: z
+    .string()
+    .regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/)
+    .optional()
+    .describe('Run just this check ID.'),
+  dryRun: z.boolean().optional().describe('Read and validate the plan without launching project commands.'),
+  planHash: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/)
+    .optional()
+    .describe('Require this SHA-256 of the reviewed plan file.'),
+};
 export const options = z.strictObject({
+  ...searchFields,
+  ...artifactFields,
+  ...capFields,
+  ...checkFields,
   session: idSchema.optional(),
   attempt: idSchema.optional(),
   workload: z.string().min(1).optional(),
@@ -12,6 +98,9 @@ export const options = z.strictObject({
   noInfer: z.boolean().optional(),
   argv: z.array(z.string()).optional(),
   whole: z.boolean().optional(),
+  calls: z.boolean().optional(),
+  language: z.string().trim().min(1).max(256).optional(),
+  inputs: z.string().min(1).max(1000).optional(),
   profileCommand: z.array(z.string()).min(1).optional(),
   test: z.array(z.string()).optional(),
   mode: z.enum(modes).optional(),
@@ -29,6 +118,17 @@ export const options = z.strictObject({
   strategy: z.string().optional(),
   alloc: z.boolean().optional(),
   quick: z.boolean().optional(),
+  deep: z.boolean().optional(),
+  budget: z.number().int().min(1).max(86400).optional(),
+  goal: z.enum([...runtimeGoal.options, 'size', 'cost']).optional(),
+  scenario: z.string().min(1).optional(),
+  base: z.string().min(1).optional(),
+  head: z.string().min(1).optional(),
+  slowdown: z.number().finite().min(0).optional(),
+  growth: z.number().finite().min(0).optional(),
+  resident: z.boolean().optional(),
+  steps: z.number().int().min(1).max(32).optional(),
+  timeout: z.number().int().min(1).max(3600).optional(),
   build: z.array(z.string()).optional(),
   limit: z.number().int().min(1).max(10).optional(),
 });
@@ -66,6 +166,14 @@ export type Facts = {
   allocation: { bytes: number; count: number } | null;
 };
 export type Opportunity = {
+  operation?: {
+    profileShare: number;
+    callee: SymbolRef;
+    calleeShare: number;
+    site?: { line: number; loopDepth: number };
+    experiment: string;
+    validation: string;
+  };
   focus: SymbolRef;
   kind: string;
   share: number;
@@ -100,6 +208,22 @@ export type Issue = {
   risk: string;
 };
 export type Scan = {
+  callReplay?: {
+    target: SymbolRef;
+    adapter: string;
+    recorded: number;
+    provided: number;
+    distinct: number;
+    observedSeconds?: number;
+  };
+  index?: {
+    parsed: number;
+    reused: number;
+    removed: number;
+    seconds: number;
+    cache: 'cold' | 'warm' | 'rebuilt' | 'unavailable';
+  };
+  phases?: { snapshotMs: number; workerMs: number; analysisMs: number };
   quick?: boolean;
   stdoutPolicy?: { mode: 'ignore' } | { mode: 'filtered'; patterns: number };
   stdoutChecks?: Partial<Record<'baseline' | 'profile' | 'census', boolean>>;
@@ -147,6 +271,11 @@ export type Plan = {
   advice?: { strategy: string; reason: string };
 };
 export type Timing = {
+  limits?: import('./limits.js').LimitReport;
+  recheck?: import('./calibration.js').Recheck;
+  goal?: RuntimeGoal;
+  resources?: import('./measurements.js').Comparison;
+  maxSlowdown?: number;
   before: number;
   after: number;
   speedup: number;
@@ -160,6 +289,8 @@ export type Timing = {
   samples: { base: number[]; trial: number[]; control: number[] };
 };
 export type Result = {
+  testCounts?: { runner: string; before: number; after: number | null };
+  suite?: import('./checks/index.js').CheckReport;
   level?: 'replay' | 'workload';
   status: 'keep' | 'rejected' | 'inconclusive';
   reason: string;
@@ -170,8 +301,31 @@ export type Result = {
   observed?: { stdout: 'ignored' | 'empty' | 'filtered' | 'exact'; files: number; state: number };
 };
 export type ReplayCounts = {
+  capture?: {
+    tests: 'passed' | 'failed' | 'omitted';
+    targets: {
+      target: string;
+      callsSeen: number;
+      visible: number;
+      heldOut: number;
+      fromTests: number;
+      unusable: number;
+    }[];
+  };
+  adapter?: string;
+  provided?: number;
   buildFlags?: string[];
   witnesses?: number;
+  witnessMix?: { recorded: number; test: number; edge: number; fuzz: number; raised: number };
+  mutations?: {
+    id: string;
+    kind: string;
+    line: number;
+    status: 'caught' | 'survived' | 'inconclusive';
+    tried: number;
+    origin?: 'recorded' | 'test' | 'edge' | 'fuzz';
+    mismatch?: 'result' | 'exception' | 'mutation' | 'effects' | 'timeout' | 'crash';
+  }[];
   recorded: number;
   heldOut: number;
   generated: number;
@@ -180,6 +334,8 @@ export type ReplayCounts = {
   mutants: number;
 };
 export type Attempt = {
+  reviewPlan?: ReviewPlan;
+  objective?: Objective;
   implementation?: 'builtin' | 'custom' | 'editor';
   additional?: ExtraTarget[];
   runtime?: SymbolRef;
@@ -195,7 +351,37 @@ export type Attempt = {
   paths?: string[];
   files?: Record<string, [string | null, string | null]>;
 };
+export type Objective = { goal: RuntimeGoal; slowdown?: number } & import('./limits.js').Caps;
+export type ReviewPlan = {
+  checks: string;
+  planHash: string;
+  steps: { id: string; kind: import('./checks/plan.js').CheckKind }[];
+  inputs: { path: string; digest: string }[];
+};
+export type Search = import('./limits.js').Caps & {
+  objectives?: z.infer<typeof rankingAxis>[];
+  memory?: import('./performance-memory.js').PerformanceMemory;
+  autonomous?: boolean;
+  splitTrials?: number;
+  reviewPlan?: ReviewPlan;
+  slowdown?: number;
+  goal: RuntimeGoal;
+  budget: number;
+  limit: number;
+  deep: boolean;
+  available: number;
+  tried: number;
+  elapsed: number;
+  stop: 'running' | 'exhausted' | 'budget' | 'limit' | 'needs-edit' | 'cancelled';
+};
 export type Session = {
+  engine?: string;
+  memoryEligible?: boolean;
+  objectives?: Search['objectives'];
+  reviewPlan?: ReviewPlan;
+  objective?: Objective;
+  callDigest?: string;
+  search?: Search;
   execution?: import('./ts/project.js').Execution;
   modules?: string[];
   id: string;
@@ -206,7 +392,10 @@ export type Session = {
   request: Options;
   scan: Scan;
   attempts: Attempt[];
+  // The chosen draft can precede later automatic trials. Preserve chronological order.
+  currentAttempt?: string;
   comparison?: string[];
+  delivery?: { attempt: string; patch: string; operation: 'apply' | 'undo' };
   applied?: string;
   undone?: string;
 };
@@ -233,15 +422,32 @@ export type Action = {
   argv: string[];
 };
 export type View = {
+  currentAttempt?: string;
+  decision?: import('./decision.js').Decision;
+  architecture?: import('./architecture.js').Architecture;
+  tradeoffs?: import('./tradeoffs.js').Tradeoffs;
+  reviewPlan?: ReviewPlan;
+  check?: import('./checks/index.js').CheckReport;
+  checkPlan?: string;
+  size?: import('./size/index.js').SizeReport;
+  objective?: Objective;
+  resources?: import('./measurements.js').ResourceReport;
+  leaks?: import('./leaks/index.js').LeakReport;
+  search?: Search;
+  service?: import('./service/index.js').ServiceReport;
+  regression?: import('./regression/index.js').RegressionResult;
+  studio?: { path: string; sessions: number; verified: number; checks: number; skipped: number };
   outcome?: Outcome;
   busy?: boolean;
   summary?: string;
   actions?: Action[];
+  delivery?: Session['delivery'];
   applied?: string;
   undone?: string;
   project?: import('./ts/project.js').Inspection;
   execution?: import('./ts/project.js').Execution;
   support?: typeof import('./languages.js').coverage;
+  languageSupport?: ReturnType<typeof import('./languages.js').languageInfo>;
   action: string;
   context?: FocusContext;
   session?: string;

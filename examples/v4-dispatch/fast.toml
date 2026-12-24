@@ -1,0 +1,12 @@
+[[workload]]
+name = "dispatch"
+run = ["node", "dispatch.mjs"]
+
+[checks]
+test = ["node", "test.mjs"]
+
+[proof]
+runs = 5
+fuzz = 8
+planted_bugs = 3
+max_memory_growth = "40%"

@@ -1,0 +1,342 @@
+{
+  "package": "debug",
+  "dependency": "ms@2.1.2",
+  "fastAnything": "4.0.0-alpha.1",
+  "node": "v26.15.0",
+  "platform": "win32",
+  "arch": "x64",
+  "workload": "operation.cjs",
+  "output": "shipping:request:off",
+  "warmupCalls": 500,
+  "callsPerBatch": 500,
+  "measuredBatches": 10,
+  "detectionFloorBytes": 131072,
+  "invocationsPerVariant": 2,
+  "passesPerInvocation": 2,
+  "results": [
+    {
+      "mode": "function",
+      "variant": "4.2.0",
+      "commit": "80ef62a3af4df95250d77d64edfc3d0e1667e7e8",
+      "verdict": "growth",
+      "meanGrowthBytes": 1414210,
+      "meanTrendBytesPerCall": 282.817,
+      "aliveOf500": 500,
+      "upstreamTestsPassed": 14,
+      "measurements": [
+        {
+          "meanGrowthBytes": 1414040,
+          "meanTrendBytesPerCall": 282.808,
+          "passes": [
+            {
+              "status": "growth",
+              "trendBytesPerCall": 282.808,
+              "changeSinceWarmupBytes": [
+                0, 161568, 300648, 449504, 586080, 735976, 864040, 992160, 1148272, 1301744, 1414040
+              ]
+            },
+            {
+              "status": "growth",
+              "trendBytesPerCall": 282.808,
+              "changeSinceWarmupBytes": [
+                0, 161568, 300648, 449504, 586080, 735976, 864040, 992160, 1148272, 1301744, 1414040
+              ]
+            }
+          ],
+          "sampledSites": ["src/common.js:64"]
+        },
+        {
+          "meanGrowthBytes": 1414380,
+          "meanTrendBytesPerCall": 282.826,
+          "passes": [
+            {
+              "status": "growth",
+              "trendBytesPerCall": 282.884,
+              "changeSinceWarmupBytes": [
+                0, 162448, 301528, 450384, 586960, 736856, 864920, 993040, 1149152, 1302624, 1414920
+              ]
+            },
+            {
+              "status": "growth",
+              "trendBytesPerCall": 282.768,
+              "changeSinceWarmupBytes": [
+                0, 161368, 300448, 449304, 585880, 735776, 863840, 991960, 1148072, 1301544, 1413840
+              ]
+            }
+          ],
+          "sampledSites": ["src/common.js:64"]
+        }
+      ]
+    },
+    {
+      "mode": "function",
+      "variant": "4.3.0",
+      "commit": "3f56313c1e4a0d59c1054fb9b10026b6903bfba7",
+      "verdict": "stable",
+      "meanGrowthBytes": 64496,
+      "meanTrendBytesPerCall": 13.664,
+      "aliveOf500": 0,
+      "upstreamTestsPassed": 14,
+      "measurements": [
+        {
+          "meanGrowthBytes": 64496,
+          "meanTrendBytesPerCall": 13.664,
+          "passes": [
+            {
+              "status": "stable",
+              "trendBytesPerCall": 13.664,
+              "changeSinceWarmupBytes": [
+                0, 8304, 14088, 27000, 36176, 46160, 46224, 46344, 54656, 80200, 64496
+              ]
+            },
+            {
+              "status": "stable",
+              "trendBytesPerCall": 13.664,
+              "changeSinceWarmupBytes": [
+                0, 8304, 14088, 27000, 36176, 46160, 46224, 46344, 54656, 80200, 64496
+              ]
+            }
+          ],
+          "sampledSites": []
+        },
+        {
+          "meanGrowthBytes": 64496,
+          "meanTrendBytesPerCall": 13.664,
+          "passes": [
+            {
+              "status": "stable",
+              "trendBytesPerCall": 13.664,
+              "changeSinceWarmupBytes": [
+                0, 8304, 14088, 27000, 36176, 46160, 46224, 46344, 54656, 80200, 64496
+              ]
+            },
+            {
+              "status": "stable",
+              "trendBytesPerCall": 13.664,
+              "changeSinceWarmupBytes": [
+                0, 8304, 14088, 27000, 36176, 46160, 46224, 46344, 54656, 80200, 64496
+              ]
+            }
+          ],
+          "sampledSites": []
+        }
+      ]
+    },
+    {
+      "mode": "function",
+      "variant": "parent",
+      "commit": "49075c305b73c42d851330d0a0cf08083e4ce417",
+      "verdict": "growth",
+      "meanGrowthBytes": 1413830,
+      "meanTrendBytesPerCall": 282.76599999999996,
+      "aliveOf500": 500,
+      "upstreamTestsPassed": 14,
+      "measurements": [
+        {
+          "meanGrowthBytes": 1413680,
+          "meanTrendBytesPerCall": 282.736,
+          "passes": [
+            {
+              "status": "growth",
+              "trendBytesPerCall": 282.656,
+              "changeSinceWarmupBytes": [
+                0, 160808, 299888, 448744, 585320, 735216, 863280, 991400, 1147512, 1300984, 1413280
+              ]
+            },
+            {
+              "status": "growth",
+              "trendBytesPerCall": 282.816,
+              "changeSinceWarmupBytes": [
+                0, 161608, 300688, 449544, 586120, 736016, 864080, 992200, 1148312, 1301784, 1414080
+              ]
+            }
+          ],
+          "sampledSites": ["src/common.js:64", "src/node.js:227"]
+        },
+        {
+          "meanGrowthBytes": 1413980,
+          "meanTrendBytesPerCall": 282.796,
+          "passes": [
+            {
+              "status": "growth",
+              "trendBytesPerCall": 282.784,
+              "changeSinceWarmupBytes": [
+                0, 161448, 300528, 449384, 585960, 735856, 863920, 992040, 1148152, 1301624, 1413920
+              ]
+            },
+            {
+              "status": "growth",
+              "trendBytesPerCall": 282.808,
+              "changeSinceWarmupBytes": [
+                0, 161568, 300648, 449504, 586080, 735976, 864040, 992160, 1148272, 1301744, 1414040
+              ]
+            }
+          ],
+          "sampledSites": ["src/common.js:64"]
+        }
+      ]
+    },
+    {
+      "mode": "function",
+      "variant": "fix",
+      "commit": "2b49ba575c21d510c0f4e6fae381705d36378309",
+      "verdict": "stable",
+      "meanGrowthBytes": 64742,
+      "meanTrendBytesPerCall": 13.6995,
+      "aliveOf500": 0,
+      "upstreamTestsPassed": 14,
+      "measurements": [
+        {
+          "meanGrowthBytes": 64632,
+          "meanTrendBytesPerCall": 13.698,
+          "passes": [
+            {
+              "status": "stable",
+              "trendBytesPerCall": 13.698,
+              "changeSinceWarmupBytes": [
+                0, 8304, 14088, 27000, 36312, 46296, 46360, 46480, 54792, 80336, 64632
+              ]
+            },
+            {
+              "status": "stable",
+              "trendBytesPerCall": 13.698,
+              "changeSinceWarmupBytes": [
+                0, 8304, 14088, 27000, 36312, 46296, 46360, 46480, 54792, 80336, 64632
+              ]
+            }
+          ],
+          "sampledSites": []
+        },
+        {
+          "meanGrowthBytes": 64852,
+          "meanTrendBytesPerCall": 13.701,
+          "passes": [
+            {
+              "status": "stable",
+              "trendBytesPerCall": 13.698,
+              "changeSinceWarmupBytes": [
+                0, 8304, 14088, 27000, 36312, 46296, 46360, 46480, 54792, 80336, 64632
+              ]
+            },
+            {
+              "status": "stable",
+              "trendBytesPerCall": 13.704,
+              "changeSinceWarmupBytes": [
+                0, 13736, 13888, 27440, 36752, 46736, 46800, 46920, 55232, 80776, 65072
+              ]
+            }
+          ],
+          "sampledSites": []
+        }
+      ]
+    },
+    {
+      "mode": "service",
+      "variant": "4.2.0",
+      "commit": "80ef62a3af4df95250d77d64edfc3d0e1667e7e8",
+      "verdict": "growth",
+      "meanGrowthBytes": 1514620,
+      "meanTrendBytesPerCall": 286.4758,
+      "aliveOf500": 500,
+      "upstreamTestsPassed": 14,
+      "measurements": [
+        {
+          "meanGrowthBytes": 1517320,
+          "meanTrendBytesPerCall": 287.078,
+          "passes": [
+            {
+              "status": "growth",
+              "trendBytesPerCall": 287.02,
+              "changeSinceWarmupBytes": [
+                0, 237296, 373136, 516872, 675328, 811336, 950368, 1078456, 1236568, 1381840, 1511984
+              ]
+            },
+            {
+              "status": "growth",
+              "trendBytesPerCall": 287.136,
+              "changeSinceWarmupBytes": [
+                0, 247368, 383408, 527176, 685536, 821640, 959616, 1088728, 1246640, 1394864, 1522656
+              ]
+            }
+          ],
+          "sampledSites": ["src/common.js:64"]
+        },
+        {
+          "meanGrowthBytes": 1511920,
+          "meanTrendBytesPerCall": 285.8736,
+          "passes": [
+            {
+              "status": "growth",
+              "trendBytesPerCall": 284.54720000000003,
+              "changeSinceWarmupBytes": [
+                0, 239472, 382416, 526184, 666328, 813760, 950840, 1079728, 1232848, 1382432, 1510224
+              ]
+            },
+            {
+              "status": "growth",
+              "trendBytesPerCall": 287.2,
+              "changeSinceWarmupBytes": [
+                0, 229056, 378408, 531000, 673968, 818096, 953928, 1082816, 1236960, 1386320, 1513616
+              ]
+            }
+          ],
+          "sampledSites": ["src/common.js:64"]
+        }
+      ]
+    },
+    {
+      "mode": "service",
+      "variant": "4.3.0",
+      "commit": "3f56313c1e4a0d59c1054fb9b10026b6903bfba7",
+      "verdict": "stable",
+      "meanGrowthBytes": 167826,
+      "meanTrendBytesPerCall": 18.96480952380952,
+      "aliveOf500": 0,
+      "upstreamTestsPassed": 14,
+      "measurements": [
+        {
+          "meanGrowthBytes": 164344,
+          "meanTrendBytesPerCall": 18.189333333333334,
+          "passes": [
+            {
+              "status": "stable",
+              "trendBytesPerCall": 18.224,
+              "changeSinceWarmupBytes": [
+                0, 78568, 95920, 104344, 122232, 122656, 132632, 133240, 139128, 158672, 161304
+              ]
+            },
+            {
+              "status": "stable",
+              "trendBytesPerCall": 18.154666666666667,
+              "changeSinceWarmupBytes": [
+                0, 90008, 101504, 109472, 128312, 128736, 139512, 139944, 146216, 164752, 167384
+              ]
+            }
+          ],
+          "sampledSites": []
+        },
+        {
+          "meanGrowthBytes": 171308,
+          "meanTrendBytesPerCall": 19.74028571428571,
+          "passes": [
+            {
+              "status": "stable",
+              "trendBytesPerCall": 19.972571428571428,
+              "changeSinceWarmupBytes": [
+                0, 77064, 93312, 107936, 126776, 127200, 138200, 138408, 144680, 163216, 165488
+              ]
+            },
+            {
+              "status": "stable",
+              "trendBytesPerCall": 19.508,
+              "changeSinceWarmupBytes": [
+                0, 97024, 102488, 110400, 137016, 137440, 147416, 144312, 150584, 176456, 177128
+              ]
+            }
+          ],
+          "sampledSites": []
+        }
+      ]
+    }
+  ]
+}

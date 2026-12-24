@@ -1,0 +1,5 @@
+[checks]
+test = ["node", "check.mjs"]
+
+[proof]
+runs = 5

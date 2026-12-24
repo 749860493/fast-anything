@@ -1,11 +1,28 @@
 import { errorText } from './system.js';
+import { commands } from './meta.js';
 
-export function problem(error: unknown) {
+// `command` is the command the user ran, so the hint can point at its own help.
+export function problem(error: unknown, command?: string) {
   const e = error as { issues?: { path: PropertyKey[]; message: string }[] };
   const message = e?.issues?.length
     ? e.issues.map((i) => (i.path.length ? '--' + i.path.join('.') + '  ' : '') + i.message).join('\n')
     : errorText(error);
-  const rules: [RegExp, string, string][] = [
+  const rules: [RegExp, string, string | undefined][] = [
+    [
+      /print a deterministic result|declare output files or state/i,
+      'missing_output',
+      'Print a stable value such as a file digest, or configure output files or state in fast.toml.',
+    ],
+    [
+      /^Check plan changed after review/i,
+      'check_plan_changed',
+      'Review the revised plan with fast-anything check --dry-run before using its new hash.',
+    ],
+    [
+      /^(?:Check plan not found|Invalid check |Duplicate check ID|Unknown check ID|Use a regular check plan)/i,
+      'check_plan_invalid',
+      'Validate fast-checks.json with fast-anything check --dry-run. Add --checks PATH for a different file.',
+    ],
     [
       /cancell?ed|operation was aborted/i,
       'cancelled',
@@ -55,7 +72,9 @@ export function problem(error: unknown) {
     [
       /unknown command|--|input|unknown option/i,
       'invalid_input',
-      'Use fast-anything --help or fast-anything go --help for examples.',
+      command && ([...commands, 'pr', 'demo', 'mcp'] as string[]).includes(command)
+        ? 'Use fast-anything ' + command + ' --help for examples.'
+        : 'Use fast-anything --help for the list of commands.',
     ],
   ];
   const match = rules.find(([re]) => re.test(message));

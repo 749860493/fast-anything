@@ -287,6 +287,8 @@ def _call_once(handle, case, mode):
     after = _encode_inputs(args, kwargs, this, with_this)
     if fast_wire.dumps(after[0]) != before[0]:
         reply["args_after"] = after[0]
+    if fast_wire.dumps(after[1]) != before[1]:
+        reply["kwargs_after"] = after[1]
     if with_this and fast_wire.dumps(after[2]) != before[2]:
         reply["this_after"] = after[2]
     _report_room(reply, room, mode)

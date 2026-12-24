@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "targets": [
+    {
+      "file": "Stock.j",
+      "name": "afterShift",
+      "line": 5,
+      "parameters": ["uint", "uint", "uint"],
+      "run": ["java", "-cp", ".", "StockDriver"]
+    }
+  ]
+}

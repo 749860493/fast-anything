@@ -20,6 +20,11 @@ struct FaProfScope {
     ~FaProfScope() { fa_prof_exit(&frame); }
 };
 #define FA_PROF(id) FaProfScope fa_prof_frame_(id)
+#elif defined(_MSC_VER)
+/* C under cl: the whole body runs in __try, so every return passes through __finally. */
+#pragma warning(disable : 4715 4716)
+#define FA_PROF_BEGIN(id) fa_prof_frame fa_prof_frame_ = fa_prof_enter(id); __try {
+#define FA_PROF_END } __finally { fa_prof_exit(&fa_prof_frame_); }
 #else
 #define FA_PROF(id) __attribute__((cleanup(fa_prof_exit))) fa_prof_frame fa_prof_frame_ = fa_prof_enter(id)
 #endif

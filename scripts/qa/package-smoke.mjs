@@ -2,7 +2,7 @@
 // Copy TypeScript examples out of node_modules before running Node's type stripper.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, existsSync, readFileSync, cpSync, rmSync } from 'node:fs';
+import { mkdtempSync, existsSync, readFileSync, writeFileSync, cpSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
@@ -40,9 +40,21 @@ const installPackage = () => {
 async function verify() {
   installPackage();
   const root = join(install, 'node_modules', '@el4cteo', 'fast-anything');
+  assert.match(
+    run(process.execPath, [join(root, 'scripts', 'qa', 'feats', 'validate.mjs')]),
+    /Verified .*timing and memory intervals/,
+  );
   for (const name of [
     'demo.gif',
     'cli.md',
+    'checks.md',
+    'ts-real-edits.md',
+    'python-memory-edits.md',
+    'v4.md',
+    'size.md',
+    'benchmarks/v4-real.html',
+    'benchmarks/v4-real.json',
+    'benchmarks/v4-windows-x64.json',
     'benchmarks/windows-x64.json',
     'assets/wordmark-gap.svg',
     'fast-anything-help.png',
@@ -57,8 +69,16 @@ async function verify() {
     'benchmarks/vue-style.patch',
   ])
     assert.ok(existsSync(join(root, 'docs', name)), name);
-  for (const name of ['fast-anything', 'fast-optimize', 'fast-port', 'fast-verify'])
+  for (const name of ['fast-anything', 'fast-optimize', 'fast-verify', 'fast-resources'])
     assert.ok(existsSync(join(root, 'skills', name, 'SKILL.md')));
+  for (const ref of [
+    'fast-optimize/references/porting.md',
+    'fast-resources/references/leaks.md',
+    'fast-resources/references/size.md',
+  ])
+    assert.ok(existsSync(join(root, 'skills', ref)), ref);
+  for (const name of ['fast-port', 'fast-leaks', 'fast-size'])
+    assert.ok(!existsSync(join(root, 'skills', name, 'SKILL.md')), name);
   const win = process.platform === 'win32';
   const bin = join(install, 'node_modules', '.bin', 'fast-anything' + (win ? '.cmd' : ''));
   const version = win
@@ -84,32 +104,50 @@ async function verify() {
     assert.equal(client.getServerVersion().version, pkg.version);
     const { tools } = await client.listTools();
     const names = [
-      'doctor',
-      'languages',
       'inspect',
+      'check',
       'scan',
       'plan',
-      'context',
       'prepare',
       'verify',
-      'go',
       'status',
-      'history',
-      'diff',
+      'optimize',
+      'resources',
+      'size',
+      'guard',
       'report',
       'apply',
       'undo',
     ];
     assert.deepEqual(tools.map((t) => t.name).sort(), names.map((n) => 'fast_' + n).sort());
     assert.equal((await call('fast_inspect')).outcome, 'ready');
-    const result = await call('fast_go', { mode: 'native', bundle: true, runs: 5 });
+    assert.ok((await call('fast_size', { artifact: 'package.json' })).size.bytes > 0);
+    const example = join(root, 'examples', 'v4-dispatch');
+    const preview = JSON.parse(
+      run(process.execPath, [
+        join(root, 'dist', 'cli.js'),
+        'check',
+        '--dry-run',
+        '--json',
+        '--cwd',
+        example,
+      ]),
+    );
+    assert.equal(preview.check.status, 'preview');
+    assert.equal(preview.check.results.length, 2);
+    const result = await call('fast_optimize', { action: 'go', mode: 'native', bundle: true, runs: 5 });
     assert.deepEqual(load(), original);
     const { session, winner } = result;
     assert.equal(result.outcome, 'verified', JSON.stringify(result.attempts.map((a) => a.result?.reason)));
     const status = await call('fast_status', { session });
     assert.equal(status.winner, winner);
     assert.deepEqual(status.scan.stdoutChecks, { profile: true, census: true });
-    const explanation = await call('fast_context', { session, attempt: winner, compact: true });
+    const explanation = await call('fast_status', {
+      action: 'context',
+      session,
+      attempt: winner,
+      compact: true,
+    });
     assert.equal(
       explanation.context.opportunity.focus.file,
       status.attempts.find((a) => a.id === winner).focus.file,
@@ -117,7 +155,8 @@ async function verify() {
     assert.ok(explanation.context.checks.includes('test'));
     assert.equal(explanation.actions[0].tool, 'fast_plan');
     const next = status.actions[0];
-    assert.equal(next.tool, 'fast_diff');
+    assert.equal(next.tool, 'fast_status');
+    assert.equal(next.args.action, 'diff');
     const [cli, ...args] = next.argv;
     const diff = JSON.parse(run(cli, args));
     assert.equal(diff.diff, (await call(next.tool, next.args)).diff);
@@ -140,6 +179,22 @@ async function verify() {
     }
     assert.deepEqual(load(), original);
     assert.equal(run(process.execPath, ['report.ts'], caseDir), reference);
+    writeFileSync(
+      join(caseDir, 'fast-checks.json'),
+      JSON.stringify({
+        schema: 1,
+        checks: [{ kind: 'size', id: 'package', artifact: 'package.json', maxBytes: 65536 }],
+      }),
+      { flag: 'wx' },
+    );
+    const discovery = await call('fast_inspect', { compact: true });
+    assert.equal(discovery.checkPlan, 'fast-checks.json');
+    const review = await call('fast_check', { dryRun: true, compact: true });
+    assert.equal(review.check.status, 'preview');
+    assert.equal(review.actions[0].args.planHash, review.check.planHash);
+    const checked = await call(review.actions[0].tool, review.actions[0].args);
+    assert.equal(checked.check.status, 'pass');
+    assert.equal(checked.check.results[0].size.actual, readFileSync(join(caseDir, 'package.json')).length);
     console.log(
       pkg.version,
       '·',

@@ -1,13 +1,14 @@
 //! Verify a committed candidate in a disposable checkout. A failed gate stops the clock.
 use super::*;
 use fa_core::{
-    capture::{Case, case_stream},
+    capture::{CaptureInfo, Case, case_stream},
     proof::Standing,
     protocol::{Pin, ProbeSpec, ReplayMode},
 };
 use fa_measure::{
     capture::{CaptureOptions, capture},
     run::{self, RunSpec},
+    testcount::{self, TestCount},
 };
 use fa_proof::{
     compare::{self, Rules},
@@ -19,27 +20,35 @@ use std::{fs, time::Duration};
 
 const SEED: u64 = 831_557;
 
-fn checks(p: &Project, tree: &Path, build: &[String]) -> Result<Vec<String>> {
+fn checks(p: &Project, tree: &Path, build: &[String]) -> Result<(Vec<String>, Option<TestCount>)> {
     let c = &p.config.checks;
     let timeout = c.timeout.map(|t| t.duration()).unwrap_or(Duration::from_secs(300));
     let native = (!build.is_empty()).then(|| Cmd::Argv(build.to_vec()));
     let mut passed = Vec::new();
+    let mut count = None;
     let commands = [
-        ("target build", native.as_ref()),
-        ("build", c.build.as_ref()),
-        ("lint", c.lint.as_ref()),
-        ("typecheck", c.typecheck.as_ref()),
-        ("test", c.test.as_ref()),
+        ("target build", native.as_ref(), false),
+        ("build", c.build.as_ref(), false),
+        ("lint", c.lint.as_ref(), false),
+        ("typecheck", c.typecheck.as_ref(), false),
+        ("test", c.test.as_ref(), true),
     ];
-    for (name, cmd) in commands.into_iter().chain(c.extra.iter().map(|x| (x.name.as_str(), Some(&x.run)))) {
+    for (name, cmd, tests) in commands.into_iter().chain(c.extra.iter().map(|x| (x.name.as_str(), Some(&x.run), false)))
+    {
         if let Some(cmd) = cmd {
             Events.detail(name);
-            let result = run::run_check(p, tree, cmd, timeout, None)?;
+            let result = if tests {
+                let (outcome, reported) = run::run_counted_tests(p, tree, cmd, timeout)?;
+                count = reported;
+                outcome
+            } else {
+                run::run_check(p, tree, cmd, timeout, None)?
+            };
             ensure!(result.ok, "{name} failed. {}", result.summary);
             passed.push(name.to_owned());
         }
     }
-    Ok(passed)
+    Ok((passed, count))
 }
 
 fn session(
@@ -100,6 +109,10 @@ struct Counts {
     witnesses: usize,
     mutants: usize,
     caught: usize,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    witness_mix: Option<witness::Composition>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    mutations: Vec<Value>,
     #[serde(skip_serializing_if = "std::collections::BTreeSet::is_empty")]
     build_flags: std::collections::BTreeSet<String>,
 }
@@ -130,11 +143,38 @@ fn replay_scope(
     ids.sort();
     ids.dedup();
     ensure!(ids.len() == targets.len(), "each edited function requires a distinct runtime symbol");
-    let key = fa_core::short_hash(&serde_json::to_string(&("capture-v2", &ids))?);
+    let key = fa_core::short_hash(&serde_json::to_string(&("capture-v3", &ids, seed))?);
     let dir = p.layout.capture_dir(&key);
     let expected = reference.stdout.as_deref();
     let digest = dir.join("stdout.hash");
-    if !dir.join("ready").exists() || (expected.is_some() && !digest.exists()) {
+    // Only reuse a completed capture with its coverage. A failed or interrupted
+    // recording never qualifies a later attempt to skip the recorder.
+    let ready = dir.join("ready");
+    let metadata = dir.join("capture.json");
+    let cached = if ready.is_file()
+        && (expected.is_none() || digest.is_file())
+        && dir.join("visible.jsonl").is_file()
+        && dir.join("held-out.jsonl").is_file()
+    {
+        fs::read(&metadata).ok().and_then(|bytes| serde_json::from_slice::<CaptureInfo>(&bytes).ok()).filter(|info| {
+            info.tests_ok != Some(false)
+                && info.tests_ok.is_some() == (p.config.capture.tests && p.config.checks.test.is_some())
+                && info.targets.len() == ids.len()
+                && ids.iter().all(|id| info.targets.iter().any(|t| t.target == *id))
+        })
+    } else {
+        None
+    };
+    let fresh = cached.is_none();
+    let info = if let Some(info) = cached {
+        info
+    } else {
+        if ready.exists() {
+            fs::remove_file(&ready)?;
+        }
+        if digest.exists() {
+            fs::remove_file(&digest)?;
+        }
         capture(
             p,
             &CaptureOptions {
@@ -146,15 +186,31 @@ fn replay_scope(
                 seed,
             },
             &Events,
-        )?;
-        fs::write(dir.join("ready"), "1")?;
+        )?
+    };
+    let coverage = json!({
+        "tests":match info.tests_ok {Some(true)=>"passed", Some(false)=>"failed",None=>"omitted"},
+        "targets":info.targets.iter().map(|t|json!({
+            "target":t.target, "callsSeen":t.calls_seen, "visible":t.visible, "heldOut":t.held_out,
+            "fromTests":t.from_tests,"unusable":t.unusable
+        })).collect::<Vec<_>>(),
+    });
+    if info.tests_ok == Some(false) {
+        let mut partial = serde_json::to_value(Counts::default())?;
+        partial["capture"] = coverage;
+        return Ok(partial);
     }
     if let Some(expected) = expected
-        && fs::read_to_string(&digest)? != expected
+        && fs::read_to_string(&digest).as_deref().ok() != Some(expected)
     {
-        // A retry needs fresh observations after an output mismatch.
-        fs::remove_file(dir.join("ready"))?;
+        if ready.exists() {
+            fs::remove_file(&ready)?;
+        }
         bail!("inconclusive replay. Output changed during call recording. Check for variable output and retry.");
+    }
+    if fresh {
+        fs::write(metadata, serde_json::to_vec(&info)?)?;
+        fs::write(ready, "1")?;
     }
     let mut total = Counts::default();
     let mut detail = Vec::new();
@@ -167,30 +223,9 @@ fn replay_scope(
         detail.push(json!({"source":source.id(),"runtime":live.id(),"counts":counts}));
     }
     let mut evidence = serde_json::to_value(total)?;
+    evidence["capture"] = coverage;
     evidence["targets"] = Value::Array(detail);
     Ok(evidence)
-}
-
-// Evaluate small counterexamples first. Inverting one predicate can turn a
-// linear-size output into a cartesian product. A crash or timeout is never
-// evidence of a caught bug, and must not hide a small distinguishing case.
-fn retain_witness<T>(pool: &mut Vec<(usize, T)>, bytes: usize, item: T, budget: usize) {
-    const LIMIT: usize = 40;
-    let pos = pool.partition_point(|(n, _)| *n <= bytes);
-    if pos >= LIMIT {
-        return;
-    }
-    pool.insert(pos, (bytes, item));
-    let mut remaining = budget;
-    let mut keep = 0;
-    for (size, _) in pool.iter().take(LIMIT) {
-        if keep > 0 && *size > remaining {
-            break;
-        }
-        remaining = remaining.saturating_sub(*size);
-        keep += 1;
-    }
-    pool.truncate(keep);
 }
 
 // Count wire bytes without allocating a second copy of large arguments.
@@ -227,7 +262,25 @@ fn replay(p: &Project, r: &Request, target: &SymbolRef, source_id: &str, dir: &P
     if !flags.is_empty() {
         Events.detail(&format!("Restoring {} recorded build flags", flags.len()));
     }
-    let (mut original, a) = session(p, r, &r.base, target, seed, &flags)?;
+    // Nothing recorded, or an original that cannot run on its own, says nothing about the edit:
+    // both leave the trial unjudged rather than rejected.
+    let mut seen = false;
+    for file in ["visible.jsonl", "held-out.jsonl"] {
+        for case in case_stream(&dir.join(file))? {
+            if case?.target == id {
+                seen = true;
+                break;
+            }
+        }
+    }
+    ensure!(
+        seen,
+        "no replayable calls were recorded for {id}. Choose a function exercised by the workload, \
+         or scan with --whole to compare the entire command"
+    );
+    let (mut original, a) = session(p, r, &r.base, target, seed, &flags).map_err(|e| {
+        anyhow::anyhow!("inconclusive replay. The original cannot run on its own, so scan with --whole to compare the entire command. {e}")
+    })?;
     let (mut control, b) = session(p, r, &r.base, target, seed, &flags)?;
     let (mut candidate, c) = session(p, r, &r.candidate, target, seed, &flags)?;
     Events.step(&format!("Replaying recorded calls for {id}"));
@@ -235,9 +288,8 @@ fn replay(p: &Project, r: &Request, target: &SymbolRef, source_id: &str, dir: &P
     // input pool and a bounded set of reference answers for mutation tests.
     // These limits never skip a recording during the correctness comparison.
     const SEED_BYTES: usize = 4 * 1024 * 1024;
-    const WITNESS_BYTES: usize = 2 * 1024 * 1024;
     let mut seed_budget = SEED_BYTES;
-    let mut stable = Vec::new();
+    let mut stable = witness::Witnesses::new();
     let mut seeds = Vec::new();
     let mut recorded = 0usize;
     let mut hidden = 0usize;
@@ -253,12 +305,13 @@ fn replay(p: &Project, r: &Request, target: &SymbolRef, source_id: &str, dir: &P
             || !answer.effects_ok
             || !answer.refused.is_empty()
             || !compare::stable(&answer, &other, &rules)
+            || answer.effects_unused != other.effects_unused
         {
             ensure!(!required, "unstable or unavailable original during replay on {id} (case {number})");
             return Ok(false);
         }
         let got = candidate.call(c, &input, mode, timeout);
-        if let Some(mismatch) = compare::compare(&answer, &got, &rules) {
+        if let Some(mismatch) = effects::difference(&answer, &got, &rules, &input.effects) {
             bail!("replay mismatch on {id}, case {number} ({:?} at {})", mismatch.kind, mismatch.path);
         }
         ensure!(
@@ -266,8 +319,15 @@ fn replay(p: &Project, r: &Request, target: &SymbolRef, source_id: &str, dir: &P
             "replay reached an unexpected effect on {id}"
         );
         if proof.planted_bugs > 0 {
-            let bytes = wire_size(&(&input, &answer.result, &answer.raised, &answer.args_after, &answer.this_after))?;
-            retain_witness(&mut stable, bytes, (input, mode, answer), WITNESS_BYTES);
+            let bytes = wire_size(&(
+                &input,
+                &answer.result,
+                &answer.raised,
+                &answer.args_after,
+                &answer.kwargs_after,
+                &answer.this_after,
+            ))?;
+            stable.insert(case, answer.raised.is_some(), bytes, (input, mode, answer));
         }
         Ok(true)
     };
@@ -287,6 +347,7 @@ fn replay(p: &Project, r: &Request, target: &SymbolRef, source_id: &str, dir: &P
                 // Only input data is needed to derive additional examples.
                 case.result = None;
                 case.args_after = None;
+                case.kwargs_after = None;
                 case.this_after = None;
                 case.raised = None;
                 let bytes = wire_size(&case)?;
@@ -297,7 +358,6 @@ fn replay(p: &Project, r: &Request, target: &SymbolRef, source_id: &str, dir: &P
             }
         }
     }
-    ensure!(recorded > 0, "no replayable calls were recorded for {id}. Choose a function exercised by the workload");
     let requested = proof.fuzz.min(64);
     if requested > 0 && !seeds.is_empty() {
         Events.step("Checking generated boundary cases");
@@ -314,28 +374,40 @@ fn replay(p: &Project, r: &Request, target: &SymbolRef, source_id: &str, dir: &P
     let lang = Language::from_path(&target.file).context("unsupported file")?;
     let mutants = fa_graph::plant_bugs(&text, lang, &target.name, proof.planted_bugs.min(3), seed);
     let mut detected = 0;
+    let mut mutations = Vec::new();
     if !mutants.is_empty() {
         Events.step("Checking sensitivity with planted bugs");
         for mutant in &mutants {
             ensure!(!fa_sys::proc::cancelled(), "worker cancelled");
             fs::write(&path, &mutant.text)?;
-            let trial = (|| -> Result<bool> {
+            let mut tried = 0;
+            let trial = (|| -> Result<Option<(fa_core::capture::CaseOrigin, fa_core::proof::FailureKind)>> {
                 let (mut s, h) = session(p, r, &r.base, target, seed, &flags)?;
-                for (_, (input, mode, expected)) in &stable {
+                for (origin, (input, mode, expected)) in stable.iter() {
+                    ensure!(!fa_sys::proc::cancelled(), "worker cancelled");
+                    tried += 1;
                     let actual = s.call(h, input, *mode, timeout.min(Duration::from_millis(650)));
-                    if actual.failure.is_some() {
-                        break;
-                    }
-                    if compare::compare(expected, &actual, &rules).is_some() {
-                        return Ok(true);
+                    ensure!(actual.failure.is_none() && actual.refused.is_empty(), "mutation replay was interrupted");
+                    if let Some(difference) = effects::difference(expected, &actual, &rules, &input.effects) {
+                        return Ok(Some((origin, difference.kind)));
                     }
                 }
-                Ok(false)
+                Ok(None)
             })();
             fs::write(&path, &text)?;
-            if trial.unwrap_or(false) {
-                detected += 1
-            }
+            ensure!(!fa_sys::proc::cancelled(), "worker cancelled");
+            let mut detail = json!({"id":mutant.id,"kind":mutant.kind,"line":mutant.line,"tried":tried});
+            detail["status"] = match trial {
+                Ok(Some((origin, kind))) => {
+                    detected += 1;
+                    detail["origin"] = json!(origin);
+                    detail["mismatch"] = json!(kind);
+                    json!("caught")
+                }
+                Ok(None) => json!("survived"),
+                Err(_) => json!("inconclusive"),
+            };
+            mutations.push(detail);
         }
         ensure!(detected > 0, "inconclusive replay. Cases missed every planted bug");
     }
@@ -347,21 +419,36 @@ fn replay(p: &Project, r: &Request, target: &SymbolRef, source_id: &str, dir: &P
         witnesses: stable.len(),
         mutants: mutants.len(),
         caught: detected,
+        witness_mix: (!mutants.is_empty()).then(|| stable.composition()),
+        mutations,
         build_flags: flags.into_keys().collect(),
     })
 }
 
 fn sample(p: &Project, w: &Workload, tree: &Path, folder: &Path, watch: bool) -> Result<run::Run> {
+    measured_sample(p, w, tree, folder, watch, false)
+}
+
+fn measured_sample(
+    p: &Project,
+    w: &Workload,
+    tree: &Path,
+    folder: &Path,
+    watch: bool,
+    graphics: bool,
+) -> Result<run::Run> {
     let mut spec = RunSpec::new(tree, w, Hygiene::copy(), folder);
+    spec.monitor_gpu = graphics;
     spec.run_state = true;
     spec.save_outputs = true;
     if watch {
         spec.probe = Some(ProbeSpec { writes: true, seed: Some(SEED), ..Default::default() });
     }
     let result = run::run(p, &spec, &NoProgress)?;
-    ensure!(result.ok, "workload failed. {}", result.output_end(6));
-    ensure!(result.state.iter().all(|s| s.ok), "a state command failed");
+    ensure!(!result.sample.timed_out, "workload timed out and was stopped");
+    ensure!(result.ok, "workload failed. {} {}", result.problems.join(" "), result.output_end(6));
     ensure!(result.problems.is_empty(), "incomplete observation. {}", result.problems.join(" "));
+    ensure!(result.state.iter().all(|s| s.ok), "a state command failed");
     Ok(result)
 }
 
@@ -380,6 +467,62 @@ fn fingerprint<'a>(w: &Workload, x: &'a run::Run) -> Result<Observation<'a>> {
         outputs: x.outputs.iter().map(|o| (o.path.as_str(), o.hash.as_str())).collect(),
         state: x.state.iter().map(|s| s.hash.as_str()).collect(),
     })
+}
+
+/// Collect a reference on an isolated checkout. The build, reference run and
+/// warmup are outside the measured population. Do not retain program output.
+pub(super) fn measure_resources(p: &Project, w: &Workload, r: &Request) -> Result<Value> {
+    let runs = r.runs.unwrap_or(5);
+    ensure!((3..=100).contains(&runs), "expected 3–100 runs");
+    let root = r.state.join("resources");
+    if let Some(cmd) = &p.config.checks.build {
+        Events.step("Building the workload");
+        let timeout = p.config.checks.timeout.map(|t| t.duration()).unwrap_or(Duration::from_secs(300));
+        let built = run::run_check(p, &r.base, cmd, timeout, None)?;
+        ensure!(built.ok, "build failed. {}", built.summary);
+    }
+    Events.step("Establishing reference output");
+    let reference = sample(p, w, &r.base, &root.join("reference"), false)?;
+    let expected = fingerprint(w, &reference)?;
+    ensure!(
+        expected.stdout.as_ref().is_some_and(|s| *s != fa_sys::fs::hash_bytes(b""))
+            || !reference.outputs.is_empty()
+            || !reference.state.is_empty(),
+        "print a deterministic result or declare output files or state in fast.toml"
+    );
+    ensure!(w.outputs.is_empty() || !reference.outputs.is_empty(), "declared output files are missing");
+    for _ in 0..w.warmup {
+        run::warm(p, &r.base, w, Hygiene::copy())?;
+    }
+    let mut readings = resources::Resources::default();
+    let mut direct_gpu = resources::DirectGpu::default();
+    let mut samples = Vec::new();
+    for i in 1..=runs {
+        Events.step(&format!("Measuring resources {i} / {runs}"));
+        let x = measured_sample(p, w, &r.base, &root.join(format!("run-{i}")), false, true)?;
+        ensure!(
+            expected == fingerprint(w, &x)?,
+            "the workload result changed between runs. Use repeatable inputs and outputs"
+        );
+        readings.observe(0, &x);
+        direct_gpu.observe(x.processes, x.gpu);
+        samples.push(x.sample.wall_s);
+    }
+    let mut report = json!({
+        "runs":runs, "seconds":fa_stats::median(&samples),"samples":samples,
+        "metrics":readings.readings(), "outputChecked":true,
+        "scope":{
+            "memory":if cfg!(windows){"peak committed memory across the Windows process job"}else{"largest individual peak RSS from wait4, omitted when descendants are observed"},
+            "resident":if cfg!(windows){Some("peak working set of the direct process only, excluding descendants")}else{None},
+            "cpu":if cfg!(windows){"process job CPU time"}else{"CPU time reported by wait4"},
+            "gpu":"sampled engine time and dedicated memory for the direct process, omitted when child processes are observed",
+            "io":if cfg!(windows) {Some("Windows I/O includes files, pipes, devices and network traffic across the process job.")} else if cfg!(target_os="linux"){Some("Linux I/O is block traffic charged to the process and descendants it waited for.")}else{None}
+        }
+    });
+    if let Some(direct) = direct_gpu.readings() {
+        report["directGpu"] = direct;
+    }
+    Ok(report)
 }
 
 fn writes(p: &Project, w: &Workload, r: &Request, root: &Path, expected: &Observation<'_>) -> Result<usize> {
@@ -413,8 +556,77 @@ fn writes(p: &Project, w: &Workload, r: &Request, root: &Path, expected: &Observ
     Ok(a.len())
 }
 
+/// A regression test compares complete programs. Let the coordinator interpret
+/// the same measured interval as a maximum slowdown instead of a minimum gain.
+pub(super) fn guard(p: &Project, w: &Workload, r: &Request) -> Result<Value> {
+    ensure!(r.target.is_none() && r.additional.is_empty(), "guard does not replay individual functions");
+    let state = r.state.canonicalize()?;
+    for tree in [&r.base, &r.candidate] {
+        ensure!(
+            tree.parent() == Some(&r.state)
+                && tree.canonicalize()?.parent() == Some(&state)
+                && !tree.is_symlink()
+                && tree.join(".git").is_dir()
+                && !tree.join(".git").is_symlink(),
+            "expected independent private checkouts"
+        );
+    }
+    ensure!(r.base.canonicalize()? != r.candidate.canonicalize()?, "guard needs two distinct checkouts");
+    if let Some(dir) = &w.cwd {
+        let dir = fa_core::norm_path(dir.trim());
+        ensure!(
+            dir.is_empty()
+                || dir == "."
+                || (relative_path(&dir)
+                    && !dir.contains(':')
+                    && !dir.split('/').any(|p| p.eq_ignore_ascii_case(".git"))),
+            "expected a relative guard workload cwd inside the checkout"
+        );
+    }
+    ensure!(
+        w.kind != fa_core::config::WorkloadKind::Server || w.drive.is_some(),
+        "guard cannot measure a fixed server duration. Use a drive command or --scenario"
+    );
+    ensure!(w.warmup <= 100, "guard accepts at most 100 warmup runs");
+    for limit in [w.timeout, p.config.checks.timeout].into_iter().flatten() {
+        ensure!(limit.0 > 0.0 && limit.0 <= 3600.0, "guard timeout must be positive and at most one hour");
+    }
+    let mut budgets = p.config.budgets.iter().filter(|b| b.workload == w.name);
+    let budget = budgets.next();
+    ensure!(budgets.next().is_none(), "choose one budget per workload");
+    ensure!(
+        budget.is_none_or(|b| b.max_memory.is_none() && b.max_time.is_none()),
+        "guard supports max_regression only. Absolute time and memory budgets cannot be enforced"
+    );
+    let mut result = match run(p, w, r) {
+        Ok(value) => value,
+        Err(e) if e.to_string().starts_with("incomplete observation.") => {
+            json!({"status":"inconclusive","reason":e.to_string()})
+        }
+        Err(e) => return Err(e),
+    };
+    result["workload"] = json!(w.name);
+    result["command"] = json!(w.run.display());
+    result["maxRegression"] = json!(budget.and_then(|b| b.max_regression));
+    Ok(result)
+}
+
+fn different(r: &Request, side: &str) -> Result<Value> {
+    let reason = format!("{side} output, state or exit status differs from original");
+    if r.op == "guard" {
+        return Ok(json!({"status":"mismatch","reason":reason}));
+    }
+    bail!(reason)
+}
+
+fn unstable_reference() -> Value {
+    json!({
+        "status": "inconclusive",
+        "reason": "Baseline output, state or exit status varied between runs. Use a deterministic workload."
+    })
+}
+
 pub(super) fn run(p: &Project, w: &Workload, r: &Request) -> Result<Value> {
-    let target = r.target.as_ref().context("missing target")?;
     ensure!(
         r.candidate.starts_with(&r.state) && r.candidate.join(".git").exists() && r.base != r.candidate,
         "invalid trial"
@@ -424,7 +636,11 @@ pub(super) fn run(p: &Project, w: &Workload, r: &Request) -> Result<Value> {
         r.additional.len() <= 7 && (r.additional.is_empty() || (!whole && r.build.is_empty())),
         "additional functions need a same-language replay trial"
     );
-    let mut scope = vec![(target, r.runtime_target.as_ref().unwrap_or(target))];
+    let mut scope = Vec::new();
+    if r.op != "guard" {
+        let target = r.target.as_ref().context("missing target")?;
+        scope.push((target, r.runtime_target.as_ref().unwrap_or(target)));
+    }
     for extra in &r.additional {
         scope.push((&extra.focus, extra.runtime.as_ref().unwrap_or(&extra.focus)));
     }
@@ -471,13 +687,54 @@ pub(super) fn run(p: &Project, w: &Workload, r: &Request) -> Result<Value> {
     let cfg = &p.config.proof;
     let seed = cfg.seed.unwrap_or(SEED);
     let runs = r.runs.unwrap_or(cfg.runs);
-    let gain = r.gain.unwrap_or(cfg.min_gain.0);
+    let gain = if r.op == "guard" { 0.0 } else { r.gain.unwrap_or(cfg.min_gain.0) };
+    let slowdown = r.slowdown.unwrap_or(0.05);
+    ensure!(slowdown.is_finite() && slowdown >= 0.0, "expected a nonnegative slowdown limit");
     ensure!((3..=100).contains(&runs) && (0.0..1.0).contains(&gain), "expected 3–100 runs and a gain below 100%");
     let root = r.state.join("checks").join(fa_core::now_ms().to_string());
     Events.step("Baseline checks");
-    checks(p, &r.base, &[])?;
+    let (_, original_tests) = checks(p, &r.base, &[])?;
     Events.step("Candidate checks");
-    let checks = checks(p, &r.candidate, &r.build)?;
+    let (checks, candidate_tests) = match checks(p, &r.candidate, if r.op == "guard" { &[] } else { &r.build }) {
+        Ok(done) => done,
+        // The same command has just passed on the original. A failure here is a change in
+        // behavior, not a comparison that could not run. The output stays out of the reason.
+        Err(e) if r.op == "guard" && e.to_string().starts_with("test failed.") => {
+            return Ok(json!({
+                "status": "mismatch",
+                "reason": "The test command passes on the original revision and fails on the candidate."
+            }));
+        }
+        Err(e) => return Err(e),
+    };
+    let counts = original_tests.map(|before| {
+        json!({"runner":before.runner, "before":before.passed,
+        "after":candidate_tests.filter(|after|after.runner==before.runner).map(|after|after.passed)})
+    });
+    if let Some(reason) = testcount::shortfall(original_tests, candidate_tests) {
+        let comparable = original_tests.zip(candidate_tests).is_some_and(|(a, b)| a.runner == b.runner);
+        let status = if !comparable {
+            "inconclusive"
+        } else if r.op == "guard" {
+            "mismatch"
+        } else {
+            "rejected"
+        };
+        return Ok(json!({"status":status,"reason":reason,"checks":checks,"testCounts":counts}));
+    }
+    if r.op == "guard"
+        && let Some(dir) = &w.cwd
+    {
+        // A build may have just created this folder. Resolve it in both copies
+        // before any reset can enter a linked dependency or an outside path.
+        let dir = fa_core::norm_path(dir.trim());
+        for tree in [&r.base, &r.candidate] {
+            ensure!(
+                tree.join(&dir).canonicalize()?.starts_with(tree.canonicalize()?),
+                "guard workload cwd escapes its checkout"
+            );
+        }
+    }
     Events.step("Establishing clean output");
     let reference = sample(p, w, &r.base, &root.join("reference"), false)?;
     let expected = fingerprint(w, &reference)?;
@@ -511,7 +768,15 @@ pub(super) fn run(p: &Project, w: &Workload, r: &Request) -> Result<Value> {
                 live.file
             );
         }
-        (Some(replay_scope(p, w, r, &scope, &expected, seed)?), Some(writes(p, w, r, &root, &expected)?))
+        let evidence = replay_scope(p, w, r, &scope, &expected, seed)?;
+        if evidence["capture"]["tests"] == "failed" {
+            return Ok(json!({
+                "status":"inconclusive","level":"replay",
+                "reason":"Tests did not complete successfully under the recorder. Check the test command and retry.",
+                "replay":evidence,"checks":checks,"testCounts":counts,"observed":observed
+            }));
+        }
+        (Some(evidence), Some(writes(p, w, r, &root, &expected)?))
     };
     if whole {
         let stdout = matches!(stdout_mode, "exact" | "filtered");
@@ -521,24 +786,46 @@ pub(super) fn run(p: &Project, w: &Workload, r: &Request) -> Result<Value> {
         );
         ensure!(w.outputs.is_empty() || !reference.outputs.is_empty(), "declared output files are missing");
         let probe = sample(p, w, &r.candidate, &root.join("candidate-check"), false)?;
-        ensure!(expected == fingerprint(w, &probe)?, "candidate output, state or exit status differs from original");
+        if expected != fingerprint(w, &probe)? {
+            // Repeat only on disagreement. Variable baseline observations
+            // are insufficient evidence of a behavior change in the revision.
+            if r.op == "guard" {
+                let retry = sample(p, w, &r.base, &root.join("reference-check"), false)?;
+                if expected != fingerprint(w, &retry)? {
+                    return Ok(unstable_reference());
+                }
+            }
+            return different(r, "candidate");
+        }
     }
-    for _ in 0..w.warmup {
-        for tree in [&r.base, &r.candidate] {
-            run::warm(p, tree, w, Hygiene::copy())?;
+    for i in 0..w.warmup {
+        for (side, tree) in [("baseline", &r.base), ("candidate", &r.candidate)] {
+            if r.op == "guard" {
+                let warm = sample(p, w, tree, &root.join(format!("warm-{i}-{side}")), false)?;
+                if expected != fingerprint(w, &warm)? {
+                    if side == "baseline" {
+                        return Ok(unstable_reference());
+                    }
+                    return different(r, side);
+                }
+            } else {
+                run::warm(p, tree, w, Hygiene::copy())?;
+            }
         }
     }
     let mut times: [Vec<f64>; 3] = Default::default();
+    let mut costs = resources::Resources::default();
     let mut memory: [Vec<u64>; 3] = Default::default();
     // A caller that names a run count gets exactly that many. Otherwise a close first reading is
     // extended once, up to proof.max_runs, and judged again on all the runs with the same rules.
-    let limit = if r.runs.is_some() { runs } else { cfg.max_runs.clamp(runs, 100) };
+    let limit = if r.runs.is_some() || r.op == "guard" { runs } else { cfg.max_runs.clamp(runs, 100) };
     let mut target = runs;
     let mut extended_from = None;
     let (d, ratio, ok, measured) = loop {
         let done = times[0].len();
         let order_seed = if done == 0 { seed } else { seed ^ EXTENSION_SALT };
-        for (i, side) in fa_stats::interleave_seeded(target - done as u32, true, order_seed).iter().enumerate() {
+        let remaining = target - u32::try_from(done)?;
+        for (i, side) in fa_stats::interleave_seeded(remaining, true, order_seed).iter().enumerate() {
             let (ix, tree) = match side {
                 Side::Base => (0, &r.base),
                 Side::Candidate => (1, &r.candidate),
@@ -546,17 +833,26 @@ pub(super) fn run(p: &Project, w: &Workload, r: &Request) -> Result<Value> {
             };
             let n = 3 * done + i;
             Events.step(&format!("Benchmark {} / {}   ·   {side:?}", n + 1, 3 * target));
-            let x = sample(p, w, tree, &root.join(format!("run-{n}")), false)?;
-            ensure!(expected == fingerprint(w, &x)?, "{side:?} output, state or exit status differs from original");
+            let x =
+                measured_sample(p, w, tree, &root.join(format!("run-{n}")), false, r.graphics || r.goal.graphics())?;
+            if expected != fingerprint(w, &x)? {
+                if r.op == "guard" && ix != 1 {
+                    return Ok(unstable_reference());
+                }
+                return different(r, &format!("{side:?}"));
+            }
             times[ix].push(x.sample.wall_s);
+            costs.observe(ix, &x);
             if let Some(peak) = x.sample.peak_rss_bytes {
                 memory[ix].push(peak);
             }
         }
         let d = fa_stats::decide(&times[0], &times[1], &times[2], gain, seed);
+        // Keep the existing per-process Unix growth check for speed trials,
+        // even when we cannot attribute memory savings to the whole workload.
         let (ratio, ok) = fa_stats::memory_decide(&memory[0], &memory[1], cfg.max_memory_growth.0);
         let measured = memory[0].len() == times[0].len() && memory[1].len() == times[1].len() && ratio.is_finite();
-        if !(target < limit && measured && ok && close_call(&d, gain)) {
+        if r.goal.resource() || !(target < limit && measured && ok && close_call(&d, gain)) {
             break (d, ratio, ok, measured);
         }
         Events.step(&format!("Benchmark is close after {target} runs per side. Extending to {limit}"));
@@ -564,10 +860,14 @@ pub(super) fn run(p: &Project, w: &Workload, r: &Request) -> Result<Value> {
         target = limit;
     };
     let [base, trial, control] = times;
-    let (status, reason) = if !measured {
+    let (status, reason) = if r.op == "guard" {
+        ("measured", "whole-workload timing complete")
+    } else if !measured {
         ("inconclusive", "missing peak memory samples")
     } else if !ok {
         ("rejected", "memory budget exceeded")
+    } else if r.goal.resource() {
+        costs.verdict(r.goal, &d, slowdown, gain, seed)
     } else if d.judged && d.standing == Standing::Faster {
         ("keep", "gain clears noise and minimum gain")
     } else if d.standing == Standing::Slower {
@@ -575,9 +875,16 @@ pub(super) fn run(p: &Project, w: &Workload, r: &Request) -> Result<Value> {
     } else {
         ("inconclusive", "gain did not clear noise and minimum gain")
     };
+    let ratio = (measured && costs.comparable_memory()).then_some(ratio);
     let mut result = json!({"status":status,"level":if whole{"workload"}else{"replay"},"reason":reason,"checks":checks,"writes":writes,"replay":replay,"observed":observed,
-     "timing":{"speedup":d.speedup,"low":d.ci_low,"high":d.ci_high,"noise":d.noise,"memoryRatio":ratio,"minGain":gain,
+     "timing":{"goal":r.goal,"resources":costs.comparison(gain,seed),"speedup":d.speedup,"low":d.ci_low,"high":d.ci_high,"noise":d.noise,"memoryRatio":ratio,"minGain":gain,
      "before":fa_stats::median(&base),"after":fa_stats::median(&trial),"samples":{"base":base,"trial":trial,"control":control}}});
+    if let Some(counts) = counts {
+        result["testCounts"] = counts;
+    }
+    if r.goal.resource() {
+        result["timing"]["maxSlowdown"] = json!(slowdown);
+    }
     if let Some(first) = extended_from {
         result["timing"]["extendedFrom"] = json!(first);
     }
@@ -621,18 +928,7 @@ mod tests {
         assert!(!close_call(&reading(1.5, 0.0, 0.0, Standing::Same, false), 0.03));
     }
     #[test]
-    fn small_witnesses_survive_a_large_recording_and_keep_a_hard_count_limit() {
-        let mut pool = vec![];
-        retain_witness(&mut pool, 300, "large", 100);
-        assert_eq!(pool.len(), 1);
-        for n in [70, 20, 50, 5] {
-            retain_witness(&mut pool, n, "small", 100);
-        }
-        assert_eq!(pool, vec![(5, "small"), (20, "small"), (50, "small")]);
-        for _ in 0..100 {
-            retain_witness(&mut pool, 1, "edge", 100);
-        }
-        assert_eq!(pool.len(), 40);
+    fn wire_budget_counts_escaped_json_bytes() {
         let value = json!({"unicode":"È🚀","escaped":"line\nbreak","number":123});
         assert_eq!(wire_size(&value).unwrap(), serde_json::to_vec(&value).unwrap().len());
     }

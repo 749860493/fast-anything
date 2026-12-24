@@ -69,7 +69,7 @@ impl LanguageAdapter for NodeAdapter {
     }
 
     fn languages(&self) -> &'static [Language] {
-        &[Language::JavaScript, Language::TypeScript]
+        &[Language::JavaScript, Language::TypeScript, Language::Vue, Language::Svelte]
     }
 
     fn detect(&self, root: &Path) -> Result<Option<Detection>> {
@@ -121,7 +121,7 @@ mod tests {
     fn the_adapter_says_who_it_is() {
         let a = adapter();
         assert_eq!(a.name(), "node");
-        assert_eq!(a.languages(), &[Language::JavaScript, Language::TypeScript]);
+        assert_eq!(a.languages(), &[Language::JavaScript, Language::TypeScript, Language::Vue, Language::Svelte]);
         assert_eq!(Language::JavaScript.adapter(), a.name());
     }
 

@@ -307,6 +307,7 @@ fn capturing_keeps_the_calls_of_the_workload_and_the_tests_and_splits_them() {
     // The same recording splits the same way; another seed holds other cases out.
     let again = run_capture(&s, "t1", &[F, G], 7, &NoProgress).unwrap();
     assert_eq!(read_cases(&dir.join("held-out.jsonl")).unwrap(), held);
+    assert_eq!(again.tests_ok, Some(true));
     assert_eq!(again.targets[0], *f);
     let held_for = |seed: u64| {
         run_capture(&s, "t2", &[F, G], seed, &NoProgress).unwrap();
@@ -324,6 +325,7 @@ fn a_failing_test_run_still_gives_its_cases_and_a_warning() {
     let s = setup(|config, python| config.checks.test = Some(py(python, "tests.py", &["1"])));
     let progress = Recorded::default();
     let info = run_capture(&s, "t1", &[F], 1, &progress).unwrap();
+    assert_eq!(info.tests_ok, Some(false));
     assert_eq!(info.targets[0].from_tests, 2, "what the tests recorded before they failed is used");
     let warnings: Vec<String> = progress
         .events()
@@ -341,11 +343,13 @@ fn tests_that_cannot_run_or_are_switched_off_only_mean_fewer_cases() {
     let progress = Recorded::default();
     let info = run_capture(&s, "t1", &[F], 1, &progress).unwrap();
     assert_eq!(info.targets[0].from_tests, 0);
+    assert_eq!(info.tests_ok, Some(false));
     assert!(progress.events().iter().any(|e| matches!(e, ProgressEvent::Warn(w) if w.contains("could not run"))));
 
     let s = setup(|config, _| config.capture.tests = false);
     let info = run_capture(&s, "t1", &[F], 1, &NoProgress).unwrap();
     assert_eq!(info.targets[0].from_tests, 0);
+    assert_eq!(info.tests_ok, None);
     assert!(!s.sandbox.root.join("tests-ran.txt").exists(), "the tests were not run");
     // With no tests, all the room goes to what the workload saw: 9 usable, limit 6, one edge case.
     assert_eq!(info.targets[0].visible + info.targets[0].held_out, 7);

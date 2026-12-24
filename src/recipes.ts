@@ -1,44 +1,59 @@
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { type Attempt } from './model.js';
+import type { Attempt, Rewrite, SymbolRef } from './model.js';
 import { indexedCollection } from './collections.js';
 import { safe } from './workspace.js';
 
-// Narrow, deterministic starters. Other shapes go through a human or a coding agent.
-function collection(text: string, a: Attempt): string | undefined {
-  const name = a.focus.name;
-  if (!/^[a-zA-Z_]\w*$/.test(name)) return;
-  const start =
-    text
-      .split('\n')
-      .slice(0, a.focus.line - 1)
-      .join('\n').length + (a.focus.line === 1 ? 0 : 1);
-  const tail = text.slice(start);
-  if (a.focus.file.endsWith('.py')) {
-    const m =
-      /^def (\w+)\((\w+)\):\r?\n    (\w+) = \[\]\r?\n    for (\w+) in \2:\r?\n        if \4 not in \3:\r?\n            \3\.append\(\4\)\r?\n    return \3(?=\r?\n|$)/.exec(
-        tail,
-      );
-    if (!m || m[1] !== name) return;
-    const body = `def ${name}(${m[2]}):
-    if type(${m[2]}) in (list, tuple) and all(type(x) in (str, bytes, int, float, bool) for x in ${m[2]}):
-        return list(dict.fromkeys(${m[2]}))
-${m[0].split('\n').slice(1).join('\n')}`;
-    return text.slice(0, start) + body + tail.slice(m[0].length);
+// Resolve the exact measured rule again on the candidate copy.
+async function selectedEdit(text: string, focus: SymbolRef, rule: Rewrite, tree: string) {
+  if (rule.id === 'cuda-buffer' && /\.cu$/i.test(focus.file)) {
+    const { cudaSavings } = await import('./cuda.js');
+    const change = cudaSavings(text);
+    if (change?.rule.line === rule.line) return change.source;
+    return;
   }
+  if (/^(rust|go)-index-membership-(filter|count)$/.test(rule.id)) {
+    const { collectionRule } = await import('./calls/collection-rules.js');
+    const change = collectionRule(text, focus);
+    if (change?.rule.id === rule.id && change.rule.line === rule.line) return change.source;
+    return;
+  }
+  if (rule.id === 'sql-membership' && focus.file.toLowerCase().endsWith('.sql')) {
+    const { sqlMembership } = await import('./sql.js');
+    const change = sqlMembership(text);
+    if (change?.rule.line === rule.line) return change.source;
+    return;
+  }
+  if (focus.file.endsWith('.py')) {
+    const { transformPython } = await import('./python/index.js');
+    return transformPython(text, focus, rule);
+  }
+  if (!/\.[cm]?[jt]sx?$/i.test(focus.file)) return;
+  if (rule.id === 'sqlite-index' && focus.name === '[workload]') {
+    const { rewriteService } = await import('./service/sqlite.js');
+    return rewriteService(text, rule);
+  }
+  const { transform } = await import('./ts/rewrites.js');
+  return transform(text, focus, rule, tree)?.source;
 }
+
 export async function recipe(tree: string, a: Attempt): Promise<boolean> {
-  if (a.additional?.length) {
-    const changes = [{ focus: a.focus, rewrite: a.choice.rewrite }, ...a.additional];
-    if (a.choice.kind !== 'local' || changes.some((c) => !c.rewrite)) return false;
-    const { transform } = await import('./ts/rewrites.js');
+  if (a.additional?.length || a.choice.rewrite) {
+    const changes = [{ focus: a.focus, rewrite: a.choice.rewrite }, ...(a.additional ?? [])];
+    if (a.choice.kind !== 'local') return false;
     const edits = new Map<string, string>();
     // Work from the bottom of each file, preserving line references above an edit.
     for (const change of changes.toSorted((x, y) => y.focus.line - x.focus.line)) {
       const file = safe(tree, change.focus.file);
-      const result = transform(edits.get(file) ?? readFileSync(file, 'utf8'), change.focus, change.rewrite);
+      if (!change.rewrite) return false;
+      const result = await selectedEdit(
+        edits.get(file) ?? readFileSync(file, 'utf8'),
+        change.focus,
+        change.rewrite,
+        tree,
+      );
       if (!result) return false;
-      edits.set(file, result.source);
+      edits.set(file, result);
     }
     for (const [file, text] of edits) writeFileSync(file, text);
     return true;
@@ -47,17 +62,16 @@ export async function recipe(tree: string, a: Attempt): Promise<boolean> {
   const text = readFileSync(path, 'utf8');
   const { choice: c } = a;
   if (/\.[cm]?[jt]sx?$/i.test(path)) {
-    if (c.kind !== 'local' || (!c.rewrite && c.strategy !== 'algorithm')) return false;
+    if (c.kind !== 'local' || c.strategy !== 'algorithm') return false;
     const { transform } = await import('./ts/rewrites.js');
-    const result = transform(text, a.focus, c.rewrite);
+    const result = transform(text, a.focus, c.rewrite, tree);
     if (!result) return false;
     a.choice = { ...c, rewrite: result.rule, reason: result.rule.reason };
     writeFileSync(path, result.source);
     return true;
   }
   if (c.strategy === 'algorithm') {
-    const result =
-      indexedCollection(text, a) ?? (/\.(?:py|[cm]?[jt]sx?)$/.test(path) ? collection(text, a) : undefined);
+    const result = indexedCollection(text, a);
     if (result) {
       writeFileSync(path, result);
       return true;

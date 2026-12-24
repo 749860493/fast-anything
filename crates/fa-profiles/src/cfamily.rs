@@ -42,9 +42,22 @@ fn base_name(program: &str) -> String {
     stem.rsplit('-').find(|p| !p.chars().all(|c| c.is_ascii_digit() || c == '.')).unwrap_or(&stem).to_string()
 }
 
+/// Microsoft's compiler: `cl /O2 main.c`. One program builds C and C++, by file extension.
+pub fn msvc(program: &str) -> bool {
+    util::program_stem(program).eq_ignore_ascii_case("cl")
+}
+
+/// `/Fe:app.exe`, `/Feapp.exe` or `-Fe...`: where cl writes the program or its object files.
+fn msvc_output(arg: &str) -> bool {
+    let lower = arg.to_ascii_lowercase();
+    ["/fe", "-fe", "/fo", "-fo"].iter().any(|flag| lower.starts_with(flag))
+}
+
 pub fn detect(program: &str) -> Option<Lang> {
     let b = base_name(program);
-    if b == "nvcc" {
+    if msvc(program) {
+        Some(Lang::C)
+    } else if b == "nvcc" {
         Some(Lang::Cuda)
     } else if CPP_COMPILERS.contains(&b.as_str()) {
         Some(Lang::Cpp)
@@ -74,7 +87,14 @@ fn cpp_backend(lang: Lang) -> bool {
 
 pub fn resolve(program: &str, root: &Path) -> Result<String> {
     let prog = if program.contains(['/', '\\']) { root.join(program) } else { PathBuf::from(program) };
-    let out = output(Command::new(&prog).arg("--version").current_dir(root), program)?;
+    // cl has no --version: alone it prints its banner and succeeds.
+    let mut probe = Command::new(&prog);
+    if !msvc(program) {
+        probe.arg("--version");
+    }
+    let out = output(probe.current_dir(root), program).with_context(|| {
+        if msvc(program) { "cl is not on PATH: run from a Developer Command Prompt for Visual Studio" } else { "" }
+    })?;
     ensure!(out.status.success(), "{program} failed:\n{}", tail(&combined(&out), 5));
     Ok(prog.to_string_lossy().into_owned())
 }
@@ -83,6 +103,8 @@ pub fn resolve(program: &str, root: &Path) -> Result<String> {
 struct Build {
     compile: Vec<String>,
     sources: Vec<String>,
+    /// cl only: `/link` and everything after it, which must stay last.
+    link: Vec<String>,
     args: Vec<String>,
 }
 
@@ -91,6 +113,12 @@ impl Build {
         let (compile, app) = match args.iter().position(|a| a == "--") {
             Some(i) => (&args[..i], args[i + 1..].to_vec()),
             None => (args, Vec::new()),
+        };
+        // cl hands everything after /link to the linker.
+        let split = compile.iter().position(|a| cfg!(windows) && a.eq_ignore_ascii_case("/link"));
+        let (compile, link) = match split {
+            Some(i) => (&compile[..i], compile[i..].to_vec()),
+            None => (compile, Vec::new()),
         };
         let (mut ordered, mut sources) = (Vec::new(), Vec::new());
         const CUDA_VALUE_FLAGS: &[&str] = &[
@@ -128,9 +156,14 @@ impl Build {
                 i += 1;
                 continue;
             }
+            if cfg!(windows) && msvc_output(a) {
+                i += 1;
+                continue;
+            }
             let ext = Path::new(a).extension().map(|e| e.to_string_lossy().into_owned()).unwrap_or_default();
             ordered.push(a.clone());
             if !a.starts_with('-')
+                && !(cfg!(windows) && a.starts_with('/'))
                 && (C_EXT.contains(&ext.as_str())
                     || CPP_EXT.contains(&ext.as_str())
                     || (lang == Lang::Cuda && ext == "cu"))
@@ -174,7 +207,7 @@ impl Build {
                 "give the nvcc command that links a runnable CUDA app"
             );
         }
-        Ok(Build { compile: ordered, sources, args: app })
+        Ok(Build { compile: ordered, sources, link, args: app })
     }
 }
 
@@ -201,9 +234,21 @@ fn compile(ctx: &Ctx, cc: &str, b: &Build, extra: &[PathBuf], include: Option<&P
     let bin = binary(ctx);
     fs::create_dir_all(bin.parent().context("bin")?)?;
     let mut cmd = Command::new(cc);
-    cmd.args(&b.compile).args(extra).current_dir(&ctx.root).arg("-o").arg(&bin);
-    if let Some(h) = include {
-        cmd.arg(if detect(cc) == Some(Lang::Cuda) { "--pre-include" } else { "-include" }).arg(h);
+    cmd.args(&b.compile).args(extra).current_dir(&ctx.root);
+    if msvc(cc) {
+        // Object files go beside the program, not into the project folder.
+        let objects = ctx.fast.join("obj");
+        fs::create_dir_all(&objects)?;
+        cmd.arg("/nologo").arg(format!("/Fe:{}", bin.display())).arg(format!("/Fo{}\\", objects.display()));
+        if let Some(h) = include {
+            cmd.arg(format!("/FI{}", h.display()));
+        }
+        cmd.args(&b.link);
+    } else {
+        cmd.arg("-o").arg(&bin);
+        if let Some(h) = include {
+            cmd.arg(if detect(cc) == Some(Lang::Cuda) { "--pre-include" } else { "-include" }).arg(h);
+        }
     }
     let out = output(&mut cmd, cc)?;
     ensure!(out.status.success(), "building the app failed:\n{}", errors_first(&combined(&out)));
@@ -1108,7 +1153,14 @@ pub fn profile(ctx: &Ctx, cc: &str, args: &[String], lang: Lang, duration: Optio
     let mut by_file: BTreeMap<&Path, Vec<(usize, String)>> = BTreeMap::new();
     for (i, d) in found.iter().enumerate() {
         if !d.f.device && !d.f.constant {
-            by_file.entry(&d.path).or_default().push((d.f.body_open + 1, format!(" FA_PROF({i});")));
+            let at = by_file.entry(&d.path).or_default();
+            if msvc(cc) && !is_cpp_file(&d.path.to_string_lossy()) && !cpp_backend(lang) {
+                // C under cl has no scope-exit hook: the body runs inside __try/__finally.
+                at.push((d.f.body_open + 1, format!(" FA_PROF_BEGIN({i})")));
+                at.push((d.f.body_close, " FA_PROF_END ".to_string()));
+            } else {
+                at.push((d.f.body_open + 1, format!(" FA_PROF({i});")));
+            }
         }
     }
     for (path, at) in by_file {
@@ -2171,6 +2223,24 @@ pub fn disable(ctx: &Ctx, port: &Port) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(windows)]
+    #[test]
+    fn cl_builds_c_and_cpp_and_keeps_linker_options_last() {
+        assert_eq!(detect("cl"), Some(Lang::C));
+        assert_eq!(detect("C:\\VS\\bin\\CL.EXE"), Some(Lang::C));
+        let args: Vec<String> =
+            ["/O2", "/EHsc", "main.cpp", "/Fe:app.exe", "/Foout\\", "/link", "/STACK:8000000", "--", "7"]
+                .iter()
+                .map(|a| a.to_string())
+                .collect();
+        assert_eq!(refine(Lang::C, &args), Lang::Cpp);
+        let b = Build::parse(&args, Lang::Cpp).unwrap();
+        assert_eq!(b.compile, ["/O2", "/EHsc", "main.cpp"]);
+        assert_eq!(b.sources, ["main.cpp"]);
+        assert_eq!(b.link, ["/link", "/STACK:8000000"]);
+        assert_eq!(b.args, ["7"]);
+    }
 
     /// Compiles C++ `source` with the recording code of its function `name` and runs it; returns
     /// the recordings, or None without a C++ compiler.

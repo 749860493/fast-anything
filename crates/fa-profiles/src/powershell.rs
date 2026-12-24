@@ -846,6 +846,83 @@ function Serve-Forever {\n    Crunch 20000\n}\nServe-Forever\n";
         assert!(error.contains("exit code: 3") || error.contains("exit status: 3"), "{name}: {error}");
     }
 
+    #[test]
+    fn wrappers_forward_bound_parameters_and_only_local_extra_arguments() {
+        let check = r#"
+$ErrorActionPreference = 'Stop'
+. (Join-Path $args[0] 'types.ps1')
+function Assert-Equal($got, $want) { if ($got -cne $want) { throw "got [$got], expected [$want]" } }
+function Read-Status {
+    param([Parameter(Mandatory)][string]$Name,
+          [ValidateSet('ok','fail')][string]$Status,
+          [string]$Label = "$Name-label",
+          [switch]$Recurse,
+          $Payload)
+    if ($Recurse) { Invoke-Wrapped -Name 'nested'; return }
+    "$Name/$Status/$Label/$($PSBoundParameters.ContainsKey('Status'))/$($PSBoundParameters.ContainsKey('Label'))"
+}
+function Read-Optional {
+    [CmdletBinding()]param([ValidateNotNullOrEmpty()][string]$Optional)
+    $PSBoundParameters.ContainsKey('Optional')
+}
+function Read-Extra($First) { "$First/$($args -join ',')" }
+function Read-Remaining {
+    param([Parameter(ValueFromRemainingArguments)][string[]]$Tail)
+    $Tail -join ','
+}
+
+$source = ${function:Read-Status}
+[void][FastAnything.Prof]::Add($source, 0)
+[FastAnything.Rec]::Set($source, 10)
+[FastAnything.Port]::F.Add($source)
+foreach ($mode in 'profile','record','port') {
+    ${function:Invoke-Wrapped} = [scriptblock]::Create([FastAnything.Shim]::Build($source, $mode, 0))
+    # A script block cannot be passed to a native port. This forces the original fallback.
+    Assert-Equal (Invoke-Wrapped -Name 'x' -Payload { 1 }) 'x//x-label/False/False'
+    Assert-Equal (Invoke-Wrapped -Name 'y' -Status ok -Payload { 1 }) 'y/ok/y-label/True/False'
+    if ($mode -eq 'record') {
+        Assert-Equal (Invoke-Wrapped -Name 'x' -Recurse) 'nested//nested-label/False/False'
+    }
+}
+foreach ($name in 'Read-Optional','Read-Extra','Read-Remaining') {
+    $source = (Get-Command $name).ScriptBlock
+    [void][FastAnything.Prof]::Add($source, 1)
+    $wrapped = [scriptblock]::Create([FastAnything.Shim]::Build($source, 'profile', 1))
+    if ($name -eq 'Read-Optional') { Assert-Equal (& $wrapped) $false }
+    if ($name -eq 'Read-Extra') { Assert-Equal (& $wrapped 'one' 'two' 'three') 'one/two,three' }
+    if ($name -eq 'Read-Remaining') { Assert-Equal (& $wrapped 'four' 'five') 'four,five' }
+}
+'ok'
+"#;
+        if shell().is_none() {
+            eprintln!("no PowerShell on PATH, skipping");
+            return;
+        }
+        let dir = temp("binding");
+        let ctx = Ctx::open(&dir).unwrap();
+        let lib = write_support(&ctx).unwrap();
+        let script = dir.join("check.ps1");
+        fs::write(&script, check).unwrap();
+        for exe in ["pwsh", "powershell"] {
+            let result = Command::new(exe)
+                .args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File"])
+                .arg(&script)
+                // Script-level arguments must never leak into advanced functions.
+                .arg(&lib)
+                .output();
+            if matches!(&result, Err(e) if e.kind() == std::io::ErrorKind::NotFound) {
+                continue;
+            }
+            let out = result.unwrap();
+            assert!(
+                out.status.success() && String::from_utf8_lossy(&out.stdout).contains("ok"),
+                "{exe}: {}",
+                combined(&out)
+            );
+        }
+        let _ = fs::remove_dir_all(&dir);
+    }
+
     /// The bridge's JSON, and the port wrapper giving its caller what the original's pipeline would.
     #[test]
     fn the_bridge_speaks_json_and_wrappers_keep_the_callers_view() {

@@ -172,6 +172,234 @@ fn output_files_get_everything_even_when_memory_keeps_a_tail() {
 }
 
 #[test]
+fn io_linux_block_units_are_checked_and_keep_read_and_write_separate() {
+    assert_eq!(Io::from_linux_blocks(3, 5), Some(Io { read_bytes: 1536, write_bytes: 2560 }));
+    assert_eq!(Io::from_linux_blocks(0, 0), Some(Io { read_bytes: 0, write_bytes: 0 }));
+    assert_eq!(Io::from_linux_blocks(-1, 0), None);
+    assert_eq!(Io::from_linux_blocks(0, -1), None);
+    assert_eq!(Io::from_linux_blocks(u64::MAX / 512 + 1, 0), None);
+    assert_eq!(Io::from_linux_blocks(0, u64::MAX), None);
+}
+
+#[test]
+fn io_without_usage_is_unknown() {
+    assert_eq!(sys::Usage::default().io, None);
+    assert_eq!(sys::Usage::default().processes, None);
+    assert_eq!(sys::Usage::default().peak_resident_bytes, None);
+}
+
+#[cfg(windows)]
+#[test]
+fn windows_peak_working_set_survives_release_and_excludes_children() {
+    let dir = temp();
+    let probe =
+        py(dir.path(), "import sys; sys.stdout.buffer.write(sys._base_executable.encode('utf-8'))").run().unwrap();
+    assert!(probe.success(), "{}", probe.failure_summary(5));
+    let code = r#"
+import subprocess, sys
+allocate = 'block = bytearray(48 << 20); del block'
+if sys.argv[1] == 'child':
+    subprocess.run([sys.executable, '-S', '-c', allocate], check=True)
+else:
+    exec(allocate)
+"#;
+    let measure = |mode: &str, processes| {
+        let run = Command::new(probe.stdout.trim(), dir.path())
+            .args(["-S", "-c", code, mode])
+            .timeout(Duration::from_secs(15))
+            .run()
+            .unwrap();
+        assert!(run.success(), "{}", run.failure_summary(5));
+        assert_eq!(run.processes, Some(processes), "{mode}");
+        assert!(run.sample.peak_rss_bytes.expect("job commit") >= 48 << 20);
+        run.peak_resident_bytes.expect("direct peak working set after exit")
+    };
+    let direct = measure("direct", 1);
+    let delegated = measure("child", 2);
+    assert!(direct >= 48 << 20, "{direct}");
+    assert!(direct >= delegated + (24 << 20), "{direct} vs {delegated}");
+}
+
+#[cfg(windows)]
+#[test]
+fn windows_job_peak_and_process_count_survive_all_exits() {
+    let dir = temp();
+    // Bypass the Python launcher, which may add a process of its own.
+    let probe =
+        py(dir.path(), "import sys; sys.stdout.buffer.write(sys._base_executable.encode('utf-8'))").run().unwrap();
+    assert!(probe.success(), "{}", probe.failure_summary(5));
+    let program = probe.stdout.trim();
+    let alone = Command::new(program, dir.path()).args(["-S", "-c", "pass"]).run().unwrap();
+    assert!(alone.success(), "{}", alone.failure_summary(5));
+    assert_eq!(alone.processes, Some(1));
+
+    // The overlap is guaranteed by a pipe handshake. Each child holds its allocation
+    // until the parent acknowledges it, and both are reaped before their parent exits.
+    let code = r#"
+import subprocess, sys
+worker = """
+import ctypes, sys
+# Reserve and commit private read/write pages without faulting them into the working set.
+allocate = ctypes.windll.kernel32.VirtualAlloc
+allocate.restype = ctypes.c_void_p
+allocate.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_uint32, ctypes.c_uint32]
+if not allocate(None, 32 * 1024**2, 0x2000 | 0x1000, 0x04):
+    raise ctypes.WinError()
+print('ready', flush=True)
+sys.stdin.read()
+"""
+def start():
+    p = subprocess.Popen([sys.executable, '-S', '-c', worker], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+    if p.stdout.readline().strip() != b'ready':
+        raise RuntimeError('worker did not allocate')
+    return p
+def finish(p):
+    p.stdin.close()
+    if p.wait() != 0:
+        raise RuntimeError('worker failed')
+if sys.argv[1] == 'together':
+    first, second = start(), start()
+    finish(first)
+    finish(second)
+else:
+    finish(start())
+    finish(start())
+"#;
+    let measure = |mode: &str| {
+        let run = Command::new(program, dir.path())
+            .args(["-S", "-c", code, mode])
+            .timeout(Duration::from_secs(15))
+            .run()
+            .unwrap();
+        assert!(run.success(), "{}", run.failure_summary(5));
+        assert_eq!(run.processes, Some(3), "{mode}");
+        run.sample.peak_rss_bytes.expect("job commit after exit")
+    };
+    let sequential = measure("sequential");
+    let concurrent = measure("together");
+    eprintln!("Windows job peak committed bytes: sequential={sequential}, concurrent={concurrent}");
+    assert!(sequential >= 32 << 20);
+    assert!(concurrent >= 64 << 20);
+    assert!(concurrent >= sequential + (24 << 20), "{concurrent} vs {sequential}");
+}
+
+#[cfg(windows)]
+#[test]
+fn io_windows_job_includes_descendant_pipe_transfers_before_tail_truncation() {
+    let dir = temp();
+    let text = "x".repeat(128 * 1024);
+    let code = "import subprocess, sys\n\
+        child = 'import sys; sys.stdout.buffer.write(sys.stdin.buffer.read())'\n\
+        subprocess.run([sys.executable, '-c', child], check=True)\n";
+    let done = py(dir.path(), code).stdin_text(&text).keep_tail(4).run().unwrap();
+    assert!(done.success(), "{}", done.failure_summary(5));
+    assert_eq!(done.stdout, "xxxx");
+    assert!(done.stdout_truncated);
+    assert!(done.sample.cpu_s.is_some());
+    assert!(done.sample.peak_rss_bytes.is_some());
+    let io = done.io.expect("Windows job transfer counters");
+    assert!(io.read_bytes >= text.len() as u64, "{io:?}");
+    assert!(io.write_bytes >= text.len() as u64, "{io:?}");
+}
+
+#[test]
+fn linux_child_accounting_distinguishes_own_counters_and_unusual_process_names() {
+    // Fields 4 to 17. The leader's own counters are all positive.
+    let mut fields = [1, 200, 200, 0, -1, 4194304, 9, 0, 7, 0, 10, 4, 0, 0];
+    let stat = |fields: &[i32]| {
+        let mut bytes = b"200 (a ) b (\xFF\n) Z ".to_vec();
+        bytes.extend(fields.iter().map(i32::to_string).collect::<Vec<_>>().join(" ").as_bytes());
+        bytes
+    };
+    assert!(!waited_for_children(&stat(&fields)));
+    for field in [11, 13, 16, 17] {
+        fields[field - 4] = 1;
+        assert!(waited_for_children(&stat(&fields)));
+        fields[field - 4] = 0;
+    }
+    assert!(!waited_for_children(b"1 (short) Z 0 0 0 0 0 0 0 1"));
+    assert!(!waited_for_children(b"1 (running) R 0 0 0 0 0 0 0 1 0 1 0 0 0 0"));
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn linux_observes_short_waited_for_children_without_any_live_poll() {
+    if !Path::new("/proc/self/stat").is_file() {
+        return;
+    }
+    let dir = temp();
+    let cmd =
+        py(dir.path(), "import subprocess, sys; subprocess.run([sys.executable, '-S', '-c', 'pass'], check=True)");
+    let mut running = cmd.spawn().unwrap();
+    // Exercise the non-polling wait path regardless of machine load.
+    let exit = running.tree.wait(None).unwrap().unwrap();
+    running.record_exit(exit);
+    let done = running.wait();
+    assert!(done.success(), "{}", done.failure_summary(5));
+    assert_eq!(done.processes, Some(2));
+    assert!(done.sample.cpu_s.is_some());
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn linux_observes_a_child_started_by_a_worker_thread_without_claiming_an_exact_count() {
+    if !Path::new("/proc/thread-self/children").is_file() {
+        return;
+    }
+    let dir = temp();
+    let code = r#"
+import subprocess, sys, threading
+def worker():
+    subprocess.run([sys.executable, '-S', '-c', 'import time; time.sleep(0.6)'], check=True)
+    print('finished')
+t = threading.Thread(target=worker)
+t.start()
+t.join()
+"#;
+    let done = py(dir.path(), code).timeout(Duration::from_secs(10)).run().unwrap();
+    assert!(done.success(), "{}", done.failure_summary(5));
+    assert_eq!(done.stdout.trim(), "finished");
+    assert_eq!(done.processes, Some(2));
+    let alone = py(dir.path(), "import time; time.sleep(0.2)").run().unwrap();
+    assert!(alone.success());
+    assert_eq!(alone.processes, None, "a negative poll cannot establish a single-process workload");
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn io_linux_returns_whole_blocks_when_accounting_is_available() {
+    let dir = temp();
+    let code = "import os, resource\n\
+        with open('data', 'wb') as f:\n\
+        \x20   f.write(b'x' * 65536)\n\
+        \x20   f.flush()\n\
+        \x20   os.fsync(f.fileno())\n\
+        print(resource.getrusage(resource.RUSAGE_SELF).ru_oublock)\n";
+    let done = py(dir.path(), code).run().unwrap();
+    assert!(done.success(), "{}", done.failure_summary(5));
+    let observed = done.stdout.trim().parse::<u64>().unwrap();
+    // tmpfs and page-cache hits can legitimately report zero storage I/O.
+    if let Some(io) = done.io {
+        assert_eq!(io.read_bytes % 512, 0);
+        assert_eq!(io.write_bytes % 512, 0);
+        assert!(io.write_bytes >= observed * 512);
+    } else {
+        assert_eq!(observed, 0);
+        assert!(!Path::new("/proc/self/io").is_file());
+    }
+}
+
+#[cfg(all(unix, not(target_os = "linux")))]
+#[test]
+fn io_on_other_unix_systems_is_unknown() {
+    let dir = temp();
+    let done = py(dir.path(), "print('x')").run().unwrap();
+    assert!(done.success());
+    assert_eq!(done.io, None);
+    assert_eq!(done.processes, None);
+}
+
+#[test]
 fn cpu_time_and_peak_memory_are_reported_for_a_busy_child() {
     let dir = temp();
     let code = "import time\nblock = bytearray(150 * 1024 * 1024)\nfor i in range(0, len(block), 4096):\n    block[i] = 1\nend = time.time() + 0.6\nwhile time.time() < end:\n    pass\n";
@@ -179,6 +407,8 @@ fn cpu_time_and_peak_memory_are_reported_for_a_busy_child() {
     assert!(done.success());
     let cpu = done.sample.cpu_s.expect("cpu time");
     let peak = done.sample.peak_rss_bytes.expect("peak memory");
+    #[cfg(unix)]
+    assert!(done.peak_resident_bytes.is_none(), "wait4 can include descendants");
     assert!(cpu >= 0.4, "cpu {cpu}");
     assert!(cpu <= done.sample.wall_s * 3.0 + 1.0, "cpu {cpu} wall {}", done.sample.wall_s);
     assert!(peak >= 120_000_000, "peak {peak}");
@@ -226,6 +456,32 @@ fn invalid_utf8_is_replaced_not_an_error() {
 }
 
 #[test]
+fn guarded_capture_accepts_the_exact_budget_independently_on_both_streams() {
+    let dir = temp();
+    let guard = OutputGuard::new(4);
+    let done = py(dir.path(), "import sys; sys.stdout.write('1234'); sys.stderr.write('abcd')")
+        .watch_output(&guard)
+        .run()
+        .unwrap();
+    assert!(done.success());
+    assert!(guard.issue().is_none());
+    assert_eq!(done.stdout, "1234");
+    assert_eq!(done.stderr, "abcd");
+}
+
+#[test]
+fn failed_log_writes_cannot_look_like_a_complete_recording() {
+    let dir = temp();
+    let path = script(dir.path(), "log", "");
+    let read_only = std::fs::File::open(&path).unwrap();
+    let guard = OutputGuard::new(100);
+    let drain = Drain::start(&b"payload"[..], 64, Some(read_only), Some(guard.clone()), "stdout");
+    assert!(drain.wait_until(Instant::now() + Duration::from_secs(5)));
+    assert!(matches!(guard.issue(), Some(OutputIssue::Io { stream: "stdout", .. })));
+    assert_eq!(size(&path), 0);
+}
+
+#[test]
 fn a_grandchild_that_keeps_the_pipes_open_cannot_hang_run() {
     let dir = temp();
     let beat = dir.path().join("beat.txt");
@@ -236,8 +492,10 @@ fn a_grandchild_that_keeps_the_pipes_open_cannot_hang_run() {
         "import subprocess, sys, time\nsubprocess.Popen([sys.executable, 'beat.py', sys.argv[1]])\ntime.sleep(1)\nprint('child done')\n",
     );
     let started = Instant::now();
-    let done = Command::new(python(), dir.path()).arg(&child).arg(&beat).run().unwrap();
+    let guard = OutputGuard::new(1024);
+    let done = Command::new(python(), dir.path()).arg(&child).arg(&beat).watch_output(&guard).run().unwrap();
     assert_eq!(done.end, End::Exited(0));
+    assert!(matches!(guard.issue(), Some(OutputIssue::Unclosed)));
     assert_eq!(done.stdout.trim(), "child done");
     assert!(started.elapsed() < Duration::from_secs(15), "took {:?}", started.elapsed());
     assert_writer_is_gone(&beat);
@@ -422,6 +680,9 @@ fn the_failure_summary_is_the_end_of_stderr_then_stdout_then_a_sentence() {
         stdout_truncated: false,
         stderr_truncated: false,
         sample,
+        peak_resident_bytes: None,
+        io: None,
+        processes: None,
     };
     assert_eq!(base.failure_summary(2), "e3\ne4");
     assert_eq!(base.failure_summary(10), "e1\ne2\ne3\ne4");
@@ -513,6 +774,34 @@ fn wall_time_is_the_real_run_time_even_when_wait_is_called_late() {
     assert!(done.success());
     assert!(done.sample.wall_s < 1.5, "wall_s counted the wait: {}", done.sample.wall_s);
     assert_eq!(done.stdout.trim(), "quick");
+}
+
+#[test]
+fn a_late_wait_cannot_approve_a_program_that_finished_after_its_deadline() {
+    let dir = temp();
+    let running = py(dir.path(), "import time; time.sleep(0.15)").timeout(Duration::from_millis(75)).spawn().unwrap();
+    std::thread::sleep(Duration::from_secs(1));
+    let done = running.wait();
+    assert_eq!(done.end, End::TimedOut);
+    assert!(done.sample.timed_out);
+    assert_eq!(done.sample.exit_code, None);
+}
+
+#[cfg(windows)]
+#[test]
+#[ignore = "manual timing of a no-op shell command"]
+fn windows_short_command_overhead() {
+    let dir = temp();
+    let cmd = Command::from_cmd(&Cmd::Shell("exit /b 0".into()), dir.path());
+    let mut samples = Vec::new();
+    for _ in 0..31 {
+        let run = cmd.run().unwrap();
+        assert!(run.success());
+        assert_eq!(run.processes, Some(1));
+        samples.push(run.sample.wall_s * 1000.);
+    }
+    samples.sort_by(f64::total_cmp);
+    eprintln!("Windows short command (31 runs): median {:.3} ms, min {:.3} ms", samples[15], samples[0]);
 }
 
 #[test]

@@ -3,7 +3,7 @@ name: Release
 on:
   push:
     branches: ["release/**"]
-    tags: ["v3.*"]
+    tags: ["v4.[0-9]+.[0-9]+"]
 
 permissions:
   contents: read
@@ -15,6 +15,7 @@ env:
 jobs:
   # The full suite on every system. A tag publishes nothing unless all three pass.
   test:
+    if: github.event.repository.private == false
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -29,6 +30,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.14"
+      - run: python -m pip install -r examples/v4-matrix/requirements.txt
       # The Java and Kotlin adapter tests need a current JDK with jfr. The runner's default is older.
       - uses: actions/setup-java@v4
         with:
@@ -43,6 +45,7 @@ jobs:
         run: npm test
 
   build:
+    if: github.event.repository.private == false
     strategy:
       matrix:
         include:
@@ -51,6 +54,7 @@ jobs:
           - { os: macos-latest, target: aarch64-apple-darwin, ext: "" }
           - { os: macos-latest, target: x86_64-apple-darwin, ext: "" }
           - { os: windows-latest, target: x86_64-pc-windows-msvc, ext: ".exe" }
+          - { os: windows-11-arm, target: aarch64-pc-windows-msvc, ext: ".exe" }
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -71,7 +75,7 @@ jobs:
           path: bin/
 
   verify-tag:
-    if: startsWith(github.ref, 'refs/tags/')
+    if: github.event.repository.private == false && startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -87,6 +91,7 @@ jobs:
             fi
           }
           check Cargo.toml "$(cargo metadata --no-deps --format-version 1 --locked | node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).packages.find((p) => p.name === "fa-worker").version')"
+          check launcher/Cargo.toml "$(cargo metadata --manifest-path launcher/Cargo.toml --no-deps --format-version 1 --locked | node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).packages[0].version')"
           for f in package.json .claude-plugin/plugin.json .codex-plugin/plugin.json; do
             check "$f" "$(node -p 'JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).version' "$f")"
           done
@@ -96,15 +101,17 @@ jobs:
             bad=1
           fi
           exit $bad
+      - run: cargo publish --locked --manifest-path launcher/Cargo.toml --dry-run
 
   # Installs the packages exactly as they will be published and runs the smoke test on each system.
   installed:
+    if: github.event.repository.private == false
     needs: [build]
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest, macos-latest]
+        os: [windows-latest, windows-11-arm, ubuntu-latest, ubuntu-24.04-arm, macos-latest]
     defaults:
       run:
         shell: bash
@@ -129,7 +136,7 @@ jobs:
         run: node scripts/qa/installed-smoke.mjs target/npm
 
   github:
-    if: startsWith(github.ref, 'refs/tags/')
+    if: github.event.repository.private == false && startsWith(github.ref, 'refs/tags/')
     needs: [test, build, installed, verify-tag]
     runs-on: ubuntu-latest
     permissions:
@@ -162,14 +169,12 @@ jobs:
           files: out/*
 
   npm:
-    if: startsWith(github.ref, 'refs/tags/')
+    if: github.event.repository.private == false && startsWith(github.ref, 'refs/tags/')
     needs: [test, build, installed, verify-tag]
     runs-on: ubuntu-latest
     permissions:
       contents: read
       id-token: write
-    env:
-      NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -183,6 +188,38 @@ jobs:
           path: release-bin
       - run: npm ci
       - run: npm run build:ts
-      - if: env.NODE_AUTH_TOKEN != ''
-        # the token may only stage: approve each version with 2FA on npmjs.com
-        run: node scripts/publish.mjs "${GITHUB_REF_NAME#v}" release-bin --stage
+      - name: Stage all seven packages for npm approval
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          test -n "$NODE_AUTH_TOKEN" || { echo "::error::Missing npm staging token"; exit 1; }
+          node scripts/publish.mjs "${GITHUB_REF_NAME#v}" release-bin --stage
+
+  crates:
+    if: github.event.repository.private == false && startsWith(github.ref, 'refs/tags/')
+    needs: [github, npm]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Wait for npm approval before publishing the version-pinned launcher
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          for attempt in {1..60}; do
+            if curl -fsS --max-time 10 "https://registry.npmjs.org/@el4cteo%2ffast-anything/$version" -o "$RUNNER_TEMP/cli.json" 2>/dev/null &&
+              jq -e --arg v "$version" '.version == $v and (.optionalDependencies | length == 6 and all(. == $v))' "$RUNNER_TEMP/cli.json" >/dev/null; then
+              missing=0
+              for pkg in $(jq -r '.optionalDependencies | keys[]' "$RUNNER_TEMP/cli.json"); do
+                curl -fsS --max-time 10 "https://registry.npmjs.org/${pkg/\//%2f}/$version" -o /dev/null || missing=1
+              done
+              if [ "$missing" = 0 ]; then exit 0; fi
+            fi
+            sleep 30
+          done
+          echo "::error::Approve all seven staged packages on npm, then re-run this job."
+          exit 1
+      - name: Publish the launcher on crates.io
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+        run: cargo publish --manifest-path launcher/Cargo.toml --locked

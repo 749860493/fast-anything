@@ -25,6 +25,8 @@ type Package = {
   dependencies: boolean;
 };
 export type Inspection = {
+  leaks?: string;
+  scenario?: string;
   manager: Manager;
   configured: boolean;
   packages: Package[];
@@ -201,6 +203,8 @@ export function inspectProject(root: string): Inspection {
     packages,
     warnings,
     configured: !!fast,
+    ...(existsSync(join(root, 'fast-service.json')) ? { scenario: 'fast-service.json' } : {}),
+    ...(existsSync(join(root, 'fast-leaks.json')) ? { leaks: 'fast-leaks.json' } : {}),
     workloads: (fast?.workload ?? []).map((w) => w.name),
     suggestion,
   };

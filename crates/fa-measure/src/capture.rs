@@ -122,6 +122,7 @@ pub fn capture(project: &Project, opts: &CaptureOptions<'_>, progress: &dyn Prog
 
     // 2. the project's own tests
     let mut from_tests: Vec<Record> = Vec::new();
+    let mut tests_ok = None;
     if config.capture.tests
         && let Some(test) = &config.checks.test
     {
@@ -135,6 +136,7 @@ pub fn capture(project: &Project, opts: &CaptureOptions<'_>, progress: &dyn Prog
         let timeout = config.checks.timeout.map_or(TEST_TIMEOUT, |t| t.duration());
         match run::run_check(project, opts.tree, test, timeout, Some((&probe, &test_dir))) {
             Ok(check) => {
+                tests_ok = Some(check.ok);
                 if !check.ok {
                     let first = check.summary.lines().last().unwrap_or_default();
                     progress.warn(&format!(
@@ -146,6 +148,7 @@ pub fn capture(project: &Project, opts: &CaptureOptions<'_>, progress: &dyn Prog
                 }
             }
             Err(error) => {
+                tests_ok = Some(false);
                 progress.warn(&format!("the project's tests could not run, so their calls are missing: {error:#}"));
             }
         }
@@ -160,7 +163,7 @@ pub fn capture(project: &Project, opts: &CaptureOptions<'_>, progress: &dyn Prog
     // As the contract says: a folder under `.fast/`, so the value still means something when the
     // project moves.
     let kept_in = dir.strip_prefix(project.layout.fast_dir()).unwrap_or(&dir);
-    let mut info = CaptureInfo { dir: kept_in.to_string_lossy().replace('\\', "/"), targets: Vec::new() };
+    let mut info = CaptureInfo { dir: kept_in.to_string_lossy().replace('\\', "/"), tests_ok, targets: Vec::new() };
     let (mut visible, mut held_out): (Vec<Record>, Vec<Record>) = (Vec::new(), Vec::new());
     for (n, target) in targets.iter().enumerate() {
         progress.tick(n as u64, targets.len() as u64);

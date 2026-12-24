@@ -1,0 +1,13 @@
+[[workload]]
+name = "classroom"
+run = ["blender", "--background", "--factory-startup", "--disable-autoexec", "--offline-mode", "--quiet", "--log-level", "error", "--python-exit-code", "17", "--python", "render.py", "--", "--cycles-device", "OPTIX"]
+outputs = ["frame-0001.png"]
+warmup = 0
+timeout = "90s"
+
+[[workload]]
+name = "classroom-combined"
+run = ["blender", "--background", "--factory-startup", "--disable-autoexec", "--offline-mode", "--quiet", "--log-level", "error", "--python-exit-code", "17", "--python", "render.py", "--", "--combined-only", "--cycles-device", "OPTIX"]
+outputs = ["frame-0001.png"]
+warmup = 0
+timeout = "90s"

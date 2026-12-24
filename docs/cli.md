@@ -2,11 +2,13 @@
 
 **Measure the bottleneck. Compare fixes. Review the winning patch.**
 
-Fast Anything measures any executable workload with deterministic output. It includes language-specific profiling for 15 languages, with individual call replay for Python, JavaScript and TypeScript. See the [language matrix and extension protocol](languages.md). The command line, interactive console and MCP server share one session format. The same profiler and checks judge an in-language change and a port. A user or coding agent can edit a trial in its own checkout.
+Fast Anything measures executable workloads with repeatable output. The CLI, console and MCP server share one session format. Use the [V4 guide](v4.md) and the [language matrix](languages.md) to choose between integrated replay, function probes, custom drivers, stdin cases and whole-program checks.
 
 ![Two Vue optimizations compared in Windows Terminal](fast-anything-cli.png)
 
-## Install
+## Install a published version
+
+For V4 alpha use the source build below. The unqualified npm command installs the public release.
 
 ```sh
 npm i -g @el4cteo/fast-anything
@@ -31,6 +33,32 @@ Running without a command in an interactive terminal opens the keyboard console.
 ### Terminal logo
 
 In Windows Terminal the CLI displays the project's original artwork with SIXEL. On terminals without inline graphics the CLI uses an icon derived from the same vector. Use `FAST_ANYTHING_LOGO=blocks` for the text-cell icon, `FAST_ANYTHING_LOGO=plain` for a text heading or `FAST_ANYTHING_LOGO=sixel` in another compatible terminal. `NO_COLOR`, redirected output and machine responses skip graphics. Run `npm run brand` after updating the source vectors in `docs/assets`.
+
+## V4 commands
+
+Open the menu with `fast-anything` on an interactive terminal. Use `/` to search every tool, arrow keys or a number to select, Enter to continue and Esc to go back. From **More tools**, open the offline studies or set resource limits. A result can have multiple next steps. Actions that run project code ask for confirmation. Applying or undoing a patch always has its own confirmation in the menu.
+
+| Command | Purpose |
+|---|---|
+| `check --dry-run` | Preview [project checks](checks.md). Use `check --only ID` to run one trusted entry. |
+| `plan --native --goal memory` | Use a saved scan to find edits that avoid temporary buffers. The preview leaves the session unchanged. |
+| `optimize --autonomous --objectives speed,memory --script bench` | [Compare speed and memory](search.md) within one search. A verified patch still needs review. |
+| `optimize --checks fast-checks.json --plan-hash HASH --script bench` | Require the full [reviewed plan](checks.md) before a trial can win |
+| `optimize --native --budget 3m --limit 4 --goal balanced` | Try edits in copies. Add `--deep` for a broader search. See [goal selection](v4.md). |
+| `resources --max-memory 512MiB --max-time 1.5s --script bench` | Measure whole runs against [resource limits](limits.md) |
+| `optimize --goal cpu --max-slowdown 3 -- node bench.mjs` | Look for less CPU time, allowing up to 3% slower elapsed time |
+| `leaks --focus app.mjs::read --inputs cases.json` | Check retained growth after repeated Node or Python calls |
+| `leaks --scenario fast-service.json --resident` | Check memory trends in a directly launched service |
+| `size --artifact dist --compare previous --max-bytes 50000000` | Compare build sizes and fail above the byte ceiling |
+| `optimize --goal size --artifact dist --delivery brotli --baseline-delivery gzip` | Verify [smaller transfers](size.md) against on-demand gzip |
+| `scan --calls --focus file::function` | Require a replay target on a new session |
+| `scan --inputs cases.json --focus file -- command` | Run an executable once per supplied stdin case |
+| `service --scenario fast-service.json` | Start a local server, check responses and measure latency and throughput |
+| `guard --base HEAD -- node bench.mjs` | Compare the working tree against a revision |
+| `investigate --since v1 --head HEAD -- node bench.mjs` | Search the first-parent history for a regression |
+| `pr --base main --head HEAD --dry-run` | Preview a [pull request review](pull-requests.md) without running either revision |
+| `pr --base main --head HEAD --patch review.patch` | Compare committed revisions and save a verified suggestion for human review |
+| `studio` | Rebuild the local offline dashboard for the selected project |
 
 ## First run in a TypeScript project
 
@@ -88,7 +116,9 @@ fast-anything apply
 fast-anything undo
 ```
 
-Edit the workspace printed by `prepare` before verifying it. The original tree is changed by `apply` only. `undo` checks the installed bytes before reversal. Use `--session ID` to select a previous project snapshot. `history` lists IDs. `status` shows all trials and the current winner. A new `go` comparison selects from its own trials.
+Edit the workspace printed by `prepare` before verifying it. Use `apply` to install a verified change. `undo` checks the installed bytes before reversal. Use `--session ID` to select a previous project snapshot. `history` lists IDs. `status` shows all trials and the current winner. A new `go` comparison selects from its own trials.
+
+If a process stops partway through `apply` or `undo`, run `fast-anything status --session ID` to identify the interrupted attempt. Review your edits, then run `fast-anything undo --session ID`. Files that already match the original stay in place. V4 stops if it finds bytes that match neither version. Save any later edits separately before resolving that conflict.
 
 | Option | Selection |
 |---|---|
@@ -150,6 +180,8 @@ Set `[plays]` with `native = "never"` to disable ports for a project. The config
 
 ## What qualifies a winner
 
+For `speed` and `balanced`, use the speed rule below. For `memory`, `cpu`, `gpu` and `vram` the selected resource must improve beyond the measured noise and required gain, with elapsed time inside the slowdown allowance. [Absolute caps](limits.md) apply to every measured trial run. A `size` or `cost` optimization instead checks staged files, preserves originals and never creates an applicable code patch.
+
 1. Snapshot the project and run a clean baseline. Ask the appropriate adapter for function timings where available.
 2. Select a named hotspot or a source file when only whole-workload evidence is available. Prepare a separate checkout for each strategy. Reconstruct the submitted patch in a clean checkout before running it.
 3. Run configured checks. In replay mode, capture the original's real calls, hold out examples, and generate boundary inputs. Replay both versions with the same clock, randomness and recorded interactions. Test sensitivity to small deliberate bugs where the syntax permits.
@@ -160,7 +192,7 @@ Review the standalone HTML report, its zoomable flame graph, `PROOF.md` and raw 
 
 By default a trial is timed with `runs` runs per side, 7 unless `fast.toml` says otherwise. If the median clears the threshold but the lower bound does not, the same measurement continues once up to `max_runs`, 21 by default, and the verdict uses all of the runs with the same rule. `status --details` and the compact result show `extendedFrom` when that happened. A reading that leans slower or sits inside the noise is not extended. `--runs N` uses exactly N runs and never extends.
 
-Exit code 0 denotes a completed command, 1 an error, and 3 a verification without a qualifying winner or an unfinished `go`. An interrupted command exits with 130. CLI `--gain 5` means five percent. MCP `gain` takes a fraction.
+Exit code 0 denotes completion, 1 an input or runtime error and 130 an interruption. Exit 3 denotes no verified change for a search or verification, a failed or uncertain regression, an unmet resource or byte limit, or a leak check without a stable result. Read the structured outcome to distinguish these. CLI `--gain 5` means five percent. MCP `gain` takes a fraction.
 
 ## Read the report
 
@@ -170,15 +202,15 @@ Compare a [verified change to Zod](benchmark-zod-source.html) with a [Vue change
 
 ## Agents and distribution
 
-See [Agents](agents.md), [Architecture](architecture.md) and [Guida rapida in italiano](inizia.md). Use `fast-anything mcp --config json` or `fast-anything mcp --config toml` from a project to print the exact command and paths needed to connect. The repository includes four skills, Codex and Claude plugin metadata, and a stdio MCP definition. The platform-specific npm tarball includes the worker built on the packaging host. Build separately on each target platform. Nothing here publishes to a registry.
+See [Agents](agents.md), [Architecture](architecture.md) and [Windows quick start](windows.md). Use `fast-anything mcp --config json` or `fast-anything mcp --config toml` from a project to print the exact command and paths needed to connect. The repository includes four skills, Codex and Claude plugin metadata, and a stdio MCP definition. The platform-specific npm tarball includes the worker built on the packaging host. Build separately on each target platform. Nothing here publishes to a registry.
 
 ## Scope of this build
 
-- The evidence level is explicit. Python and Node support per-call replay. Additional profilers locate functions and use whole-workload verification. Any other stack can run with `--whole` or supply a custom JSON profiler. Tiny scripts and runtime-internal frames may yield no named samples.
+- Read `scan.level` together with `scan.callReplay`. Python and Node use integrated verification. Other stacks can add [call checks and command cases](call-replay.md) to whole-workload comparison. Tiny scripts and runtime-internal frames may yield no named samples.
 - The planner orders experiments using measured cost, semantics inferred from the source, compiler availability and build files. A recommendation alone makes no speed guarantee. A compiler on PATH does not establish that the project can link or ship its output.
 - Built-in cross-language generation handles the included Python integer-loop pattern for C++, Rust and Zig. Other ports, including Go, require an implementation supplied by a person or agent. Rebuild custom ports after applying their sources. The included reduction recipe also deploys its verified local library. A fallback can mask an unused port, so review the executed path.
 - A same-language replay trial can check up to eight named functions together. A port keeps one focus and may add fresh sources under `native/`. Whole-workload trials use a single source file. Nondeterministic output, unsupported effects, large or opaque arguments and changed write patterns can prevent verification. A pass establishes agreement only for the observed cases. Optional commands that were never configured are absent from the evidence.
-- Use trusted projects and editors. Copies isolate source edits. Each copy has private package links and caches. External package contents and a linked `.venv` may be shared. Workloads, checks, build scripts and editors retain the machine's permissions. Avoid live credentials and production endpoints. Calls and outputs may contain sensitive data. The local session store retains them until removed. Do not share it. Reports may contain paths, arguments and diagnostic text.
+- Use trusted projects and editors. Copies isolate source edits. Each copy has private package links and caches. External package contents and a linked `.venv` may be shared. Use an isolated environment without editable installs when comparing revisions or verifying whole workloads. Workloads, checks, build scripts and editors retain the machine's permissions. Avoid live credentials and production endpoints. Calls and outputs may contain sensitive data. The local session store retains them until removed. Do not share it. Reports may contain paths, arguments and diagnostic text.
 
 ## Development
 

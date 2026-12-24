@@ -1,9 +1,9 @@
+import { automatic } from './calls/registry.js';
 import { z } from 'zod';
 import { basename, extname, relative, isAbsolute } from 'node:path';
 import { readFileSync, statSync } from 'node:fs';
 import { git, safe } from './workspace.js';
-import { protectedSource } from './meta.js';
-export { protectedSource };
+import { executableLookup } from './toolchains.js';
 import type { Hot, Scan } from './model.js';
 
 const extensions: Record<string, string> = {
@@ -70,6 +70,15 @@ const extensions: Record<string, string> = {
   mojo: 'mojo',
 };
 const executables: Record<string, string> = {
+  rust: 'rustc',
+  c: 'clang',
+  cpp: 'clang++',
+  kotlin: 'kotlinc',
+  swift: 'swiftc',
+  jvm: 'java',
+  css: 'node',
+  scheme: 'scheme',
+  tcl: 'tclsh',
   typescript: 'node',
   javascript: 'node',
   csharp: 'dotnet',
@@ -119,6 +128,10 @@ const registry = new Map(
 );
 export const coverage = {
   replay: ['python', 'javascript', 'typescript'],
+  callProbes: automatic,
+  callDriver: 'Use --calls with a trusted fast-replay.json for other languages and unsupported signatures.',
+  commandReplay:
+    'Use --inputs cases.json --focus FILE -- COMMAND to replay stdin and compare stdout for any executable.',
   profile: [
     'ruby',
     'java',
@@ -141,6 +154,172 @@ export function language(file: string) {
   const ext = extname(file).toLowerCase().slice(1);
   return registry.get(ext) ?? (ext || 'source');
 }
+const alternatives: Record<string, string[]> = {
+  c: ['gcc', 'cl'],
+  cpp: ['g++', 'cl'],
+  rust: ['cargo'],
+  python: ['python3', 'py'],
+  kotlin: ['gradle'],
+  swift: ['swift'],
+  powershell: ['powershell'],
+  shell: ['bash'],
+  lua: ['lua5.4'],
+  erlang: ['erlc'],
+  d: ['ldc2', 'gdc'],
+  clojure: ['clojure'],
+  scheme: ['chezscheme', 'guile'],
+  lisp: ['clisp'],
+  gdscript: ['godot4'],
+  sql: ['node'],
+  assembly: ['as', 'clang'],
+  wasm: ['wasmtime'],
+  solidity: ['solcjs'],
+  verilog: ['verilator'],
+};
+const hints: Record<string, string> = {
+  cuda: 'Free functions on the host. Exercise GPU kernels in the complete workload.',
+  objectivec:
+    'Free C or C++ functions in .m or .mm files. Exercise Objective-C messages in the complete workload.',
+  vue: 'Select a named function in a script block with --calls --focus Component.vue::name and a Node SSR workload.',
+  svelte:
+    'Select a named function in a script block with --calls --focus Component.svelte::name and a Node SSR workload.',
+  shell: 'Supported shell functions compare exit status and stdout for string arguments.',
+  powershell: 'Use a plain function with explicit parameters and a deterministic PowerShell script.',
+  gdscript: 'Run a Godot 4 headless script. Use disposable project data.',
+  zig: 'Use a conventional main function in the selected Zig file.',
+  sql: 'Bind query inputs to a database fixture with fast-replay.json. See examples/v4-driver.',
+  wasm: 'Build the module and call its exports from a driver. See examples/v4-wasm.',
+  css: 'Exercise a deterministic page at fixed viewport sizes. Compare computed layout in a local driver.',
+  batch:
+    'Use cmd.exe with fixed arguments. Pass varying data via stdin to a batch command that reads it literally.',
+  solidity: 'Use a deterministic local development chain and compare simulated calls and state.',
+  assembly: 'Assemble and link in checks.build. Drive the resulting executable or a test harness.',
+  jvm: 'Assemble the class in checks.build. Run a fixed JVM entry point with input cases.',
+  cobol: 'Compile the program in checks.build. Compare reports, files and stdin cases on a fixture.',
+  elm: 'Build the module and compare port messages through a deterministic host.',
+  vhdl: 'Run a simulator testbench and compare its output for each vector.',
+  verilog:
+    'Use .sv for SystemVerilog. Use a simulator testbench to compare output vectors. The .v suffix selects V.',
+  mojo: 'Build a CLI or a local test entry point, then supply stdin cases or an explicit driver.',
+};
+const aliases: Record<string, string> = {
+  'c++': 'cpp',
+  'c#': 'csharp',
+  'f#': 'fsharp',
+  'objective-c': 'objectivec',
+  'objective-c++': 'objectivec',
+  'vb.net': 'vb',
+  webassembly: 'wasm',
+};
+
+// Commands are relative to the installed package or source checkout. Keep
+// the example selection independent of what happens to be on this PATH.
+const samples: Record<string, [string, string?]> = {
+  javascript: ['v4-dispatch'],
+  typescript: ['ts-invoices'],
+  python: ['python'],
+  c: ['c', '--focus main.c::mix -- clang -O2 main.c'],
+  cpp: ['cpp', '--focus main.cpp::unique_count -- clang++ -O2 main.cpp'],
+  cuda: ['cuda', '--focus app.cu::count_multiples -- nvcc -O2 app.cu'],
+  // `.\` keeps the script found when Windows hides the current folder from cmd.exe.
+  batch: ['v4-batch', '--inputs cases.json --focus region.cmd -- cmd.exe /d /q /c .\\region.cmd'],
+  assembly: ['v4-assembly'],
+  cobol: ['v4-cobol', '--focus invoice.cob::price-order -- node check.mjs'],
+  sql: ['v4-driver'],
+  wasm: ['v4-wasm'],
+  css: ['v4-css'],
+  solidity: ['v4-solidity'],
+  jvm: ['v4-jvm'],
+  elm: ['v4-elm'],
+  vhdl: ['v4-hdl', '--focus adder.vhd::add_bytes -- node check.mjs vhd'],
+  verilog: ['v4-hdl', '--focus adder.sv::add_bytes -- node check.mjs sv'],
+  mojo: ['v4-mojo', '--inputs cases.json --focus length.mojo -- ./length'],
+};
+function exampleCommand(name: string) {
+  const sample =
+    samples[name] ??
+    ([
+      'go',
+      'rust',
+      'java',
+      'php',
+      'ruby',
+      'csharp',
+      'r',
+      'powershell',
+      'shell',
+      'swift',
+      'kotlin',
+    ].includes(name)
+      ? [name]
+      : undefined);
+  if (!sample) return;
+  const [folder, tail] = sample;
+  return [
+    'fast-anything scan --cwd examples/' + folder,
+    !tail?.startsWith('--inputs') ? '--calls' : undefined,
+    tail,
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
+export function languageInfo(filter?: string, installed?: Record<string, string | null>) {
+  const search = filter?.trim().toLowerCase();
+  const key =
+    search &&
+    (Object.hasOwn(aliases, search)
+      ? aliases[search]
+      : Object.hasOwn(extensions, search)
+        ? search
+        : registry.get(search.replace(/^.*\./, '')));
+  if (filter !== undefined && !key)
+    throw new Error('Unknown language or extension. Run languages to list source families.');
+  const available = executableLookup(installed);
+  return (key ? [key] : coverage.sources).map((name) => {
+    const integrated = coverage.replay.includes(name);
+    const probe = coverage.callProbes.includes(name);
+    const tools = [executables[name] ?? name, ...(alternatives[name] ?? [])];
+    return {
+      language: name,
+      extensions: extensions[name]!.split(' '),
+      tools,
+      onPath: tools.filter(available),
+      profile: integrated ? 'integrated' : coverage.profile.includes(name) ? 'optional' : 'custom',
+      replay: integrated ? 'integrated' : probe ? 'automatic' : 'driver',
+      stdin: true,
+      workload: true,
+      example: exampleCommand(name),
+      note:
+        hints[name] ??
+        (integrated
+          ? 'Integrated replay includes observed writes for supported functions.'
+          : probe
+            ? 'Select a supported function reached by the original workload.'
+            : 'Provide a trusted driver or a repeatable executable.'),
+    };
+  });
+}
+export function protectedSource(file: string) {
+  return (
+    /(^|\/)(?:fast-(?:service|replay)\.json|(?:check|checks)\.[cm]?[jt]sx?)$/i.test(file) ||
+    /(?:Test|Tests|Spec)\.\w+$/.test(file) ||
+    /(^|\/)(?:__tests__|tests?|specs?|fixtures?|\.github|\.git|vendor|node_modules|\.venv|target|dist|build)(?:\/|$)|(^|[\/._-])(?:test|spec)(?:[._-]|$)|(?:^|\/)(?:fast\.toml|fast-targets\.json|Cargo\.toml|package\.json|go\.mod|Makefile|CMakeLists\.txt|.*lock(?:\.json)?)$/i.test(
+      file,
+    )
+  );
+}
+// Patterns that explain CPU time spent in the function that holds them.
+const structural = new Set([
+  'nested-loop',
+  'linear-search-in-loop',
+  'sort-in-loop',
+  'queue-on-array-in-loop',
+  'string-concat-in-loop',
+  'regex-compile-in-loop',
+  'deep-copy-in-loop',
+  'serialize-in-loop',
+  'recursion-without-memo',
+]);
 const profileSchema = z
   .array(
     z.object({
@@ -152,6 +331,13 @@ const profileSchema = z
       total: z.number().nonnegative().optional(),
       share: z.number().min(0).optional(),
       portable: z.boolean().default(false),
+      // From the code map, for the languages it reads: slow patterns in the function's body.
+      smells: z
+        .array(
+          z.object({ kind: z.string().max(64), line: z.number().int().nonnegative(), detail: z.string() }),
+        )
+        .max(8)
+        .optional(),
     }),
   )
   .max(5000);
@@ -180,17 +366,24 @@ export function sourceFocus(base: string, wanted: string): Hot {
     calls: null,
   };
 }
-export function integrate(scan: Scan, base: string) {
+export function integrate(scan: Scan, base: string, scenario?: string) {
   if (scan.level === 'replay') return;
   const files = sourcePaths(base);
   const args = scan.profileArgv ?? [];
   const hints = new Set(args.map((a) => a.replaceAll('\\', '/').replace(/^\.\//, '')));
+  const scenarioKey = scenario
+    ?.replaceAll('\\', '/')
+    .replace(/^(\.\/)+/, '')
+    .toLowerCase();
   const sources = files.filter(
-    (path) => registry.has(extname(path).slice(1).toLowerCase()) || hints.has(path),
+    (path) =>
+      path.toLowerCase() !== scenarioKey &&
+      (registry.has(extname(path).slice(1).toLowerCase()) || hints.has(path)),
   );
   scan.files = sources.length;
   scan.languages = [...new Set(sources.map(language))];
   const candidates: Hot[] = [];
+  const patterns = new Map<string, { kind: string; line: number; detail: string }[]>();
   for (const h of profileSchema.parse(scan.functions ?? [])) {
     if (!h.file || !h.name) continue;
     const file = (isAbsolute(h.file) ? relative(base, h.file) : h.file)
@@ -199,6 +392,7 @@ export function integrate(scan: Scan, base: string) {
     if (!files.includes(file)) continue;
     const share = Math.max(0, Math.min(1, h.share ?? (scan.seconds > 0 ? h.self / scan.seconds : 0)));
     const symbol = { file, name: h.name, line: h.line };
+    if (h.smells?.length) patterns.set(file + '::' + h.name, h.smells);
     candidates.push({
       symbol,
       pure: h.portable,
@@ -220,17 +414,39 @@ export function integrate(scan: Scan, base: string) {
     scan.issues = scan.hot
       .filter((h) => h.share >= 0.02)
       .slice(0, 8)
-      .map((h) => ({
-        id: 'cpu:' + h.symbol.file + '::' + h.symbol.name,
-        kind: 'hot-compute',
-        title: h.symbol.name + ' · ' + (h.share * 100).toFixed(1) + '% measured self time',
-        targets: [h.symbol],
-        share: h.share,
-        strategies: ['algorithm'],
-        portable: h.pure,
-        evidence: [{ label: 'calls', value: String(h.calls) }],
-        risk: 'medium',
-      }));
+      .map((h) => {
+        // A slow pattern in the measured function names the cost and points at its line.
+        const found = (patterns.get(h.symbol.file + '::' + h.symbol.name) ?? []).filter((s) =>
+          structural.has(s.kind),
+        );
+        const words = found[0]?.kind.replaceAll('-', ' ');
+        return {
+          id: 'cpu:' + h.symbol.file + '::' + h.symbol.name,
+          kind: found[0]?.kind ?? 'hot-compute',
+          title:
+            h.symbol.name +
+            ' · ' +
+            (h.share * 100).toFixed(1) +
+            '% measured self time' +
+            (words ? ' · ' + words + ' at line ' + found[0]!.line : ''),
+          targets: [h.symbol],
+          share: h.share,
+          strategies: ['algorithm'],
+          portable: h.pure,
+          ...(found.length
+            ? {
+                locations: found.map((s) => ({
+                  file: h.symbol.file,
+                  line: s.line,
+                  end_line: s.line,
+                  note: s.kind.replaceAll('-', ' ') + ': ' + s.detail,
+                })),
+              }
+            : {}),
+          evidence: [{ label: 'calls', value: String(h.calls) }],
+          risk: 'medium',
+        };
+      });
   } else {
     scan.level = 'workload';
     const rank = (file: string) =>

@@ -4,6 +4,7 @@ import { version } from './meta.js';
 import { clean } from './system.js';
 
 export const ansi = Boolean(process.stdout.isTTY && !process.env.NO_COLOR && process.env.TERM !== 'dumb');
+export const interactive = Boolean(process.stdout.isTTY && process.env.TERM !== 'dumb');
 const light = Number(process.env.COLORFGBG?.split(';').at(-1)) >= 7;
 export const width = () => Math.min(104, Math.max(28, (process.stdout.columns ?? 92) - 2));
 const paint = (n: string) => (s: string) => (ansi ? '\x1b[' + n + 'm' + s + '\x1b[0m' : s);
@@ -13,18 +14,42 @@ export const coral = paint(light ? '38;2;184;65;13' : '38;2;255;106;43'),
   muted = paint(light ? '38;2;79;87;93' : '38;2;161;165;169'),
   bold = paint('1'),
   amber = paint(light ? '38;2;150;83;0' : '38;2;255;196;101');
+export const selected = paint(
+  light ? '1;48;2;255;233;221;38;2;127;45;12' : '1;48;2;62;36;25;38;2;255;191;156',
+);
+export function pad(text: string, n: number) {
+  const label = clip(text, n);
+  return label + ' '.repeat(Math.max(0, n - columns(label)));
+}
+export function brandLine(context?: string, w = width()) {
+  const title = ivory('FAST ') + coral('ANYTHING');
+  const detail = context ? '  ' + muted('/') + '  ' + ivory(clip(context, w - 21)) : '';
+  const tag = 'v' + version;
+  const room = w - columns(title + detail) - tag.length - 4;
+  return '  ' + title + detail + (room >= 3 ? ' '.repeat(room) + muted(tag) : '');
+}
 export const plain = (s: string) => clean(stripVTControlCharacters(s)).replace(/[\r\n\t]+/g, ' ');
 const wide =
   /[\u1100-\u115F\u2E80-\uA4CF\uAC00-\uD7A3\uF900-\uFAFF\uFE10-\uFE6F\uFF01-\uFF60\uFFE0-\uFFE6\u{1F300}-\u{1FAFF}\u{20000}-\u{3FFFF}]/u;
-const cells = (c: string) => (wide.test(c) ? 2 : /[\p{M}\u200D\u200B]/u.test(c) ? 0 : 1);
-export const columns = (text: string) => Array.from(plain(text)).reduce((n, c) => n + cells(c), 0);
+let segmenter: Intl.Segmenter | undefined;
+function glyphs(s: string) {
+  if (!/[\p{M}\u200D\u{1F1E6}-\u{1F1FF}\u{1F3FB}-\u{1F3FF}]/u.test(s)) return Array.from(s);
+  segmenter ??= new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+  return Array.from(segmenter.segment(s), (p) => p.segment);
+}
+const cells = (c: string) =>
+  wide.test(c) || /[\uFE0F\u{1F1E6}-\u{1F1FF}]/u.test(c) ? 2 : /^[\p{M}\u200D\u200B]+$/u.test(c) ? 0 : 1;
+export const columns = (text: string) => {
+  const s = plain(text);
+  return /^[\x20-\x7e]*$/.test(s) ? s.length : glyphs(s).reduce((n, c) => n + cells(c), 0);
+};
 export function clip(text: string, n = width() - 4) {
   const s = plain(text);
   if (n < 1) return '';
   if (columns(s) <= n) return s;
   let used = 0,
     out = '';
-  for (const c of s) {
+  for (const c of glyphs(s)) {
     used += cells(c);
     if (used > n - 1) break;
     out += c;
@@ -41,7 +66,7 @@ export function wrap(text: string, size = width() - 4) {
     }
     while (columns(word) > size) {
       let part = '';
-      for (const c of word) {
+      for (const c of glyphs(word)) {
         if (columns(part + c) > size) break;
         part += c;
       }

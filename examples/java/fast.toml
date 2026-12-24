@@ -1,3 +1,10 @@
 [[workload]]
 name = "catalog"
-run = ["java", "Main.java"]
+run = ["java", "-cp", "build", "Main"]
+profile = ["java", "Main.java"]
+
+[checks]
+build = ["javac", "-d", "build", "Main.java"]
+
+[proof]
+runs = 7

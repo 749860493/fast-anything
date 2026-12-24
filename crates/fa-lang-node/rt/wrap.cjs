@@ -813,7 +813,20 @@ function installRewriter(rewriter, cfg, extra) {
   };
   const forced = process.env.FAST_ANYTHING_NODE_LOADER;
   if (typeof nodeModule.registerHooks === "function" && forced !== "register") {
-    nodeModule.registerHooks({
+    const rewritten = (url, result) => {
+      try {
+        if (ESM_FORMATS.has(result.format) && result.source != null && url.startsWith("file:")) {
+          const out = rewriter.transform(fileURLToPath(url), result.source, true);
+          if (out !== null) return { ...result, source: out };
+        }
+      } catch {
+        // keep the original source
+      }
+      return result;
+    };
+    const reached = new Set();
+    const register = nodeModule.registerHooks.bind(nodeModule);
+    register({
       resolve(specifier, context, nextResolve) {
         const result = nextResolve(specifier, context);
         try {
@@ -824,6 +837,7 @@ function installRewriter(rewriter, cfg, extra) {
         return result;
       },
       load(url, context, nextLoad) {
+        reached.add(url);
         if (extra && extra.loading) extra.loading(1);
         let result;
         try {
@@ -836,17 +850,25 @@ function installRewriter(rewriter, cfg, extra) {
         } catch {
           // observers must not break loading
         }
-        try {
-          if (ESM_FORMATS.has(result.format) && result.source != null && url.startsWith("file:")) {
-            const out = rewriter.transform(fileURLToPath(url), result.source, true);
-            if (out !== null) return { ...result, source: out };
-          }
-        } catch {
-          // keep the original source
-        }
-        return result;
+        return rewritten(url, result);
       },
     });
+    // A loader of the program's own runs before ours and may answer without asking the next one.
+    // What it produced is then rewritten on the way out, by a hook kept in front of it.
+    let outer;
+    nodeModule.registerHooks = function registerHooksWithFastAnything(theirs) {
+      const handle = register(theirs);
+      if (outer) outer.deregister();
+      outer = register({
+        load(url, context, nextLoad) {
+          reached.delete(url);
+          const result = nextLoad(url, context);
+          return reached.has(url) ? result : rewritten(url, result);
+        },
+      });
+      return handle;
+    };
+    if (nodeModule.syncBuiltinESMExports) nodeModule.syncBuiltinESMExports();
     return "registerHooks";
   }
   if (typeof nodeModule.register === "function") {

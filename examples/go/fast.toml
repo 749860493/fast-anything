@@ -1,5 +1,10 @@
 [[workload]]
 name = "catalog"
-run = ["go","run","."]
+run = ["./bin/catalog"]
+profile = ["go", "run", "."]
+
+[checks]
+build = ["go", "build", "-o", "./bin/", "."]
+
 [proof]
-runs = 5
+runs = 7

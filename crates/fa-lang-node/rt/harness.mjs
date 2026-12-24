@@ -9,7 +9,6 @@
 // A worker that dies on its own (a timer that throws, a rejected promise nobody handles, process.exit in a
 // callback) is noticed at once: the next request starts a fresh one, so it is never blamed for the crash.
 import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads";
-import { createInterface } from "node:readline";
 import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import fs from "node:fs";
@@ -28,6 +27,23 @@ if (isMainThread) await supervise();
 else await work();
 
 // ---------------------------------------------------------------------------------------- main thread
+
+// The protocol uses LF as its only record delimiter. Node's readline also
+// splits on U+2028 and U+2029, which are valid characters inside JSON strings.
+async function* requests(input) {
+  input.setEncoding("utf8");
+  let partial = "";
+  for await (const chunk of input) {
+    let start = 0;
+    for (let end = chunk.indexOf("\n"); end !== -1; end = chunk.indexOf("\n", start)) {
+      yield partial + chunk.slice(start, end);
+      partial = "";
+      start = end + 1;
+    }
+    partial += chunk.slice(start);
+  }
+  if (partial) yield partial;
+}
 
 async function supervise() {
   // The protocol goes out on the real stdout; everything else the program prints goes to stderr.
@@ -138,8 +154,7 @@ async function supervise() {
     else if (dead) await restart();
   }
 
-  const lines = createInterface({ input: process.stdin, crlfDelay: Infinity });
-  for await (const line of lines) {
+  for await (const line of requests(process.stdin)) {
     if (!line.trim()) continue;
     let request;
     try {

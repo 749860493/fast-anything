@@ -1,6 +1,6 @@
 {
   "name": "@el4cteo/fast-anything",
-  "version": "3.5.0",
+  "version": "4.0.1",
   "description": "Find what is slow in a real command, test a fix in a private copy and ship a verified patch. Keep your language or compare a port.",
   "keywords": [
     "performance",
@@ -46,6 +46,16 @@
     ".claude-plugin",
     ".mcp.json",
     "examples",
+    "scripts/qa/guard-summary.mjs",
+    "scripts/qa/recount.mjs",
+    "scripts/qa/feats/validate.mjs",
+    "scripts/qa/history",
+    "scripts/qa/corpus/drivers/zod.mjs",
+    "scripts/qa/feats/zod/compare.mjs",
+    "scripts/qa/feats/count-lines/README.md",
+    "scripts/qa/feats/count-lines/*.json",
+    "scripts/qa/feats/ram/README.md",
+    "scripts/qa/feats/ram/*.json",
     "fast-anything.cmd",
     "CONTRIBUTORS.md"
   ],
@@ -59,19 +69,21 @@
     "check": "tsc --noEmit -p tsconfig.json",
     "benchmark": "node scripts/qa/benchmarks.mjs",
     "benchmark:repos": "node scripts/qa/corpus/run.mjs",
+    "benchmark:v4": "node scripts/qa/corpus/compare-v4.mjs",
+    "evidence:verify": "node scripts/qa/feats/validate.mjs && node scripts/qa/history/report.mjs --verify",
+    "evidence:render": "node scripts/qa/feats/render.mjs",
     "fmt": "prettier --write src tests scripts",
     "prepack": "npm run build",
     "test:rust": "cargo test --locked --workspace --no-fail-fast -- --test-threads=3",
     "start": "node dist/cli.js"
   },
   "dependencies": {
-    "@babel/parser": "8.1.7",
-    "@babel/traverse": "8.1.7",
-    "@babel/types": "8.1.6",
-    "@clack/prompts": "1.9.0",
+    "@babel/parser": "8.1.8",
+    "@babel/traverse": "8.1.8",
+    "@babel/types": "8.1.8",
     "@jridgewell/trace-mapping": "0.3.31",
-    "@modelcontextprotocol/sdk": "1.32.2",
-    "get-tsconfig": "4.14.7",
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "get-tsconfig": "4.14.8",
     "smol-toml": "1.9.1",
     "yaml": "2.9.1",
     "zod": "4.6.7"
@@ -79,8 +91,8 @@
   "devDependencies": {
     "@resvg/resvg-js": "2.6.2",
     "@types/node": "26.6.12",
-    "prettier": "3.10.2",
-    "tsx": "4.23.15",
-    "typescript": "7.0.2"
+    "prettier": "3.10.3",
+    "tsx": "4.23.16",
+    "typescript": "7.1.2"
   }
 }

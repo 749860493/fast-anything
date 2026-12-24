@@ -15,7 +15,7 @@ import { version } from '../dist/model.js';
 import { bin } from '../dist/system.js';
 
 const cli = resolve('dist/cli.js');
-const temp = mkdtempSync(join(tmpdir(), 'FA v3 è-'));
+const temp = mkdtempSync(join(tmpdir(), 'FA v4 è-'));
 process.env.FAST_ANYTHING_HOME = join(temp, 'home');
 test.after(() => rmSync(temp, { recursive: true, force: true, maxRetries: 4 }));
 function fixture(name, source = 'python') {
@@ -137,8 +137,35 @@ test('MCP stdio negotiates, lists tools and returns structured errors', async (t
   t.after(() => client.close());
   await client.connect(transport);
   const list = await client.listTools();
-  for (const name of ['scan', 'plan', 'prepare', 'verify', 'status', 'apply', 'undo', 'report'])
+  assert.equal(list.tools.length, 14);
+  for (const name of [
+    'inspect',
+    'check',
+    'scan',
+    'plan',
+    'prepare',
+    'verify',
+    'status',
+    'optimize',
+    'resources',
+    'size',
+    'guard',
+    'report',
+    'apply',
+    'undo',
+  ])
     assert.ok(list.tools.some((t) => t.name === 'fast_' + name));
+  const support = await client.callTool({ name: 'fast_languages', arguments: { language: 'Card.vue' } });
+  assert.equal(support.structuredContent.languageSupport[0].language, 'vue');
+  assert.equal(support.structuredContent.languageSupport[0].replay, 'automatic');
+  assert.deepEqual(list.tools.find((t) => t.name === 'fast_optimize').inputSchema.properties.action.enum, [
+    'optimize',
+    'go',
+  ]);
+  for (const name of ['scan', 'optimize']) {
+    const schema = list.tools.find((t) => t.name === 'fast_' + name).inputSchema.properties;
+    for (const key of ['focus', 'calls', 'inputs']) assert.ok(schema[key], name + ' ' + key);
+  }
   const history = await client.callTool({ name: 'fast_history', arguments: {} });
   assert.deepEqual(history.structuredContent.history, []);
   assert.equal(
@@ -161,7 +188,17 @@ test('packaged plugin and skill descriptions match the product', () => {
   for (const dir of ['.codex-plugin', '.claude-plugin']) {
     assert.equal(JSON.parse(readFileSync(join(dir, 'plugin.json'), 'utf8')).version, version);
   }
-  for (const name of ['fast-anything', 'fast-optimize', 'fast-port', 'fast-verify']) {
+  for (const name of ['fast-anything', 'fast-optimize', 'fast-verify', 'fast-resources']) {
     assert.ok(readFileSync(join('skills', name, 'SKILL.md'), 'utf8').includes('name: ' + name));
+    assert.ok(readFileSync(join('skills', name, 'agents', 'openai.yaml'), 'utf8').includes('$' + name));
+  }
+  for (const [skill, topic] of [
+    ['fast-optimize', 'porting'],
+    ['fast-resources', 'leaks'],
+    ['fast-resources', 'size'],
+  ]) {
+    const ref = 'references/' + topic + '.md';
+    assert.ok(readFileSync(join('skills', skill, 'SKILL.md'), 'utf8').includes(ref));
+    assert.ok(readFileSync(join('skills', skill, ref), 'utf8').length > 300);
   }
 });

@@ -5,6 +5,29 @@ use std::collections::HashSet;
 
 const TARGET: &str = "shop/orders.py::total";
 
+#[test]
+fn text_range_boundaries_are_correlated_bounded_and_repeatable() {
+    let mut seeds: Vec<_> = ["book", "a", "note"]
+        .into_iter()
+        .map(|word| {
+            case_with(word, vec![json!("x"), json!(0), json!(1), json!(word), json!(0), json!(word.len()), json!(true)])
+        })
+        .collect();
+    let cases = generate(TARGET, &seeds, 8, 7);
+    assert_eq!(cases.len(), 8);
+    assert_eq!(cases[0].args, json!(["xxx", 0, 0, "xxx", 0, 1, true]).as_array().unwrap().clone());
+    assert_eq!(cases[1].args, json!(["xxx", 0, 1, "xxx", 0, 0, true]).as_array().unwrap().clone());
+    assert_eq!(cases[2].args[1], 1);
+    assert_eq!(cases[3].args[2], 2);
+    assert!(cases.iter().all(|c| c.result.is_none() && c.target == TARGET));
+    assert_eq!(cases.iter().map(Case::input_hash).collect::<HashSet<_>>().len(), 8);
+    assert_eq!(cases[3].input_hash(), generate(TARGET, &seeds, 8, 7)[3].input_hash());
+    assert!(text_ranges(&[&seeds[0], &seeds[1]]).is_empty());
+    seeds[2].args[0] = json!("ß");
+    seeds[1].args[5] = json!(33);
+    assert!(text_ranges(&seeds.iter().collect::<Vec<_>>()).is_empty());
+}
+
 fn case_with(id: &str, args: Vec<Value>) -> Case {
     Case { id: id.into(), target: TARGET.into(), args, at_ms: 1_700_000_000_000, ..Case::default() }
 }

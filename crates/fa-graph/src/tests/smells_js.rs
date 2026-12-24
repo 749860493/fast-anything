@@ -90,6 +90,32 @@ fn printing_and_logging_in_a_loop_are_io_in_a_loop() {
 }
 
 #[test]
+fn a_log_right_before_leaving_the_function_is_not_io_in_a_loop() {
+    // Reported once per call of the function, however many items came before.
+    let f = js(
+        "function f(items) {\n  let n = 0;\n  for (const x of items) {\n    if (x < 0) {\n      console.error('negative', x);\n      throw new Error('negative');\n    }\n    n += x;\n  }\n  return n;\n}\n",
+    );
+    assert!(!has_smell(&f, "f", IoInLoop), "console.error then throw");
+    let g = js(
+        "function g(items) {\n  for (const x of items) {\n    if (x < 0) {\n      console.error('negative', x); // give up\n      return -1;\n    }\n  }\n  return 0;\n}\n",
+    );
+    assert!(!has_smell(&g, "g", IoInLoop), "console.error then return");
+    // Near misses: the log still runs once per item.
+    let h = js(
+        "function h(items) {\n  for (const x of items) {\n    if (x < 0) {\n      console.error('negative', x);\n      continue;\n    }\n  }\n}\n",
+    );
+    assert!(has_smell(&h, "h", IoInLoop), "continue keeps the loop going");
+    let k = js(
+        "function k(items) {\n  return items.map((x) => {\n    if (x < 0) {\n      console.error('negative', x);\n      return null;\n    }\n    return x;\n  });\n}\n",
+    );
+    assert!(has_smell(&k, "k", IoInLoop), "a return inside a callback only ends that item");
+    let m = js(
+        "function m(items) {\n  for (const x of items) {\n    try {\n      if (x < 0) {\n        console.error('negative', x);\n        throw new Error('negative');\n      }\n    } catch (e) {\n      continue;\n    }\n  }\n}\n",
+    );
+    assert!(has_smell(&m, "m", IoInLoop), "a handler inside the loop catches the throw");
+}
+
+#[test]
 fn io_in_a_loop() {
     let f = js(
         "const fs = require('fs');\nfunction f(paths) {\n  const out = [];\n  for (const p of paths) { out.push(fs.readFileSync(p, 'utf8')); }\n  return out;\n}\n",

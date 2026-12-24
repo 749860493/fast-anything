@@ -1,0 +1,232 @@
+{
+  "schema": 1,
+  "repository": "https://github.com/microsoft/vscode",
+  "commit": "b0a88f1ae0e77a6c2f8c67a67ff4f514ab307a97",
+  "sourceVersion": "1.151.0",
+  "source": "src/vs/workbench/contrib/terminalContrib/chatAgentTools/browser/tools/consoleCompactor/consoleCompactor.ts",
+  "line": 121,
+  "inputDir": "extensions/copilot/src/platform/tokenizer/node",
+  "inputs": [
+    {
+      "name": "cl100k_base.tiktoken",
+      "bytes": 1681126,
+      "lines": 100256,
+      "sha256": "223921b76ee99bde995b7ff738513eef100fb51d18c93597a113bcffe865b2a7"
+    },
+    {
+      "name": "o200k_base.tiktoken",
+      "bytes": 3613922,
+      "lines": 199998,
+      "sha256": "446a9538cb6c348e3516120d7c08b09f57c36495e2acfffe59a5bf8b0cfb1a2d"
+    }
+  ],
+  "totalBytes": 5295048,
+  "concatenatedSha256": "8d325a0e653d8b67fcdc1e2e96adeb976c6fc6568cb4646a76434db6bde9c806",
+  "files": {
+    "counter.ts": "76ff3df81219187010a5d24035e32b50ea10b43e047278d5c8e49fd3a335745f",
+    "counts.ts": "b24da7410ffa2e86e2bb0e7f1870ca5fa1ce414da7c01e07689509737b5fbc99",
+    "test.ts": "7b9fcca82e556deaa0e143d23abdc9c3419c8e835277830e16b74c6359e1fa07",
+    "fast.toml": "15963fd930dec289f4bcb6270e65d321006d62e080bf9425f56869fad7b8d41c",
+    "package.json": "9aaa7ecd5e75799956ecd539270235eeac32ad714847a25c27f48940b8c83d17"
+  },
+  "platform": "win32",
+  "arch": "x64",
+  "node": "v26.15.0",
+  "cli": "4.0.0-alpha.1",
+  "workerSha256": "3e4ebcc82e2e9025571712237f128798e2861fbecd443340f985fd2b281458fb",
+  "splitRuleSha256": "9fdd5e2e1120f0f2416c951f1f62c9885cc5f3a73cb212064e49a6604163e7ec",
+  "args": [
+    "go",
+    "--native",
+    "--goal",
+    "memory",
+    "--limit",
+    "1",
+    "--runs",
+    "11",
+    "--json"
+  ],
+  "command": "node counts.ts",
+  "runs": 11,
+  "verifiedAt": "2026-12-16T22:46:24.337Z",
+  "edit": "builtin",
+  "rule": "split-count",
+  "patchSha256": "ba3ca6615884f9852af1fdefcc2f8897055bf1b3c6c84e361feb6874c296efff",
+  "candidateSha256": "21bb4f4bef429134431ea623716b612d1979ce36e3f3031b4d4f97d03967e267",
+  "outcome": "verified",
+  "status": "keep",
+  "goal": "memory",
+  "minGain": 0.03,
+  "maxSlowdown": 0.05,
+  "reason": "lower peak memory within the slowdown limit",
+  "checks": {
+    "projectTest": true,
+    "boundaryCases": 9,
+    "referenceFiles": 2,
+    "expectedStdoutSha256": "1c5b72fc8f3024350eaed118aa05a2a9b7a0f2d50195538662a39b5c752c6cbc",
+    "stdout": "exact",
+    "scope": "replay",
+    "replay": {
+      "recorded": 22,
+      "heldOut": 4,
+      "generated": 64,
+      "skipped": 0,
+      "witnesses": 40,
+      "mutants": 3,
+      "caught": 3
+    },
+    "exactRecheckAgrees": true,
+    "exactMemoryRecheckAgrees": true
+  },
+  "elapsed": {
+    "unit": "seconds",
+    "before": 0.0844926,
+    "after": 0.0615563,
+    "low": 1.273291981626822,
+    "high": 1.4400722882784986,
+    "noise": 0.057726023430589635,
+    "samples": {
+      "base": [
+        0.1173223,
+        0.0882614,
+        0.0858436,
+        0.0834782,
+        0.0816912,
+        0.0812647,
+        0.082023,
+        0.0869363,
+        0.084069,
+        0.089001,
+        0.0844926
+      ],
+      "control": [
+        0.0895998,
+        0.0842791,
+        0.0838866,
+        0.0835473,
+        0.0821917,
+        0.0845017,
+        0.0816545,
+        0.0797769,
+        0.0844169,
+        0.0819525,
+        0.0837159
+      ],
+      "trial": [
+        0.099939,
+        0.0617375,
+        0.0598051,
+        0.0667464,
+        0.0603694,
+        0.0602059,
+        0.0606697,
+        0.0615563,
+        0.0623794,
+        0.0663576,
+        0.0610993
+      ]
+    },
+    "speedup": 1.3726068655848387
+  },
+  "memory": {
+    "unit": "bytes",
+    "before": 51892224,
+    "after": 30478336,
+    "low": 1.6924311313185343,
+    "high": 1.7076612903225807,
+    "noise": 0.005182567726737308,
+    "samples": {
+      "base": [
+        60985344,
+        52150272,
+        51838976,
+        51658752,
+        51830784,
+        51892224,
+        51834880,
+        51687424,
+        51978240,
+        52039680,
+        51933184
+      ],
+      "control": [
+        52207616,
+        52162560,
+        51957760,
+        51732480,
+        51859456,
+        52019200,
+        51957760,
+        51707904,
+        51957760,
+        52273152,
+        52023296
+      ],
+      "trial": [
+        42172416,
+        30478336,
+        30474240,
+        30441472,
+        30629888,
+        30584832,
+        30412800,
+        30380032,
+        30638080,
+        30400512,
+        30625792
+      ]
+    },
+    "saving": 0.4126608256373826
+  },
+  "resident": {
+    "unit": "bytes",
+    "before": 95432704,
+    "after": 74637312,
+    "low": 1.2755309224606266,
+    "high": 1.2803117624457983,
+    "noise": 0.005,
+    "samples": {
+      "base": [
+        103292928,
+        95485952,
+        95432704,
+        95207424,
+        95158272,
+        95551488,
+        95248384,
+        95170560,
+        95338496,
+        95588352,
+        95543296
+      ],
+      "control": [
+        95453184,
+        95305728,
+        95313920,
+        95154176,
+        95444992,
+        95457280,
+        95457280,
+        95215616,
+        95559680,
+        95469568,
+        95485952
+      ],
+      "trial": [
+        85172224,
+        74625024,
+        74719232,
+        74641408,
+        74625024,
+        74625024,
+        74637312,
+        74592256,
+        74809344,
+        74665984,
+        74588160
+      ]
+    },
+    "saving": 0.21790634791192753,
+    "scope": "direct-process-peak-working-set"
+  }
+}

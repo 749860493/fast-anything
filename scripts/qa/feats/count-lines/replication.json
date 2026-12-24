@@ -1,0 +1,129 @@
+{
+  "schema": 1,
+  "repository": "https://github.com/microsoft/vscode",
+  "commit": "b0a88f1ae0e77a6c2f8c67a67ff4f514ab307a97",
+  "sourceVersion": "1.151.0",
+  "source": "src/vs/workbench/contrib/terminalContrib/chatAgentTools/browser/tools/consoleCompactor/consoleCompactor.ts",
+  "line": 121,
+  "inputDir": "extensions/copilot/src/platform/tokenizer/node",
+  "inputs": [
+    {
+      "name": "cl100k_base.tiktoken",
+      "bytes": 1681126,
+      "lines": 100256,
+      "sha256": "223921b76ee99bde995b7ff738513eef100fb51d18c93597a113bcffe865b2a7"
+    },
+    {
+      "name": "o200k_base.tiktoken",
+      "bytes": 3613922,
+      "lines": 199998,
+      "sha256": "446a9538cb6c348e3516120d7c08b09f57c36495e2acfffe59a5bf8b0cfb1a2d"
+    }
+  ],
+  "totalBytes": 5295048,
+  "concatenatedSha256": "8d325a0e653d8b67fcdc1e2e96adeb976c6fc6568cb4646a76434db6bde9c806",
+  "files": {
+    "counter.ts": "76ff3df81219187010a5d24035e32b50ea10b43e047278d5c8e49fd3a335745f",
+    "counts.ts": "b24da7410ffa2e86e2bb0e7f1870ca5fa1ce414da7c01e07689509737b5fbc99",
+    "test.ts": "7b9fcca82e556deaa0e143d23abdc9c3419c8e835277830e16b74c6359e1fa07",
+    "fast.toml": "15963fd930dec289f4bcb6270e65d321006d62e080bf9425f56869fad7b8d41c",
+    "package.json": "9aaa7ecd5e75799956ecd539270235eeac32ad714847a25c27f48940b8c83d17"
+  },
+  "platform": "win32",
+  "arch": "x64",
+  "node": "v26.15.0",
+  "cli": "4.0.0-alpha.1",
+  "workerSha256": "e623d251fc710667880d096bdc69f3136ea7ea4c80dd8623059f754b221a37b2",
+  "splitRuleSha256": "6b6d50233036cc2f62b65b82ba18da67e6f247b42579127a565d06577ad13c0b",
+  "args": [
+    "go",
+    "--native",
+    "--goal",
+    "memory",
+    "--focus",
+    "counter.ts::countLines",
+    "--limit",
+    "1",
+    "--runs",
+    "11",
+    "--json"
+  ],
+  "command": "node counts.ts",
+  "runs": 11,
+  "verifiedAt": "2026-12-16T22:09:56.261Z",
+  "edit": "builtin",
+  "rule": "split-count",
+  "patchSha256": "ba3ca6615884f9852af1fdefcc2f8897055bf1b3c6c84e361feb6874c296efff",
+  "candidateSha256": "21bb4f4bef429134431ea623716b612d1979ce36e3f3031b4d4f97d03967e267",
+  "outcome": "verified",
+  "status": "keep",
+  "goal": "memory",
+  "minGain": 0.03,
+  "maxSlowdown": 0.05,
+  "reason": "lower peak memory within the slowdown limit",
+  "checks": {
+    "projectTest": true,
+    "boundaryCases": 9,
+    "referenceFiles": 2,
+    "expectedStdoutSha256": "1c5b72fc8f3024350eaed118aa05a2a9b7a0f2d50195538662a39b5c752c6cbc",
+    "stdout": "exact",
+    "scope": "replay",
+    "replay": {
+      "recorded": 22,
+      "heldOut": 4,
+      "generated": 64,
+      "skipped": 0,
+      "witnesses": 40,
+      "mutants": 3,
+      "caught": 3
+    },
+    "exactRecheckAgrees": true,
+    "exactMemoryRecheckAgrees": true
+  },
+  "elapsed": {
+    "unit": "seconds",
+    "before": 0.0848232,
+    "after": 0.0626558,
+    "low": 1.159393632047767,
+    "high": 1.405191284803986,
+    "noise": 0.05994214055432301,
+    "samples": {
+      "base": [
+        0.1124776, 0.0809324, 0.0848232, 0.0864669, 0.0802641, 0.090545, 0.0848682, 0.0852872, 0.0809194,
+        0.0799875, 0.079792
+      ],
+      "control": [
+        0.0836423, 0.0799538, 0.0871554, 0.0841612, 0.0830504, 0.0943642, 0.081577, 0.0837539, 0.0784096,
+        0.0806948, 0.0804658
+      ],
+      "trial": [
+        0.0957798, 0.0698058, 0.0642762, 0.0615339, 0.0587837, 0.0660661, 0.0745697, 0.0604843, 0.0610117,
+        0.0626558, 0.060502
+      ]
+    },
+    "speedup": 1.3537964561939997
+  },
+  "memory": {
+    "unit": "bytes",
+    "before": 51953664,
+    "after": 30564352,
+    "low": 1.6937081659973225,
+    "high": 1.7075928917609047,
+    "noise": 0.005069306930693074,
+    "samples": {
+      "base": [
+        60841984, 51953664, 52228096, 51769344, 51978240, 51978240, 51732480, 51822592, 51871744, 51798016,
+        51974144
+      ],
+      "control": [
+        51380224, 51712000, 51695616, 52158464, 51945472, 52035584, 51724288, 51769344, 52035584, 51986432,
+        51884032
+      ],
+      "trial": [
+        42115072, 30597120, 30449664, 30605312, 30564352, 30576640, 30670848, 30412800, 30416896, 30523392,
+        30425088
+      ]
+    },
+    "saving": 0.4116997792494481
+  }
+}

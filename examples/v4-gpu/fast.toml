@@ -1,0 +1,6 @@
+[[workload]]
+name = "blend"
+run = ["./blend.exe"]
+
+[checks]
+build = ["nvcc", "-O2", "app.cu", "-o", "blend.exe"]

@@ -1,0 +1,52 @@
+{
+  "start": ["node", "server.mjs"],
+  "ready": "/health",
+  "warmup": 2,
+  "iterations": 12,
+  "concurrency": 1,
+  "requests": [
+    {
+      "name": "recent-orders",
+      "path": "/v1/customers/104/orders?limit=3",
+      "expect": {
+        "status": 200,
+        "headers": { "content-type": "application/json" },
+        "json": {
+          "orders": [
+            { "id": 42783, "day": 360, "state": "paid", "cents": 23729 },
+            { "id": 28783, "day": 350, "state": "paid", "cents": 16729 },
+            { "id": 14783, "day": 341, "state": "paid", "cents": 9729 }
+          ]
+        }
+      }
+    },
+    {
+      "name": "account-summary",
+      "method": "POST",
+      "path": "/v1/summary",
+      "json": {
+        "customers": [
+          104, 51, 17, 313, 447, 824, 1801, 18, 6, 104, 761, 238,
+          274, 2999, 31, 104, 105, 143, 156, 18, 889, 314, 315, 201
+        ],
+        "fromDay": 180
+      },
+      "expect": {
+        "status": 200,
+        "sha256": "66b4281edbb71254acc69135e26f0d2fa0471988a683da85c01a438a912b1559"
+      }
+    },
+    {
+      "name": "empty-history",
+      "path": "/v1/customers/2999/orders",
+      "expect": { "json": { "orders": [] } }
+    },
+    {
+      "name": "bad-day",
+      "method": "POST",
+      "path": "/v1/summary",
+      "json": { "customers": [104], "fromDay": 365 },
+      "expect": { "status": 422, "json": { "error": "invalid customers or day" } }
+    }
+  ]
+}

@@ -2566,6 +2566,8 @@ class Capture:
                         st.mutates = True
                         if fast_wire.dumps(after[0]) != fast_wire.dumps(call.pre[0]):
                             case["args_after"] = after[0]
+                        if fast_wire.dumps(after[1]) != fast_wire.dumps(call.pre[1]):
+                            case["kwargs_after"] = after[1]
                         if call.kind == "method" and fast_wire.dumps(after[2]) != fast_wire.dumps(call.pre[2]):
                             case["this_after"] = after[2]
                 except Exception:

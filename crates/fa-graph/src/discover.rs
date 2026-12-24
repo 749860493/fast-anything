@@ -6,6 +6,7 @@ use fa_core::lang::Language;
 use globset::{Glob, GlobSet, GlobSetBuilder};
 use ignore::WalkBuilder;
 use rayon::prelude::*;
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 /// Folders that never hold the project's own source, at any depth.
@@ -33,6 +34,10 @@ pub(crate) const SKIP_DIRS: &[&str] = &[
 pub(crate) const MAX_FILE_BYTES: u64 = 1_500_000;
 /// A line longer than this many characters means minified or generated code.
 pub(crate) const MAX_LINE_CHARS: usize = 5_000;
+
+/// Extra source budget for resolving observed modules through their packages.
+pub(crate) const MAX_PACKAGE_FILES: usize = 128;
+const MAX_PACKAGE_BYTES: u64 = 4 * 1024 * 1024;
 
 /// What to index.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -88,6 +93,23 @@ fn is_minified_name(rel: &str) -> bool {
     low.ends_with(".min.js") || low.ends_with(".min.mjs") || low.ends_with(".min.cjs")
 }
 
+fn package_entry(path: &Path) -> bool {
+    matches!(
+        path.file_name().and_then(|n| n.to_str()),
+        Some(
+            "__init__.py"
+                | "index.ts"
+                | "index.tsx"
+                | "index.mts"
+                | "index.cts"
+                | "index.js"
+                | "index.jsx"
+                | "index.mjs"
+                | "index.cjs"
+        )
+    )
+}
+
 /// True when some line is longer than [`MAX_LINE_CHARS`] characters (a CRLF line end does not count):
 /// minified or generated code.
 pub(crate) fn has_long_line(bytes: &[u8]) -> bool {
@@ -100,6 +122,16 @@ pub(crate) fn has_long_line(bytes: &[u8]) -> bool {
 
 /// Walks the project and returns the source files that match the options (before looking inside them).
 pub(crate) fn walk(root: &Path, opts: &IndexOptions) -> Result<Vec<Candidate>> {
+    walk_selected(root, opts, None)
+}
+
+/// A quick scan can skip entire directories that the probe did not observe.
+/// Probe paths are only a filter. The walker still decides what may be opened.
+pub(crate) fn walk_selected(
+    root: &Path,
+    opts: &IndexOptions,
+    selected: Option<&HashSet<&str>>,
+) -> Result<Vec<Candidate>> {
     if !root.is_dir() {
         return Err(anyhow::Error::new(
             Fault::usage("no-such-folder", format!("`{}` is not a folder", root.display()))
@@ -108,6 +140,13 @@ pub(crate) fn walk(root: &Path, opts: &IndexOptions) -> Result<Vec<Candidate>> {
     }
     let include = globs(&opts.include, "include")?;
     let exclude = globs(&opts.exclude, "exclude")?;
+    let parents = selected.map(|paths| {
+        paths
+            .iter()
+            .flat_map(|path| Path::new(path).ancestors().skip(1))
+            .map(|dir| root.join(dir))
+            .collect::<HashSet<_>>()
+    });
     let walker = WalkBuilder::new(root)
         .hidden(false)
         .git_ignore(true)
@@ -117,15 +156,18 @@ pub(crate) fn walk(root: &Path, opts: &IndexOptions) -> Result<Vec<Candidate>> {
         .parents(false)
         .require_git(false)
         .follow_links(false)
-        .filter_entry(|e| {
+        .filter_entry(move |e| {
             if e.depth() == 0 {
                 return true;
             }
             let is_dir = e.file_type().is_some_and(|t| t.is_dir());
-            !(is_dir && e.file_name().to_str().is_some_and(|n| SKIP_DIRS.contains(&n)))
+            !is_dir
+                || (!e.file_name().to_str().is_some_and(|n| SKIP_DIRS.contains(&n))
+                    && parents.as_ref().is_none_or(|dirs| dirs.contains(e.path())))
         })
         .build();
     let mut out = Vec::new();
+    let mut packages = Vec::new();
     for entry in walker {
         let Ok(entry) = entry else { continue };
         if !entry.file_type().is_some_and(|t| t.is_file()) {
@@ -133,6 +175,10 @@ pub(crate) fn walk(root: &Path, opts: &IndexOptions) -> Result<Vec<Candidate>> {
         }
         let Ok(rel_path) = entry.path().strip_prefix(root) else { continue };
         let rel = fa_core::norm_path(&rel_path.to_string_lossy());
+        let observed = selected.is_none_or(|paths| paths.contains(rel.as_str()));
+        if !observed && !package_entry(rel_path) {
+            continue;
+        }
         let Some(language) = Language::from_path(&rel) else { continue };
         if is_declaration_or_stub(&rel) || is_minified_name(&rel) {
             continue;
@@ -143,10 +189,35 @@ pub(crate) fn walk(root: &Path, opts: &IndexOptions) -> Result<Vec<Candidate>> {
         if include.as_ref().is_some_and(|g| !g.is_match(&rel)) || exclude.as_ref().is_some_and(|g| g.is_match(&rel)) {
             continue;
         }
-        if entry.metadata().is_ok_and(|m| m.len() > MAX_FILE_BYTES) {
+        let size = entry.metadata().ok().map(|m| m.len());
+        if size.is_some_and(|bytes| bytes > MAX_FILE_BYTES) {
             continue;
         }
-        out.push(Candidate { rel, abs: entry.path().to_path_buf(), language });
+        let candidate = Candidate { rel, abs: entry.path().to_path_buf(), language };
+        if observed {
+            out.push(candidate);
+        } else if let Some(size) = size {
+            packages.push((candidate, size));
+        }
+    }
+    if !packages.is_empty() {
+        // Only use files already encountered on the way to eligible observed
+        // sources of the same language family. No recursive import walking.
+        let ancestors: HashSet<_> = out
+            .iter()
+            .flat_map(|file| Path::new(&file.rel).ancestors().skip(1).map(move |dir| (dir, file.language.adapter())))
+            .collect();
+        packages.retain(|(file, _)| {
+            Path::new(&file.rel).parent().is_some_and(|dir| ancestors.contains(&(dir, file.language.adapter())))
+        });
+        packages.sort_unstable_by(|(a, _), (b, _)| a.rel.cmp(&b.rel));
+        let mut budget = MAX_PACKAGE_BYTES;
+        for (file, bytes) in packages.into_iter().take(MAX_PACKAGE_FILES) {
+            if bytes <= budget {
+                budget -= bytes;
+                out.push(file);
+            }
+        }
     }
     out.sort_by(|a, b| a.rel.cmp(&b.rel));
     Ok(out)

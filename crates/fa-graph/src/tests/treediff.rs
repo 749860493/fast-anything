@@ -319,12 +319,13 @@ fn javascript_and_tsx_files_are_compared_too() {
 #[test]
 fn files_the_map_does_not_index_go_to_other_files() {
     let (b, c) = (tempfile::tempdir().expect("temp"), tempfile::tempdir().expect("temp"));
-    std::fs::write(c.path().join("lib.rs"), "fn a() {}\n").expect("write");
+    std::fs::write(c.path().join("lib.zig"), "func a() {}\n").expect("write");
     std::fs::write(b.path().join("data.json"), "{}").expect("write");
     std::fs::write(c.path().join("data.json"), "{\"a\": 1}").expect("write");
-    let paths: Vec<String> = ["lib.rs", "data.json", "README.md", "lib.rs"].iter().map(|s| (*s).to_string()).collect();
+    let paths: Vec<String> =
+        ["lib.zig", "data.json", "README.md", "lib.zig"].iter().map(|s| (*s).to_string()).collect();
     let d = diff_trees(b.path(), c.path(), &paths).expect("diff");
-    assert_eq!(d.other_files, ["README.md", "data.json", "lib.rs"]);
+    assert_eq!(d.other_files, ["README.md", "data.json", "lib.zig"]);
     assert!(d.functions.is_empty() && d.module_level.is_empty());
 }
 

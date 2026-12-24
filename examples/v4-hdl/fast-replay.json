@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "targets": [
+    {
+      "file": "adder.sv",
+      "name": "add_bytes",
+      "line": 1,
+      "parameters": ["uint", "uint"],
+      "run": ["node", "check.mjs", "sv"],
+      "generate": false
+    },
+    {
+      "file": "adder.vhd",
+      "name": "add_bytes",
+      "line": 1,
+      "parameters": ["uint", "uint"],
+      "run": ["node", "check.mjs", "vhd"],
+      "generate": false
+    }
+  ]
+}

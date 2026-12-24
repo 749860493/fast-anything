@@ -1,0 +1,11 @@
+diff --git a/orders.mjs b/orders.mjs
+--- a/orders.mjs
++++ b/orders.mjs
+@@ -14,6 +14,7 @@ export function openOrders() {
+       "  CASE WHEN i % 11 = 0 THEN 'refunded' WHEN i % 23 = 0 THEN 'pending' ELSE 'paid' END,",
+       '  100 + (i * 163 % 25000) FROM n;',
+     ].join('\n'),
+   );
++  db.exec('CREATE INDEX by_customer_day ON orders(customer, day DESC, id DESC)');
+
+   const recent = db.prepare(

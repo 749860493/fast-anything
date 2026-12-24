@@ -490,7 +490,8 @@ def main():
     ready = False
     while time.time() - start < 40:
         spin()
-        if not ready and time.time() - start > 2.4:
+        # Long enough for several one-second saves on a slow, busy machine before the kill.
+        if not ready and time.time() - start > 4.5:
             ready = True
             with open("ready.txt", "w") as f:
                 f.write("1")

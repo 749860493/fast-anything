@@ -1,7 +1,13 @@
 //! Private, single-request process interface. Only the coordinator writes user-facing output.
+mod calls;
 mod context;
+mod effects;
+mod collect;
 mod portable;
+mod resident;
+mod resources;
 mod verify;
+mod witness;
 use anyhow::{Context, Result, bail, ensure};
 use fa_core::{
     Cmd, Config, Graph, LangSetup, Language, NoProgress, Progress, ProgressEvent, Project, SymbolRef, Workload,
@@ -35,11 +41,18 @@ struct Request {
     js_links: Vec<String>,
     runs: Option<u32>,
     gain: Option<f64>,
+    guard_config: Option<String>,
+    guard_timeout: Option<u32>,
     diff: String,
     alloc: bool,
     quick: bool,
     whole: bool,
+    portable_target: bool,
+    goal: resources::Goal,
+    graphics: bool,
+    slowdown: Option<f64>,
     profile_command: Vec<String>,
+    calls: Option<calls::Probe>,
     build: Vec<String>,
     test: Vec<String>,
 }
@@ -66,8 +79,16 @@ impl Progress for Events {
 }
 
 fn project(r: &Request) -> Result<Project> {
-    let mut cfg = if r.base.join("fast.toml").is_file() {
-        let text = std::fs::read_to_string(r.base.join("fast.toml"))?;
+    // Keep the initiating project's commands and proof settings fixed across
+    // every historical checkout, even when that revision predates fast.toml.
+    let text = if r.op == "guard" {
+        Some(r.guard_config.clone().context("missing guard configuration")?)
+    } else if r.base.join("fast.toml").is_file() {
+        Some(std::fs::read_to_string(r.base.join("fast.toml"))?)
+    } else {
+        None
+    };
+    let mut cfg = if let Some(text) = text {
         let mut table = toml::from_str::<toml::Table>(&text)?;
         if let Some(langs) = table
             .get_mut("project")
@@ -75,7 +96,9 @@ fn project(r: &Request) -> Result<Project> {
             .and_then(|project| project.get_mut("languages"))
             .and_then(toml::Value::as_array_mut)
         {
-            langs.retain(|v| !matches!(v.as_str(),Some(name) if !matches!(name,"python"|"javascript"|"typescript")));
+            langs.retain(
+                |v| !matches!(v.as_str(),Some(name) if !matches!(name,"python"|"javascript"|"typescript"|"rust"|"c"|"cpp"|"csharp"|"go"|"ruby"|"php"|"powershell"|"java"|"r"|"swift"|"kotlin"|"vue"|"svelte"|"dart"|"scala"|"lua"|"shell")),
+            );
         }
         Config::parse(&toml::to_string(&table)?)?
     } else {
@@ -86,6 +109,23 @@ fn project(r: &Request) -> Result<Project> {
     }
     if !r.test.is_empty() {
         cfg.checks.test = Some(Cmd::Argv(r.test.clone()));
+    }
+    if r.op == "guard" {
+        ensure!(r.whole, "expected a whole-workload guard");
+        if !r.build.is_empty() {
+            cfg.checks.build = Some(Cmd::Argv(r.build.clone()));
+        }
+        if !r.argv.is_empty() {
+            cfg.budgets.clear();
+        }
+        if let Some(seconds) = r.guard_timeout {
+            ensure!((1..=3600).contains(&seconds), "expected a timeout of 1–3600 seconds");
+            let timeout = Some(fa_core::Seconds(f64::from(seconds)));
+            cfg.checks.timeout = timeout;
+            for workload in &mut cfg.workloads {
+                workload.timeout = timeout;
+            }
+        }
     }
     if !r.js_build.is_empty() && cfg.checks.build.is_none() {
         cfg.checks.build = Some(Cmd::Argv(r.js_build.clone()));
@@ -106,7 +146,13 @@ fn project(r: &Request) -> Result<Project> {
         }
     }
     portable::configure(&mut cfg, r)?;
-    if r.whole || !r.profile_command.is_empty() || !portable::deep(cfg.workload(r.workload.as_deref())?) {
+    let active = cfg.workload(r.workload.as_deref())?;
+    if r.whole
+        || r.portable_target
+        || !r.profile_command.is_empty()
+        || active.profile.is_some()
+        || !portable::deep(active)
+    {
         return Ok(Project::new(&r.state, cfg, Vec::new()));
     }
     let mut langs = Vec::new();
@@ -175,11 +221,15 @@ fn scan(p: &Project, w: &Workload, r: &Request) -> Result<Value> {
         exclude: p.exclude(),
         languages: p.config.project.languages.clone(),
     };
-    let mut index =
-        if r.quick { None } else { Some(Ok(fa_graph::build(&r.base, &options, &Graph::default(), &Events)?)) };
+    // The coordinator places each session in its own directory below the
+    // project vault and holds its writer lock for this request.
+    let home = r.state.parent().unwrap_or(&r.base);
+    let map = |scope: fa_graph::Scope<'_>| fa_graph::build_cached(&r.base, &options, home, &Events, scope);
+    let mut index = if r.quick { None } else { Some(Ok(map(fa_graph::Scope::Full)?)) };
     let opts = profile::MeasureOptions {
         clean_runs: 1,
         census: !r.quick,
+        memory_census: r.goal == resources::Goal::Memory || r.alloc,
         alloc: r.alloc,
         hygiene: Hygiene::copy(),
         ..Default::default()
@@ -190,7 +240,7 @@ fn scan(p: &Project, w: &Workload, r: &Request) -> Result<Value> {
         w,
         &r.base,
         move |reports| {
-            let built = slot
+            let (built, _) = slot
                 .get_or_insert_with(|| {
                     let mut paths = std::collections::HashSet::new();
                     for report in reports {
@@ -198,7 +248,7 @@ fn scan(p: &Project, w: &Workload, r: &Request) -> Result<Value> {
                         paths.extend(report.io.iter().filter_map(|op| op.site_file.as_deref()));
                         paths.extend(report.allocs.iter().map(|allocation| allocation.file.as_str()));
                     }
-                    fa_graph::build_matching(&r.base, &options, &Graph::default(), &Events, |path| paths.contains(path))
+                    map(fa_graph::Scope::Observed(&paths))
                 })
                 .as_mut()
                 .ok()?;
@@ -210,7 +260,12 @@ fn scan(p: &Project, w: &Workload, r: &Request) -> Result<Value> {
         &opts,
         &Events,
     )?;
-    let index = index.context("profile did not request a source map")??;
+    let (index, cache) = index.context("profile did not request a source map")??;
+    let report = &index.report;
+    Events.detail(&format!(
+        "Source map · {} parsed, {} reused, {} removed in {:.3}s",
+        report.files_parsed, report.files_reused, report.files_removed, report.seconds
+    ));
     Events.step("Analyzing measured costs and dependencies");
     let findings = fa_detect::detect(&DetectInput { profile: &m, graph: &index.graph, config: &p.config });
     let mut issues = Vec::new();
@@ -251,7 +306,8 @@ fn scan(p: &Project, w: &Workload, r: &Request) -> Result<Value> {
         .collect();
     let config = &p.config;
     Ok(
-        json!({"level":"replay","files":index.report.files_total,"symbols":index.report.symbols,"parseErrors":index.report.parse_errors,"languages":m.languages,
+        json!({"level":"replay","files":report.files_total,"symbols":report.symbols,"parseErrors":report.parse_errors,"languages":m.languages,
+       "index":{"parsed":report.files_parsed,"reused":report.files_reused,"removed":report.files_removed,"seconds":report.seconds,"cache":cache},
        "seconds":m.clean_wall_s,"command":w.run.display(),"workload":w.name,"probes":m.processes,"notes":m.notes,
        "quick":r.quick,"stdoutChecks":m.stdout_checks,"links":links,"checks":context::checks(config),
        "issues":issues,"hot":functions,"flame":flame,"ports":config.play_enabled(fa_core::PlayKind::NativePort),
@@ -260,6 +316,9 @@ fn scan(p: &Project, w: &Workload, r: &Request) -> Result<Value> {
 }
 
 fn execute() -> Result<Value> {
+    if std::env::args().nth(1).as_deref() == Some("--case-workload") {
+        return calls::workload();
+    }
     let mut data = String::new();
     if std::env::args().nth(1).as_deref() == Some("--supervised") {
         io::stdin().read_line(&mut data)?;
@@ -298,11 +357,21 @@ fn execute() -> Result<Value> {
             Ok(view)
         }
         "verify" => verify::run(&p, w, &r),
+        "calls" => calls::execute(&p, w, &r),
+        "resources" => verify::measure_resources(&p, w, &r),
+        "guard" => verify::guard(&p, w, &r),
         _ => bail!("unknown worker operation"),
     }
 }
 
 fn main() {
+    if std::env::args_os().nth(1).is_some_and(|arg| arg == "--resident") {
+        if let Err(error) = resident::run() {
+            eprintln!("resident monitor: {error}");
+            std::process::exit(1);
+        }
+        return;
+    }
     match execute() {
         Ok(v) => println!("{v}"),
         Err(e) => {
